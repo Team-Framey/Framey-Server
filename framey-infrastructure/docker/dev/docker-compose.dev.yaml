@@ -2,8 +2,6 @@ name: framey-dev
 
 services:
   member-dev:
-    networks:
-      framey-dev:
     build:
       context: ../../..
       dockerfile: framey-application/member-service/Dockerfile
@@ -21,6 +19,8 @@ services:
       DEV_RABBITMQ_PORT: ${DEV_RABBITMQ_PORT}
       DEV_RABBITMQ_USER: ${DEV_RABBITMQ_USER}
       DEV_RABBITMQ_PASSWORD: ${DEV_RABBITMQ_PASSWORD}
+    networks:
+      - framey-dev
     healthcheck:
       test:
         [
@@ -149,4 +149,4 @@ services:
 networks:
   framey-dev:
     external: true
-    name : framey-dev
+    name: framey-dev

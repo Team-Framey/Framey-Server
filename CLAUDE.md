@@ -20,21 +20,23 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `./gradlew test` — 전체 테스트 (JUnit 5)
 - `./gradlew :framey-application:member-service:test` — 특정 모듈 테스트
 - `./gradlew :framey-application:member-service:test --tests "ClassName"` — 단일 테스트 클래스
-- `@SpringBootTest`(contextLoads 등)는 실제 PostgreSQL이 필요 — 로컬 실행 시 `TEST_DB_URL`/`TEST_DB_USER`/`TEST_DB_PASSWORD` env 필수 (`application-test.yaml` 참조, CI는 postgres:16 서비스 컨테이너로 주입). 도메인 단위 테스트(MemberTest 등)는 DB 없이 동작한다.
+- `@SpringBootTest`(contextLoads 등)는 실제 PostgreSQL이 필요 — 로컬 실행 시 `TEST_DB_URL`/`TEST_DB_USER`/`TEST_DB_PASSWORD` env 필수 (`application-test.yaml` 참조, CI는 postgres:16 서비스 컨테이너로 주입). `application-test.yaml`은 RabbitMQ 접속 정보도 `TEST_RABBITMQ_USER`/`TEST_RABBITMQ_PASSWORD` env(host `localhost`, port `5673`)로 받으므로 두 값도 필수다 — 비어 있으면 placeholder 해석 실패로 컨텍스트 로딩이 깨진다. 도메인 단위 테스트(MemberTest 등)는 DB·RabbitMQ 없이 동작한다.
 
 ### Code Style
 - `./gradlew check` — Checkstyle 포함 전체 검증 (naver-checkstyle 규칙, violation 0건 요구)
 - Checkstyle 리포트: 각 모듈 `build/reports/checkstyle/` 하위에 생성
 
 ### Local Infrastructure (Docker)
-- `docker compose -f framey-infrastructure/docker/local/docker-compose.local.yaml up -d` — 로컬 인프라 기동 (PostgreSQL 16, host 5433→container 5432)
-- `docker compose -f framey-infrastructure/docker/local/docker-compose.test.yaml up -d` — 테스트용 인프라
-- `docker compose -f framey-infrastructure/docker/local/docker-compose.local.yaml down` — 종료
+- `docker compose -f framey-infrastructure/docker/local/docker-compose.local.yaml --env-file framey-env/database/framey-db-local.env up -d` — 로컬 인프라 기동 (PostgreSQL 16 host 5433→5432, RabbitMQ AMQP 5672 / 관리 UI 15672). compose 옆에 `.env`가 없으므로 `--env-file`을 생략하면 `${LOCAL_*}`가 빈 값으로 치환된다.
+- `docker compose -f framey-infrastructure/docker/local/docker-compose.test.yaml --env-file framey-env/database/framey-db-test.env up -d` — 테스트용 인프라 (PostgreSQL 5434, RabbitMQ AMQP 5673 / 관리 UI 15673, 모두 `127.0.0.1` 바인딩 — local과 포트가 겹치지 않는다)
+- `docker compose -f framey-infrastructure/docker/local/docker-compose.local.yaml down` — 종료 (`-v`는 볼륨까지 삭제)
+- **env 키**: `LOCAL_RABBITMQ_USER`/`LOCAL_RABBITMQ_PASSWORD`, `TEST_RABBITMQ_USER`/`TEST_RABBITMQ_PASSWORD` (`framey-env/`는 gitignore 대상이라 값은 팀 내부 공유). 앱 local 프로필도 같은 `LOCAL_RABBITMQ_*`를 읽으므로 앱 실행 env 파일(`{service}-local.env`)에도 있어야 한다.
+- **RabbitMQ 계정 주의**: `RABBITMQ_DEFAULT_USER/PASS`는 볼륨이 비어 있는 **첫 기동에만** 적용된다. env를 나중에 바꾸거나 추가했다면 `down -v` 후 재기동해야 반영된다(`Not_Authorized`/`ACCESS_REFUSED`의 가장 흔한 원인).
 
 ### Git Hooks (`.githooks/`)
 - 설정 자동화: Gradle `installGitHooks` 태스크가 `core.hooksPath=.githooks`를 설정한다 (모든 모듈 `compileJava` 전에 실행, `.git` 없으면 건너뜀). 수동: `./gradlew installGitHooks` 또는 `git config core.hooksPath .githooks`
 - `pre-commit`: staged `.java` 파일이 속한 모듈만 `checkstyleMain` 실행 (test 코드는 검사 안 함). bash 3.2(macOS 기본)에서도 동작하도록 `mapfile`/`declare -A` 미사용
-- `pre-push`: `dev`/`main` push 시 `./gradlew clean check` 전체 검증, 기타 브랜치는 `check`. `TEST_DB_URL`이 없으면 `docker-compose.test.yaml`로 테스트 DB(localhost:5434)를 자동 기동하고 `TEST_DB_*` 기본값(`framey_test`/`test`/`test12345`)을 주입한다 — Docker 실행 필요
+- `pre-push`: `dev`/`main` push 시 `./gradlew clean check` 전체 검증, 기타 브랜치는 `check`. `TEST_DB_URL`이 없으면 `docker-compose.test.yaml`로 테스트 DB(localhost:5434)와 RabbitMQ(localhost:5673)를 자동 기동(`--wait`)하고 `TEST_DB_*` 기본값(`framey_test`/`test`/`test12345`)과 `TEST_RABBITMQ_USER`/`TEST_RABBITMQ_PASSWORD` 기본값(`test`/`test12345`)을 주입한다 — Docker 실행 필요
 - 우회: `git commit --no-verify` / `git push --no-verify` (긴급 시에만)
 
 
@@ -43,6 +45,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Framework**: Spring Boot 4.1.0  (BOM managed via `io.spring.dependency-management`)
 - **Build**: Gradle 멀티 모듈 (`settings.gradle` 참고), Spring Boot plugin은 `framey-application/*` 서비스에만 적용
 - **DB**: PostgreSQL (각 서비스 `runtimeOnly 'org.postgresql:postgresql'`)
+- **Messaging**: RabbitMQ 3 (각 서비스 `implementation 'org.springframework.boot:spring-boot-starter-amqp'`). 접속 정보는 프로필별 `spring.rabbitmq.*`를 env로 주입한다 — local `LOCAL_RABBITMQ_USER/PASSWORD`(localhost:5672), test `TEST_RABBITMQ_USER/PASSWORD`(localhost:5673), dev `DEV_RABBITMQ_HOST/PORT/USER/PASSWORD`. 접속 정보를 yaml에 하드코딩하지 않는다.
 - **API Docs**: springdoc-openapi 3.1.1 (`framey-web`, Swagger UI)
 - **Validation**: spring-boot-starter-validation
 - **Code Quality**: Checkstyle 10.26.1, Naver checkstyle 규칙 (`framey-common/checkstyle/naver-checkstyle-rules.xml`), `maxWarnings=0`, `maxErrors=0` — 위반 시 빌드 실패
@@ -61,7 +64,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### Dependency Rules
 - 서비스 간 직접 의존 금지 — 서비스는 공유 모듈(`framey-common`, `framey-web`, `framey-monitoring`)만 의존.
-- `framey-common`/`framey-web`/`framey-monitoring` 변경은 3개 앱 서비스(member/collage/archive) 재배포 트리거 (`deploy-dev.sh`의 파일 규칙, swagger/nginx는 제외).
+- `framey-common`/`framey-web`/`framey-monitoring` 변경은 3개 앱 서비스(member/collage/archive) 재배포 트리거 (`deploy-dev.sh`의 파일 규칙, swagger/nginx/RabbitMQ는 제외).
 - 새 코드는 해당 서비스 모듈 내부에 작성한다.
 - 2개 이상 서비스에서 사용하는 기술적 공통 기능만 공유 모듈 승격을 검토한다.
 - 도메인별 Entity, DTO, Event는 공유 모듈로 이동하지 않는다.
@@ -148,7 +151,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **실행**: `./gradlew clean build --no-daemon` (Checkstyle + 테스트 + ArchUnit 통과 필수)
 - **SonarCloud**: `./gradlew sonar -Dsonar.qualitygate.wait=true` — Quality Gate 실패 시 PR CI 실패. `SONAR_TOKEN`이 없는 PR(fork 등)에서는 Sonar 단계만 건너뛰고 빌드·테스트는 유지. 커버리지는 `sonar.coverage.jacoco.xmlReportPaths`(`build.gradle`)로 멀티모듈 JaCoCo XML 수집.
 - **설정 값**: `SONAR_TOKEN`(secret), `SONAR_PROJECT_KEY`(repo variable), organization `team-framey`, host `https://sonarcloud.io`
-- **인프라**: postgres:16-alpine 서비스 컨테이너, `TEST_DB_URL`/`TEST_DB_USER`/`TEST_DB_PASSWORD` env로 테스트 DB 주입
+- **인프라**: postgres:16-alpine 서비스 컨테이너(5432), `TEST_DB_URL`/`TEST_DB_USER`/`TEST_DB_PASSWORD` env로 테스트 DB 주입. rabbitmq:3-management-alpine 서비스 컨테이너(host 5673→5672, `application-test.yaml`의 포트와 일치해야 함), `TEST_RABBITMQ_USER`/`TEST_RABBITMQ_PASSWORD` env 주입 — 서비스 컨테이너의 `RABBITMQ_DEFAULT_USER/PASS`와 job env 값이 같아야 한다.
 - **검증 도구 역할**: CodeRabbit은 코드 정확성 리뷰, SonarCloud는 버그·취약점·커버리지 게이트, ArchUnit·Checkstyle은 기계적 구조 규칙을 PR 단계에서 차단한다.
 
 ### Claude Architecture Review (`.github/workflows/claude-architecture-review.yaml`)
@@ -179,14 +182,19 @@ Claude가 만든 `claude-review` Issue를 해결하면서 해결 지식을 저�
   - **공유 모듈**(`framey-common`, `framey-web`, `framey-monitoring`, 루트 `build.gradle`/`settings.gradle`/`gradle.properties`, `gradle/*`, `gradlew`, `gradlew.bat`, `.dockerignore`) → 앱 3개(member/collage/archive)만 선택
   - **개별 서비스**(`framey-application/{서비스}/*`) → 해당 앱만
   - **`framey-infrastructure/swagger-dev/*`** → swagger만, **`framey-infrastructure/nginx/*`** → nginx만
-  - **배포 인프라**(`framey-infrastructure/docker/dev|scripts|systemd`, `.github/workflows/dev-deploy.yaml`) → 5개 서비스 전체
-  - **무시 대상**(`.github/*`, `.claude/*`, docs, CLAUDE.md 등) → 배포 없음
-  - **full deploy**(5개 전체): `FORCE_FULL=true`, 마지막 성공 SHA 유실, 또는 비선형 이력(브랜치 갈라짐)일 때
+  - **`framey-infrastructure/docker/dev/docker-compose.rabbitmq.yml`** → RabbitMQ만(`RABBITMQ=true`, 앱 재빌드 없음). case 순서상 아래 공통 인프라 규칙(`docker/dev/*`)보다 **먼저** 매칭되어야 하므로 순서를 바꾸지 않는다.
+  - **배포 인프라**(`framey-infrastructure/docker/dev/*`(rabbitmq compose 제외), `scripts`, `systemd`, `.github/workflows/dev-deploy.yaml`) → 앱 3개 + swagger + nginx 전체 (RabbitMQ는 제외)
+  - **무시 대상**(`.github/*`, `.claude/*`, `docs`/`guide-docs`/`claude-review-docs`, CLAUDE.md, COMPOUND_ENGINEERING.md, `.githooks/*`, `docker/local/*` 등) → 배포 없음
+  - **full deploy**(앱 3개 + swagger + nginx + RabbitMQ): `FORCE_FULL=true`, 마지막 성공 SHA 유실, 또는 비선형 이력(브랜치 갈라짐)일 때
   - 어떤 규칙에도 매칭되지 않는 변경 파일은 WARNING으로 출력하되 배포 대상으로 선택하지 않는다 (새 모듈/루트 설정 누락 감지용 — 새 디렉터리 추가 시 반드시 위 case 규칙에 매핑을 추가해야 배포 누락이 없다).
 - **동시 배포 제어**: `concurrency: dev-deploy`(workflow 직렬화) + `deploy-dispatch.sh`의 `flock`(`.git/framey-dev.lock`, 최대 20분 대기). 이미 배포된 SHA로의 구형 배포 요청은 자동 skip.
+- **RabbitMQ 독립 배포**: RabbitMQ는 `docker-compose.rabbitmq.yml`(project `framey-dev-rabbitmq`)로 앱 compose와 분리되어 있고, 둘은 **external 네트워크 `framey-dev`** 를 공유한다. `deploy-dev.sh`는 배포 대상이 있으면(앱 또는 RabbitMQ) ① `framey-dev` 네트워크 존재 확인(없으면 `docker network create`) → ② `DEV_RABBITMQ_*` 4개 env가 비어 있으면 즉시 실패 → ③ RabbitMQ 컨테이너가 꺼져 있거나 RabbitMQ compose가 변경됐으면 `up -d` → ④ 컨테이너 healthcheck `healthy` 폴링(최대 200s) → ⑤ 그 후에야 앱 빌드·배포를 진행한다. 앱이 RabbitMQ보다 먼저 뜨지 않도록 순서를 유지한다.
+- **RabbitMQ 변경 시 연동 검증**: RabbitMQ만 변경/재기동된 배포에서는 이번에 배포하지 않은 앱(member/collage/archive)의 `/actuator/health`를 추가로 확인한다(브로커 재기동 후 재연결 검증).
+- **RabbitMQ dev 운영 주의**: 관리 UI(15672)는 `127.0.0.1`에만 바인딩된다(SSH 터널로 접근). AMQP 5672는 호스트에 노출하지 않고 `framey-dev` 네트워크 내부에서 `DEV_RABBITMQ_HOST=rabbitmq`(compose `hostname`/서비스명), `DEV_RABBITMQ_PORT=5672`로 접속한다. 계정은 볼륨 첫 기동 시에만 생성되므로 `DEV_RABBITMQ_USER/PASSWORD` 변경 시 볼륨 재생성(데이터 삭제)이 필요하다.
+- **Dev 배포 필요 설정**: GitHub secrets `DEV_RABBITMQ_USER`/`DEV_RABBITMQ_PASSWORD`, repository variables `DEV_RABBITMQ_HOST`/`DEV_RABBITMQ_PORT`를 등록하고 workflow `envs`에 전달한다(DB와 동일 방식). 누락 시 배포가 env 검증 단계에서 중단된다. `deploy-dispatch.sh`를 수정했다면 `/opt/framey/bin/`의 사본도 다시 복사해야 반영된다.
 - **배포**: checkout된 커밋의 `deploy-dev.sh`가 변경 서비스만 `docker compose build` → NGINX 변경 시 새 conf를 임시 컨테이너(`framey-dev` 네트워크, letsencrypt ro 마운트)에서 `nginx -t` 사전 검증 — 실패 시 컨테이너 재생성 전에 배포 중단 → `up -d --no-build --no-deps` → 검증 전부 통과 시에만 성공 SHA 기록 (실패 시 state 미갱신 → 다음 배포가 누적 diff 재계산)
 - **NGINX conf 주의**: `default.conf`는 단일 파일 bind mount라 checkout으로 inode가 바뀌면 기존 컨테이너가 이전 설정을 참조할 수 있다 → NGINX 변경 시 `compose up --force-recreate`로 컨테이너를 재생성해 새 파일을 다시 마운트한다.
-- **검증**: 앱 `/actuator/health` `"UP"` 폴링(최대 200s) → nginx·swagger 컨테이너 미실행 시 ERROR로 즉시 실패(DEV는 상시 실행 환경 전제) → `nginx -t` + reload는 항상 실행 → `/health` + swagger 응답 → `https://dev-swagger.framey.kr/` 외부 검증 → OpenAPI 검증(nginx/swagger 변경 시 3개 앱 전부, 앱만 변경 시 해당 앱만). 변경 파일이 있으나 배포 대상이 없으면 NOTICE로 파일 목록 출력.
+- **검증**: RabbitMQ healthcheck `healthy` 확인 → 앱 `/actuator/health` `"UP"` 폴링(최대 200s) → nginx·swagger 컨테이너 미실행 시 ERROR로 즉시 실패(DEV는 상시 실행 환경 전제) → `nginx -t` + reload는 항상 실행 → `/health` + swagger 응답 → `https://dev-swagger.framey.kr/` 외부 검증 → OpenAPI 검증(nginx/swagger 변경 시 3개 앱 전부, 앱만 변경 시 해당 앱만). 변경 파일이 있으나 배포 대상이 없으면 NOTICE로 파일 목록 출력.
 - **부분 배포 실패**: 성공 SHA 미기록은 "다음 배포가 누적 diff를 재시도"하게 만들 뿐, 이미 뜬 컨테이너를 이전 상태로 되돌리지는 않는다(이전 이미지 태그를 보관하지 않으므로 롤백 불가). 실패 시 `docker compose ps -a` + 대상 서비스 로그가 출력되고, 수정 후 다음 배포가 동일 서비스를 다시 빌드·검증한다.
 - **DB 스키마**: dev 프로필은 `ddl-auto: validate`이고 마이그레이션 도구(Flyway 등)는 없다 — 새 Entity 추가 시 dev DB에 테이블을 수동 생성하지 않으면 앱 기동 후 healthcheck 실패로 배포가 중단된다. Entity 추가 PR과 함께 dev DB DDL을 준비하거나 스키마 전략을 합의한다.
 - **포트**: member 8081 / collage 8082 / archive 8083
@@ -194,7 +202,7 @@ Claude가 만든 `claude-review` Issue를 해결하면서 해결 지식을 저�
   - `sudo cp framey-infrastructure/systemd/framey-certbot-renew.{service,timer} /etc/systemd/system/`
   - `sudo systemctl daemon-reload && sudo systemctl enable --now framey-certbot-renew.timer`
   - 검증: `systemctl list-timers framey-certbot-renew` (활성 확인), `sudo certbot renew --dry-run` (갱신 dry-run)
-- **Container Health**: 5개 서비스 모두 compose `healthcheck` 보유 — 앱 3개는 actuator, swagger는 `GET :8080/`, nginx는 `GET /health`(`default.conf` 정의)
+- **Container Health**: 6개 컨테이너 모두 compose `healthcheck` 보유 — 앱 3개는 actuator, swagger는 `GET :8080/`, nginx는 `GET /health`(`default.conf` 정의), RabbitMQ는 `rabbitmq-diagnostics check_running && check_port_connectivity`
 
 ### Branch Flow
 - feature/* → dev (PR: CodeRabbit 리뷰 + CI + SonarCloud Quality Gate) → 병합 시 dev 자동 배포 + Claude 사후 아키텍처 검증

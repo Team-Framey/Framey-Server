@@ -249,28 +249,33 @@ else
                 COLLAGE=true
                 ARCHIVE=true
                 ;;
-          # Member Service
+
+            # Member Service
             framey-application/member-service/*)
                 MEMBER=true
                 ;;
-          # Collage Service
+
+            # Collage Service
             framey-application/collage-service/*)
                 COLLAGE=true
                 ;;
 
-          # Archive Service
+            # Archive Service
             framey-application/archive-service/*)
                 ARCHIVE=true
                 ;;
-          # Swagger Service
+
+            # Swagger Service
             framey-infrastructure/swagger-dev/*)
                 SWAGGER=true
                 ;;
-          # Nginx
+
+            # Nginx
             framey-infrastructure/nginx/*)
                 NGINX=true
                 ;;
-           # RabbitMQ infrastructure
+
+            # RabbitMQ 독립 Compose (아래 공통 배포 인프라 규칙보다 먼저 매칭되어야 함)
             framey-infrastructure/docker/dev/docker-compose.rabbitmq.yml)
                 RABBITMQ=true
                 ;;
@@ -292,7 +297,10 @@ else
             .github/*|\
             .claude/*|\
             docs/*|\
+            guide-docs/*|\
+            claude-review-docs/*|\
             CLAUDE.md|\
+            COMPOUND_ENGINEERING.md|\
             README.md|\
             .coderabbit.yaml|\
             .gitattributes|\
@@ -385,6 +393,24 @@ if [[ "$RABBITMQ" == true ]] || ((${#SERVICES[@]})); then
     echo "✅ RabbitMQ Compose 설정 검증"
 
     rabbitmq_compose config --quiet
+fi
+
+# 필수 환경변수 검증 (빈 값이 compose에 주입되어 인증 실패로 이어지는 것을 방지)
+if [[ "$RABBITMQ" == true ]] || ((${#SERVICES[@]})); then
+    echo "✅ RabbitMQ 환경변수 검증"
+
+    for name in \
+        DEV_RABBITMQ_HOST \
+        DEV_RABBITMQ_PORT \
+        DEV_RABBITMQ_USER \
+        DEV_RABBITMQ_PASSWORD; do
+
+        if [[ -z "${!name:-}" ]]; then
+            echo "ERROR: Required environment variable is empty: $name" >&2
+
+            false
+        fi
+    done
 fi
 
 # RabbitMQ 독립 배포
@@ -563,6 +589,10 @@ if [[ "$RABBITMQ" == true ]]; then
 
     if [[ "$MEMBER" == false ]]; then
         check_app_health member
+    fi
+
+    if [[ "$COLLAGE" == false ]]; then
+        check_app_health collage
     fi
 
     if [[ "$ARCHIVE" == false ]]; then

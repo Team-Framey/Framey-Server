@@ -7,6 +7,7 @@
 ![Java](https://img.shields.io/badge/Java-21-007396?logo=openjdk&logoColor=white)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.0-6DB33F?logo=springboot&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![RabbitMQ](https://img.shields.io/badge/RabbitMQ-3-FF6600?logo=rabbitmq&logoColor=white)
 <br>
 ![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
 ![Nginx](https://img.shields.io/badge/Nginx-009639?logo=nginx&logoColor=white)
@@ -69,17 +70,18 @@ archive-service ──┤
 | Workflow | Trigger | Description |
 |---|---|---|
 | CI | PR → dev | Build + Test + Checkstyle + SonarCloud |
-| CD (dev)| Push → dev | 변경된 서비스만 Docker Compose 배포 → 헬스체크 → 검증 |
+| CD (dev)| Push → dev | RabbitMQ 독립 배포·Health Check 후 변경된 서비스만 Docker Compose 배포 → 헬스체크 → 검증 |
 
 #### Dev 환경 배포 흐름 (선택적 배포)
 ```
 dev push
   └── 변경 파일 분석 (마지막 성공 SHA 기준)
-        └── 변경된 서비스만 Build & Deploy (member / collage / archive / swagger / nginx)
-              └── Spring Boot 헬스체크 통과 확인
-                    └── Nginx 설정 검증 후 reload → HTTPS · OpenAPI 문서 검증
+        └── 공유 Docker Network(framey-dev) 확인 → RabbitMQ 실행 상태 확인 → RabbitMQ Health Check
+              └── 변경된 서비스만 Build & Deploy (member / collage / archive / swagger / nginx)
+                    └── Spring Boot 헬스체크 통과 확인
+                          └── Nginx 설정 검증 후 reload → HTTPS · OpenAPI 문서 검증
 ```
-> 변경된 서비스만 빌드해 배포하고, 헬스체크와 외부 접속 검증을 통과해야 배포 SHA를 기록합니다. 공통 모듈(`framey-common`, `framey-web`) 변경 시 전체 서비스를 배포합니다.
+> RabbitMQ는 앱과 분리된 독립 Compose로 관리되며 `framey-dev` external network를 공유합니다. 변경된 서비스만 빌드해 배포하고, 헬스체크와 외부 접속 검증을 통과해야 배포 SHA를 기록합니다. 공통 모듈(`framey-common`, `framey-web`) 변경 시 앱 3개를 배포합니다.
 
 ### 📐 Team Rules
 - [Git & Code Convention](https://github.com/Team-Framey/Framey-Server/wiki/Git-Convention-&-Code-Quality)

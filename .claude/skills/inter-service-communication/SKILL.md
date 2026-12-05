@@ -152,6 +152,12 @@ framey-application/{service}/src/main/java/framey/{domain}/
 - 메시지 처리 실패를 단순히 로그만 남기고 정상 처리로 간주하지 않는다.
 - ACK/NACK 정책은 Listener Container 설정과 일치해야 한다.
 
+### 7-1. Connection Config
+- 접속 정보는 프로필별 `spring.rabbitmq.host/port/username/password`로 설정하고, 계정·비밀번호는 env 변수로 주입한다 (local `LOCAL_RABBITMQ_*`, test `TEST_RABBITMQ_*`, dev `DEV_RABBITMQ_*`). yaml에 값을 하드코딩하지 않는다.
+- local/test/dev 포트가 다르다 — local 5672, test 5673(`application-test.yaml`), dev는 `framey-dev` 네트워크 내부 `rabbitmq:5672`. 새 env 키를 추가하면 compose, `application-*.yaml`, CI(`pr-ci.yaml`), `pre-push` hook, `dev-deploy.yaml`(`envs`), `deploy-dev.sh`를 함께 갱신한다.
+- RabbitMQ 계정은 볼륨 첫 기동 시에만 생성된다. 인증 오류(`ACCESS_REFUSED`/`Not_Authorized`) 시 env 주입 여부 → 컨테이너 `RABBITMQ_DEFAULT_USER/PASS` → 볼륨 재생성 순으로 확인한다.
+- 앱 `/actuator/health`는 RabbitMQ 연결 상태를 포함한다 — 브로커 장애 시 dev 배포 healthcheck가 실패할 수 있다.
+
 ### 8. Modification Rules
 - 다른 서비스의 이벤트 DTO를 직접 import하지 않는다.
 - 이벤트 스키마 변경 시 발행자와 구독자의 호환성을 검토한다.

@@ -20,8 +20,10 @@ jobs:
       TEST_DB_URL: jdbc:postgresql://localhost:5432/framey_test
       TEST_DB_USER: test
       TEST_DB_PASSWORD: test12345
+      TEST_RABBITMQ_USER: test
+      TEST_RABBITMQ_PASSWORD: test12345
 
-    # 테스트용 PostgreSQL
+    # 테스트용 PostgreSQL, RabbitMQ
     services:
       postgres:
         image: postgres:16-alpine
@@ -36,6 +38,20 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+
+      rabbitmq:
+        image: rabbitmq:3-management-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: test
+          RABBITMQ_DEFAULT_PASS: test12345
+        ports:
+          - 5673:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+          --health-start-period 20s
 
     steps:
       - name: Checkout
