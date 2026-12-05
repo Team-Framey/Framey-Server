@@ -1,6 +1,6 @@
 spring:
   datasource:
-    url: ${LOCAL_DB_URl}
+    url: ${LOCAL_DB_URL}
     username: ${LOCAL_DB_USER}
     password: ${LOCAL_DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
@@ -13,3 +13,9 @@ spring:
         format_sql: true
         highlight_sql: true
         default_batch_fetch_size: 100
+
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: ${LOCAL_RABBITMQ_USER}
+    password: ${LOCAL_RABBITMQ_PASSWORD}

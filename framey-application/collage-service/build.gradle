@@ -7,8 +7,8 @@ dependencies {
     api project(':framey-common')
     api project(':framey-web')
     implementation project(":framey-monitoring")
-
-    //postgreSQLa
+    implementation 'org.springframework.boot:spring-boot-starter-amqp'
+    //postgresql
     runtimeOnly 'org.postgresql:postgresql'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'

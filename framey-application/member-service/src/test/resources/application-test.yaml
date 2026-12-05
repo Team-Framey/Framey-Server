@@ -5,6 +5,12 @@ spring:
     password: ${TEST_DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
+  rabbitmq:
+    host: localhost
+    port: 5673
+    username: ${TEST_RABBITMQ_USER}
+    password: ${TEST_RABBITMQ_PASSWORD}
+
   jpa:
     hibernate:
       ddl-auto: create-drop
