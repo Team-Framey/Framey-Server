@@ -38,6 +38,9 @@ for file in "${CHANGED_FILES[@]}"; do
     framey-common/framey-jpa/*)
       add_task ":framey-common:framey-jpa:checkstyleMain"
       ;;
+    framey-common/framey-messaging/*)
+      add_task ":framey-common:framey-messaging:checkstyleMain"
+      ;;
     framey-monitoring/*)
       add_task ":framey-monitoring:checkstyleMain"
       ;;

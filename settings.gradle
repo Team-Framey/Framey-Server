@@ -2,6 +2,7 @@ rootProject.name = 'server'
 
 include ':framey-common:framey-web'
 include ':framey-common:framey-jpa'
+include ':framey-common:framey-messaging'
 include ':framey-monitoring'
 include ':framey-application:member-service'
 include ':framey-application:collage-service'
