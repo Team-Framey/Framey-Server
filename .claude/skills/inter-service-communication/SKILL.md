@@ -105,21 +105,32 @@ framey-application/{service}/src/main/java/framey/{domain}/
 - Application Service는 RabbitMQ 메시지 DTO에 직접 의존하지 않는다.
 
 ### 5. Event Contract
-이벤트 계약은 발행 서비스가 소유한다.
-예시:
+이벤트 계약은 발행 서비스가 소유한다. 메타데이터는 AMQP **헤더**에, 도메인 데이터는 **본문**에 둔다 (본문 envelope를 쓰지 않는다).
+
+| 위치 | 항목 | 값 |
+|---|---|---|
+| exchange | — | `framey.events` (topic, durable) |
+| routing key | — | `{도메인}.{과거형}` 예: `member.created` |
+| 헤더 | `messageId` | eventId (UUID) — 구독 측 멱등 키 |
+| 헤더 | `eventType` | routing key와 같은 값 |
+| 헤더 | `content_type` | `application/json` |
+| 본문 | 이벤트 DTO JSON | `schemaVersion` 필드 포함 |
+
+예시 (`member.created`, 발행: member `MemberCreatedPayload`):
 
 ```json
 {
-  "eventType": "collage.created",
-  "eventVersion": 1,
-  "collageId": 100,
-  "memberId": 10
+  "schemaVersion": 1,
+  "memberId": 10,
+  "occurredAt": "2026-01-01T00:00:00Z"
 }
 ```
 
 #### Rules
 - 이벤트 이름은 명확한 과거형 사실을 표현한다.
-- 이벤트 버전을 관리한다.
+- 이벤트 버전은 본문의 `schemaVersion`으로 관리한다.
+- 필드 추가는 호환 변경이다 — 구독 측 컨버터가 모르는 필드를 무시하도록 구성한다(`FAIL_ON_UNKNOWN_PROPERTIES` 비활성). 필드 삭제·의미 변경·타입 변경은 비호환 변경이므로 `schemaVersion`을 올리거나 새 routing key를 쓴다.
+- 발행 DTO와 구독 DTO는 각 서비스가 따로 정의하므로, 계약을 바꾸면 양쪽 DTO와 테스트를 같은 PR 또는 순서가 보장된 PR로 함께 바꾼다.
 - 이벤트 Payload는 필요한 데이터만 포함한다.
 - 이벤트 계약 변경 시 구독 서비스와의 호환성을 검토한다.
 - 호환되지 않는 변경은 새로운 이벤트 버전 도입을 검토한다.
@@ -130,6 +141,9 @@ framey-application/{service}/src/main/java/framey/{domain}/
 - DB 트랜잭션과 RabbitMQ 메시지 발행은 기본적으로 하나의 원자적 트랜잭션이 아니다.
 - 트랜잭션 커밋 전에 이벤트를 발행하면 롤백된 데이터를 다른 서비스가 처리하게 되므로, 커밋 후 발행(예: `@TransactionalEventListener(phase = AFTER_COMMIT)`)을 기본으로 한다.
 - DB 변경과 이벤트 발행의 일관성이 필요한 경우 Transactional Outbox 패턴을 검토한다.
+- 이벤트 발행은 `framey-messaging`의 `OutboxRecorder.record(eventId, routingKey, payload)`를 사용한다 — 반드시 기존 트랜잭션 안에서 호출한다(`MANDATORY`). 서비스는 Application Port(예: `MemberEventPublisher`)를 두고, `infrastructure/event/publisher` Adapter가 `OutboxRecorder`를 호출한다.
+- 커밋 후 별도 스레드에서 즉시 발행하고, 실패분은 `OutboxRelay`(스케줄러)가 지수 backoff로 재발행한다. 발행 중에는 DB 락·커넥션을 잡지 않는다(선점 → 발행 → 결과 반영). 발행 결과는 `PublishResult`로 다루며(`MessagePublisher` Port), 실패를 예외로 던지지 않는다. 최대 재시도를 넘긴 이벤트는 FAILED + `[OUTBOX_FAILED]` ERROR 로그. 계층 구조는 `CLAUDE.md`의 "Messaging Module Layout" 참조.
+- 발행 서비스 yaml에 `publisher-confirm-type: correlated`, `publisher-returns: true`, `template.mandatory: true`가 반드시 있어야 한다.
 - 트랜잭션 커밋 이후 이벤트를 발행하더라도 메시지 전달이 보장되는 것은 아니다.
 - 이벤트 발행 실패 시 복구 방법을 검토한다.
 
@@ -139,13 +153,27 @@ framey-application/{service}/src/main/java/framey/{domain}/
 - RabbitMQ 메시지는 중복 전달될 수 있다고 가정한다.
 - 메시지 처리 로직은 멱등성을 고려하여 구현한다.
 - 동일 이벤트를 여러 번 수신해도 데이터가 중복 생성되지 않도록 한다.
-- 필요한 경우 이벤트 ID를 사용하여 중복 처리를 방지한다.
+- 이벤트 ID를 사용하여 중복 처리를 방지한다: Handler는 `@Header(name = AmqpHeaders.MESSAGE_ID, required = false)`로 eventId를 받고, Service는 비즈니스 처리와 **같은 트랜잭션**에서 `processed_event`에 `insert ... on conflict do nothing`으로 기록한 뒤, 이미 있으면 건너뛴다.
+- `messageId`가 없거나 UUID가 아니면 `AmqpRejectAndDontRequeueException`으로 즉시 DLQ로 보낸다.
 
 #### Retry & DLQ
 - 메시지 처리 실패 시 재시도 횟수와 간격을 정의한다.
 - 반복 실패한 메시지는 DLQ로 이동하도록 구성한다.
 - 무한 재시도로 메시지가 반복 처리되지 않도록 한다.
 - 재시도 대상 오류와 재시도하지 않을 오류를 구분한다.
+- 표준 설정 (구독 서비스 `application.yaml`):
+  ```yaml
+  spring.rabbitmq.listener.simple:
+    default-requeue-rejected: false   # 거절된 메시지를 큐로 되돌리지 않고 DLX로 보낸다
+    retry:
+      enabled: true
+      max-retries: 2                  # Spring Boot 4: 최초 1회 제외한 재시도 횟수 (max-attempts 아님 — 쓰면 무시됨)
+      initial-interval: 1000ms
+      multiplier: 2.0
+  ```
+- 재시도해도 결과가 같은 실패(`AmqpRejectAndDontRequeueException`, `MessageConversionException`)는 `RabbitListenerRetrySettingsCustomizer`의 exception predicate로 재시도에서 제외한다 (원인 체인까지 검사 — 리스너 예외는 컨테이너가 한 번 감싼다).
+- 큐는 `{구독서비스}.{이벤트}`, DLQ는 `{큐}.dlq`, DLX는 `framey.events.dlx`. 큐에 `x-dead-letter-exchange`/`x-dead-letter-routing-key`를 설정한다.
+- 구독 측 `JacksonJsonMessageConverter`는 Spring Boot `JsonMapper`로 만든다 (`new JacksonJsonMessageConverter()` 기본 생성자 금지 — 발행 측과 JSON 설정이 달라진다).
 
 #### ACK / NACK
 - 메시지 처리 성공 여부에 따라 ACK/NACK 정책을 정의한다.

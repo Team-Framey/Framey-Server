@@ -55,11 +55,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Architecture
 
 ### Module Structure
-- `framey-common` — Gradle 모듈이 아닌 상위 폴더(자체 `build.gradle`/소스 없음). Checkstyle 규칙(`framey-common/checkstyle`)과 하위 모듈 `framey-web`, `framey-jpa`를 담는다.
+- `framey-common` — Gradle 모듈이 아닌 상위 폴더(자체 `build.gradle`/소스 없음). Checkstyle 규칙(`framey-common/checkstyle`)과 하위 모듈 `framey-web`, `framey-jpa`, `framey-messaging`을 담는다.
 - `framey-common/framey-web` (`:framey-common:framey-web`) — 공통 응답(`ApiResponse`, `SuccessCode`, `ErrorCode`), 예외(`BusinessException`, `CommonErrorCode`), Web/Validation/Swagger/`CommonExceptionHandler`. 패키지 `framey.web.*`.
 - `framey-common/framey-jpa` (`:framey-common:framey-jpa`) — JPA 공통(`BaseEntity`, `spring-boot-starter-data-jpa`). 패키지 `framey.jpa`.
+- `framey-common/framey-messaging` (`:framey-common:framey-messaging`) — RabbitMQ 공통(Transactional Outbox). `framey-jpa`만 `api`로 의존하고 `framey-web`(웹 계층)에는 의존하지 않는다. 패키지 `framey.messaging.*`, 계층 구조는 아래 "Messaging Module Layout" 참조. 빈은 컴포넌트 스캔이 아니라 `MessagingAutoConfiguration`의 `@Import`/`@Bean`으로 등록한다 (adapter/serializer/publisher는 `@ConditionalOnMissingBean`). outbox 테이블(`outbox_event`)은 이를 사용하는 서비스가 자체 Flyway 마이그레이션으로 생성한다 (member: `V2__create_outbox_event.sql`).
 - `framey-monitoring` — 모니터링·Actuator 공통 설정.
-- `framey-application/{member,collage,archive}-service` — 각각 독립 실행 가능한 Spring Boot 앱. `framey-common:framey-web`, `framey-common:framey-jpa`를 `api`, `framey-monitoring`을 `implementation`으로 의존.
+- `framey-application/{member,collage,archive}-service` — 각각 독립 실행 가능한 Spring Boot 앱. `framey-common:framey-web`, `framey-common:framey-jpa`를 `api`, `framey-monitoring`을 `implementation`으로 의존. 이벤트를 발행하는 서비스(현재 member)는 `framey-common:framey-messaging`을 `implementation`으로 추가 의존.
 - `framey-infrastructure` — docker-compose(local/dev/test), nginx, swagger-dev 등 배포 인프라. Gradle 모듈 아님.
 - **소스 루트**: 모든 Java 소스는 `{모듈}/src/main/java` 하위에 있다. 서비스 모듈의 패키지 루트는 `framey.{domain}` (member → `framey.member`, collage → `framey.collage`, archive → `framey.archive`), 공유 모듈은 `framey.web`/`framey.jpa`/`framey.monitoring`. 파일 탐색 전 `find {모듈}/src/main/java -type d`로 실제 패키지 구조를 확인한다.
 
@@ -82,6 +83,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `@RestController`는 `@Entity` 클래스에 의존하지 않는다 (Entity 응답 노출 금지).
   - `..infrastructure.event.handler..`의 Handler는 `..infrastructure.persistence..`에 직접 의존하지 않는다.
   - `framey.jpa`는 서비스 패키지와 `framey.web`/`framey.monitoring`에 의존하지 않는다.
+- **구현 위치**: 서비스별 `src/test/java/framey/{domain}/architecture/TeamArchitectureRulesTest.java`(위 1~4번), `framey-common/framey-jpa`의 `JpaArchitectureTest`(5번). `framey-messaging`은 `MessagingArchitectureTest`로 서비스·`framey.web` 비의존과 application→infrastructure 비의존을 검증한다. 새 서비스를 추가하면 `TeamArchitectureRulesTest`를 함께 만든다.
 - **`@AnalyzeClasses` 범위**는 `framey.{domain}`으로 한정하고 `ImportOption.DoNotIncludeTests`를 사용한다.
 - 아직 클래스가 없는 모듈/패키지에 적용하는 규칙에는 `.allowEmptyShould(true)`를 사용한다.
 - 공통 규칙의 추가·수정은 팀 합의 후 진행하고, 해당 테스트와 이 문서를 함께 갱신한다.
@@ -102,7 +104,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Entity를 추가·변경하면 같은 PR에서 새 `V{n}` 파일을 추가한다 — 누락하면 `validate` 때문에 기동이 실패한다.
 - 마이그레이션 DDL에 `IF NOT EXISTS`/`IF EXISTS`를 쓰지 않는다 — 수동 생성된 잔여 테이블이 있으면 조용히 건너뛰고 스키마 차이가 `validate` 단계에서야 드러난다. 충돌은 migrate 시점에 실패시켜 바로 발견한다.
 - 이미 적용된(병합된) 마이그레이션 파일은 수정하지 않는다 (checksum 불일치). 변경은 새 버전으로 추가한다.
-- `framey-messaging`의 `outbox_event` 테이블은 해당 모듈을 사용하는 서비스(현재 member-service)의 마이그레이션에서 만든다.
+- `framey-messaging`의 `outbox_event` 테이블은 해당 모듈을 사용하는 서비스(현재 member-service)의 마이그레이션에서 만든다. `OutboxEvent` 컬럼·인덱스를 바꾸면 사용하는 모든 서비스에 마이그레이션을 추가한다.
+- 구독 서비스의 멱등 처리 테이블(`processed_event`)은 구독 서비스의 마이그레이션에서 만든다.
 
 ### Application
 - Controller에 비즈니스 로직을 작성하지 않는다.
@@ -141,18 +144,37 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 이벤트 발행은 Application Port를 통해 수행한다.
 - RabbitMQ 관련 구현은 Infrastructure 계층에 둔다.
 - 메시지 중복 전달을 가정하고 멱등성을 고려한다. 실패 시 재시도/DLQ 정책을 정의한다.
+- **메시지 계약**: exchange `framey.events`(topic), routing key `{도메인}.{과거형}`(예: `member.created`). 헤더 `messageId`=eventId(UUID, 멱등 키), `eventType`=routing key. 본문은 이벤트 DTO JSON이며 `schemaVersion`을 포함한다 (envelope 없음). 상세는 `inter-service-communication` skill.
+- **구독 설정**: 큐 `{구독서비스}.{이벤트}`(예: `archive.member-created`), DLX `framey.events.dlx`, DLQ `{큐}.dlq`. `spring.rabbitmq.listener.simple.default-requeue-rejected: false` + `retry.max-retries`(Spring Boot 4는 `max-attempts`가 아니라 `max-retries` — 최초 1회는 제외한 재시도 횟수. 잘못 쓰면 조용히 무시된다). 재시도해도 결과가 같은 실패(필수 헤더 누락 → `AmqpRejectAndDontRequeueException`, 본문 변환 실패)는 `RabbitListenerRetrySettingsCustomizer`로 재시도에서 제외해 바로 DLQ로 보낸다.
+- **구독 컨버터**: `JacksonJsonMessageConverter`는 Spring Boot `JsonMapper`를 주입받아 만들고 `FAIL_ON_UNKNOWN_PROPERTIES`를 끈다 — 발행 측이 필드를 추가해도 구독이 깨지지 않게 한다.
 - 이벤트 발행은 트랜잭션 커밋 후에 수행한다 — 상세는 `inter-service-communication` skill 참조.
 
 ### 현재 상태
 - `member-service`에 첫 도메인(`Member` Entity, `Provider`)이 구현됨 — 해당 패턴을 기존 코드 기준 패턴으로 참조할 수 있다. Member는 `deleted` Boolean 플래그로 탈퇴/삭제를 표현한다 (별도 status enum 없음).
-- `collage-service`, `archive-service`는 아직 `Application` 클래스만 있는 초기 상태. 기존 패턴이 없으면 `.claude/skills/`의 규칙을 기준 패턴으로 삼는다.
+- `archive-service`는 아직 `Application` 클래스만 있는 초기 상태다. `member.created` 구독(Handler·`processed_event` 멱등 처리·재시도/DLQ)은 별도 브랜치에서 구현한다 — 구독 큐가 없는 동안 `member.created`를 발행하면 `NO_ROUTE`로 반송되어 재시도 끝에 FAILED가 된다. `member-service`는 `MemberEventPublisher` Port → `OutboxMemberEventPublisher`로 발행한다 — 발행 쪽 기준 패턴 (회원가입 Service에서의 호출 연결은 아직 없음).
+- `collage-service`는 아직 `Application` 클래스만 있는 초기 상태. 기존 패턴이 없으면 `.claude/skills/`의 규칙을 기준 패턴으로 삼는다.
 - 회원은 소셜 플랫폼 하나로만 가입한다 — `Member.provider`는 불변(`updatable = false`)이고 `(provider, provider_id)`는 유니크다. "최근 로그인한 플랫폼"은 별도 필드 없이 `provider`로 응답한다 (플랫폼 전환 없음).
 - 비로그인 사용자는 DB에 저장하지 않는다. `members` 레코드는 소셜 로그인으로 인증된 회원만 가진다.
 - 마케팅 수신 동의 같은 알림 관련 필드는 요구사항이 정해지지 않아 아직 없다 — 추가 전에 동의 의미와 기본값을 먼저 정한다.
 
+### Messaging Module Layout (`framey-common/framey-messaging`)
+- `domain/{constant,model}` — `OutboxStatus`(PENDING/PUBLISHED/FAILED), `OutboxEvent`(JPA Entity: `claim(claimToken, leaseUntil)`/`markPublished`/`markFailed`, 지수 backoff 5s→최대 5분, 20회 실패 시 FAILED).
+- `application/port/out` — 순수 인터페이스(JPA/Rabbit 타입 없음): `OutboxEventRepository`, `JsonPayloadSerializer`, `MessagePublisher`(반환 `PublishResult`). `application/dto/ClaimedOutboxMessage` — 선점 트랜잭션 밖에서 쓰는 발행용 스냅샷(claimToken 포함). `application/event/OutboxRecordedEvent` — 기록 후 커밋 시점에 발행되는 내부 이벤트.
+- `application/service` — `OutboxRecorder`(`record(eventId, routingKey, payload)`, `MANDATORY` 트랜잭션, 내부에서 직렬화 후 저장), `OutboxPublisher`(아래 3단계), `OutboxRelay`(재시도 시각이 된 PENDING을 `batchSize`만큼 재발행), `OutboxCleaner`(보관 기간이 지난 PUBLISHED를 배치 단위로 삭제, FAILED는 보존). 배치 크기·보관 기간 같은 운영 값은 `MessagingAutoConfiguration`의 스케줄러 설정에 모아 두고 인자로 넘긴다(Relay 100건, 정리 7일·1,000건·최대 10배치).
+- `infrastructure/{persistence,rabbit,serializer,scheduler,event}` — JPA Repository + Adapter, `RabbitMessagePublisher`, `JacksonJsonPayloadSerializer`, `OutboxRelayScheduler`(5초)·`OutboxCleanupScheduler`(1시간) (`@Scheduled`는 여기에만 둔다), `OutboxAfterCommitListener`(커밋 후 즉시 발행).
+- **즉시 발행 스레드풀**: `OutboxAfterCommitListener`가 전용 `ThreadPoolTaskExecutor`(2~4 스레드, 큐 100)를 **빈이 아닌 내부 필드로** 소유하고 종료 시 정리한다(`@Async`/`@EnableAsync` 미사용). 풀이 가득 차 거절되거나 발행 중 오류가 나면 PENDING으로 남아 Relay가 재발행한다.
+- **발행 3단계(`OutboxPublisher`)**: ① 선점 — 짧은 트랜잭션에서 `FOR UPDATE SKIP LOCKED`로 잡고 새 `claimToken`을 기록하며 `nextRetryAt`을 lease(30초)만큼 미룬 뒤 커밋 ② 발행 — 트랜잭션 없이 브로커 전송 + confirm 대기(최대 5초) ③ 결과 반영 — 짧은 트랜잭션에서 **같은 `claimToken`인 행만** 잠가 PUBLISHED 또는 실패를 기록(lease가 지나 다른 인스턴스가 다시 선점했으면 반영하지 않음). confirm을 기다리는 동안 DB 락·커넥션을 잡지 않는다. 발행 도중 죽으면 lease 만료 후 Relay가 다시 발행한다(at-least-once). 트랜잭션은 `REQUIRES_NEW` `TransactionTemplate`을 내부에서 만들어 쓴다 — `TransactionOperations` 빈으로 노출하면 Boot 기본 `transactionTemplate`이 꺼지므로 노출하지 않는다. 같은 이유로 `Executor` 타입 빈도 추가하지 않는다 — Boot 4는 `Executor` 빈이 하나라도 있으면 `applicationTaskExecutor`를 만들지 않아 서비스의 다른 `@Async`까지 그 풀을 쓰게 된다 (member 통합 테스트가 이를 검증).
+- 발행 실패는 예외가 아니라 `PublishResult.failed(error)`로 표현한다. Rabbit 발행은 `publisher-confirm-type: correlated` + `publisher-returns: true` + `template.mandatory: true`(발행 서비스 yaml 필수 — 빠지면 컴파일 에러 없이 모든 발행이 실패) 전제이며, `CorrelationData(eventId)` future + `orTimeout`으로 confirm/return을 판정한다 (`CorrelationData.Confirm`은 `ack()`/`reason()` 사용).
+- **예외**: messaging의 오류는 모두 서버 쪽 결함이므로 `BusinessException`(400)을 쓰지 않는다 — 불변식 위반은 `IllegalStateException`, 직렬화 실패는 Jackson 예외를 그대로 전파해 500이 되게 한다.
+- **`try-catch`는 꼭 필요한 곳에만 둔다**: `rabbitTemplate.send`(`AmqpException`→`PublishResult`), `OutboxPublisher`의 발행 호출(선점 후 예외가 그대로 나가면 실패 횟수가 쌓이지 않아 lease 만료마다 무한 재시도되므로 모든 예외를 실패로 기록), `OutboxRelay` 루프(한 건의 예기치 못한 예외가 배치 전체를 막지 않게 격리). 직렬화에는 두지 않고, 커밋 후 리스너는 `CompletableFuture.exceptionally`로 로그만 남긴다.
+- **FAILED 알림**: 최대 재시도를 넘기면 `[OUTBOX_FAILED]` 접두어로 ERROR 로그를 남긴다 — 운영 경보는 이 로그 기준으로 건다. FAILED는 자동 재시도·삭제하지 않는다.
+- **스케줄러 토글**: `framey.outbox.scheduling.enabled=false`면 `@EnableScheduling`과 Relay·정리 스케줄러 빈을 모두 등록하지 않는다 (member `application-test.yaml`에서 사용, 테스트는 `relay(batchSize)`/`cleanUp(...)`을 직접 호출).
+- 패키지명 `out`은 루트 `.gitignore`의 `out/`에 걸리지 않도록 `!**/src/**/out/` 예외를 둔다.
+
 ### Error Handling
 - 비즈니스 오류는 `BusinessException` + 도메인별 `ErrorCode` enum 사용.
-- 도메인 `ErrorCode`는 각 서비스 모듈에 생성한다 (`{도메인 약자}-###` 형식, `framey.web.response.ErrorCode` 인터페이스 구현). `framey-common/framey-web`에는 공통 코드(`CommonErrorCode`, `CM-xxx`)만 둔다.
+- 도메인 `ErrorCode`는 각 서비스 모듈에 생성한다 (`{도메인 약자}-###` 형식, `framey.web.response.ErrorCode` 인터페이스 구현). `framey-common/framey-web`에는 공통 코드(`CommonErrorCode`, `CM-xxx`)만 둔다. 클라이언트 요청과 무관한 서버 내부 오류(불변식 위반, 직렬화 실패 등)에는 `BusinessException`을 쓰지 않는다 — 400으로 응답되기 때문이다.
+- `ErrorCode` enum에는 HTTP 상태를 두지 않는다 (`("MB-011", "메시지")` 형태). 상태는 `CommonExceptionHandler`가 예외 타입으로 결정한다 — `BusinessException` 400, `ServiceUnavailableException` 503. 다른 상태가 필요하면 전용 예외 + 핸들러를 공통 모듈에 추가한다 (공통 모듈 수정은 사용자 승인 필요).
 - 컨트롤러에서 `try-catch`로 예외 응답을 만들지 않는다 — `CommonExceptionHandler`(`@RestControllerAdvice`)가 처리한다.
 - 응답은 `ApiResponse.fail(errorCode)`로 통일. 성공 응답: 데이터 없으면 `success(SuccessCode)`, 데이터 있으면 `successWithData(SuccessCode, data)` (`SuccessCode` enum: OK, CREATED, UPDATED, DELETED).
 
@@ -211,7 +233,7 @@ Claude가 만든 `claude-review` Issue를 해결하면서 해결 지식을 저�
 - **NGINX conf 주의**: `default.conf`는 단일 파일 bind mount라 checkout으로 inode가 바뀌면 기존 컨테이너가 이전 설정을 참조할 수 있다 → NGINX 변경 시 `compose up --force-recreate`로 컨테이너를 재생성해 새 파일을 다시 마운트한다.
 - **검증**: RabbitMQ healthcheck `healthy` 확인 → 앱 `/actuator/health` `"UP"` 폴링(최대 200s) → nginx·swagger 컨테이너 미실행 시 ERROR로 즉시 실패(DEV는 상시 실행 환경 전제) → `nginx -t` + reload는 항상 실행 → `/health` + swagger 응답 → `https://dev-swagger.framey.kr/` 외부 검증 → OpenAPI 검증(nginx/swagger 변경 시 3개 앱 전부, 앱만 변경 시 해당 앱만). 변경 파일이 있으나 배포 대상이 없으면 NOTICE로 파일 목록 출력.
 - **부분 배포 실패**: 성공 SHA 미기록은 "다음 배포가 누적 diff를 재시도"하게 만들 뿐, 이미 뜬 컨테이너를 이전 상태로 되돌리지는 않는다(이전 이미지 태그를 보관하지 않으므로 롤백 불가). 실패 시 `docker compose ps -a` + 대상 서비스 로그가 출력되고, 수정 후 다음 배포가 동일 서비스를 다시 빌드·검증한다.
-- **DB 스키마**: dev 프로필은 `ddl-auto: validate`이고 마이그레이션 도구(Flyway 등)는 없다 — 새 Entity 추가 시 dev DB에 테이블을 수동 생성하지 않으면 앱 기동 후 healthcheck 실패로 배포가 중단된다. Entity 추가 PR과 함께 dev DB DDL을 준비하거나 스키마 전략을 합의한다.
+- **DB 스키마**: 앱 기동 시 Flyway가 서비스별 마이그레이션을 적용하고 `ddl-auto: validate`로 검증한다 (위 "Database Migration (Flyway)" 참조). dev DB에 수동으로 DDL을 적용하지 않는다 — Entity 변경 PR에 `V{n}` 파일이 없으면 기동 후 healthcheck 실패로 배포가 중단된다. dev에 손으로 만든 동명 테이블이 남아 있으면 해당 `V{n}`이 실패하므로 먼저 정리한다.
 - **포트**: member 8081 / collage 8082 / archive 8083
 - **SSL**: 호스트 certbot + systemd timer로 갱신 (`framey-infrastructure/systemd/framey-certbot-renew.{service,timer}` — 하루 2회, deploy-hook으로 nginx reload). 서버 최초 설정:
   - `sudo cp framey-infrastructure/systemd/framey-certbot-renew.{service,timer} /etc/systemd/system/`
