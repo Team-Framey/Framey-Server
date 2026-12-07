@@ -86,6 +86,7 @@ public record MemberResponse(
 ## Exception
 - 비즈니스 오류는 `BusinessException` + 도메인별 `ErrorCode` enum으로 던진다.
 - 도메인 `ErrorCode`는 각 서비스 모듈의 exception 패키지에 생성한다 (`{도메인 약자}-###`, `framey.web.response.ErrorCode` 구현). 형식 참조: `CommonErrorCode.java`.
+- `ErrorCode` enum에는 `HttpStatus`를 두지 않는다 — 상태는 `CommonExceptionHandler`가 예외 타입으로 결정한다 (`BusinessException` 400, `ServiceUnavailableException` 503).
 - Controller/Service에서 `try-catch`로 응답을 만들지 않는다 — `CommonExceptionHandler`가 처리한다.
 
 ## 참조

@@ -1,5 +1,6 @@
 package framey.web.swagger;
 
+import framey.web.exception.CommonErrorCode;
 import framey.web.response.ErrorCode;
 import framey.web.swagger.annotation.ApiErrorCodeExample;
 import framey.web.swagger.annotation.PublicApi;
@@ -11,6 +12,7 @@ import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.responses.ApiResponses;
 import org.springdoc.core.customizers.OperationCustomizer;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.method.HandlerMethod;
 
 import java.util.ArrayList;
@@ -125,9 +127,24 @@ public class ErrorCodeExampleCustomizer implements OperationCustomizer {
     ) {
         return ExampleHolder.builder()
                 .name(getEnumName(errorCode) + "_" + errorCode.getValue())
-                .status(errorCode.getHttpStatus().value())
+                .status(resolveStatus(errorCode).value())
                 .holder(createExample(errorCode))
                 .build();
+    }
+
+    private HttpStatus resolveStatus(ErrorCode errorCode) {
+        if (errorCode instanceof CommonErrorCode commonErrorCode) {
+            return switch (commonErrorCode) {
+                case NOT_FOUND -> HttpStatus.NOT_FOUND;
+                case METHOD_NOT_ALLOWED -> HttpStatus.METHOD_NOT_ALLOWED;
+                case AUTHENTICATION_REQUIRED -> HttpStatus.UNAUTHORIZED;
+                case INTERNAL_SERVER_ERROR -> HttpStatus.INTERNAL_SERVER_ERROR;
+                case SERVICE_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
+                case INVALID_REQUEST, INVALID_REQUEST_PARAMETER -> HttpStatus.BAD_REQUEST;
+            };
+        }
+
+        return HttpStatus.BAD_REQUEST;
     }
 
     private Example createExample(ErrorCode errorCode) {

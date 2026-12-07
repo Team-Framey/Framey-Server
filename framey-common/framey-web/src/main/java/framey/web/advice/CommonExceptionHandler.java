@@ -6,6 +6,7 @@ import framey.web.exception.ServiceUnavailableException;
 import framey.web.response.ApiResponse;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -22,7 +23,7 @@ public class CommonExceptionHandler {
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ApiResponse<Void>> handleNoResourceFoundException(final NoResourceFoundException e) {
         log.warn("{} 발생!", e.getClass().getSimpleName(), e);
-        return ResponseEntity.status(CommonErrorCode.NOT_FOUND.getHttpStatus())
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(fail(CommonErrorCode.NOT_FOUND));
     }
 
@@ -40,7 +41,7 @@ public class CommonExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleServiceUnavailableException(final ServiceUnavailableException e) {
         log.warn("{} 발생! errorCode = {}", e.getClass().getSimpleName(), e.getErrorCode().getValue(), e);
 
-        return ResponseEntity.status(e.getErrorCode().getHttpStatus())
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(fail(e.getErrorCode()));
     }
 
@@ -51,7 +52,7 @@ public class CommonExceptionHandler {
         log.warn(
                 "{} 발생! errorCode={}", e.getClass().getSimpleName(), e.getErrorCode().getValue(), e
         );
-        return ResponseEntity.status(e.getErrorCode().getHttpStatus())
+        return ResponseEntity.badRequest()
                 .body(fail(e.getErrorCode()));
     }
 
