@@ -5,6 +5,12 @@ spring:
   profiles:
     active: local
 
+  rabbitmq:
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+
   flyway:
     enabled: true
     table: flyway_schema_history_member
