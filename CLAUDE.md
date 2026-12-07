@@ -93,6 +93,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 다른 서비스의 Entity와 JPA 연관관계를 생성하지 않는다.
 - 다른 서비스의 식별자는 ID 값으로 참조한다.
 - 동일 서비스 내부의 도메인 간 의존성은 해당 서비스의 도메인 경계에 따른다.
+- 시각 필드는 `Instant`(DB `TIMESTAMPTZ`)를 사용한다 (`BaseEntity`의 `createdAt`/`updatedAt` 포함). `LocalDateTime`을 쓰지 않는다.
+
+### Database Migration (Flyway)
+- 스키마의 기준은 Flyway 마이그레이션이다. `ddl-auto`는 모든 프로필(local/dev/test)에서 `validate`이며 Hibernate가 스키마를 생성·수정하지 않는다.
+- 마이그레이션 위치: `framey-application/{service}/src/main/resources/db/migration/{service}/V{n}__{설명}.sql`. history 테이블은 서비스별로 `flyway_schema_history_{service}`를 쓴다 (dev/test는 서비스들이 같은 DB·스키마를 공유한다).
+- 스키마를 공유하므로 다른 서비스가 먼저 마이그레이션한 테이블이 이미 있을 수 있다 — 모든 서비스는 `baseline-on-migrate: true` + `baseline-version: 0`으로 통일해, "비어 있지 않은 스키마인데 자기 history 테이블이 없는" 상태에서도 기동이 거부되지 않게 한다. 서비스별로 이 값을 다르게 두지 않는다.
+- Entity를 추가·변경하면 같은 PR에서 새 `V{n}` 파일을 추가한다 — 누락하면 `validate` 때문에 기동이 실패한다.
+- 마이그레이션 DDL에 `IF NOT EXISTS`/`IF EXISTS`를 쓰지 않는다 — 수동 생성된 잔여 테이블이 있으면 조용히 건너뛰고 스키마 차이가 `validate` 단계에서야 드러난다. 충돌은 migrate 시점에 실패시켜 바로 발견한다.
+- 이미 적용된(병합된) 마이그레이션 파일은 수정하지 않는다 (checksum 불일치). 변경은 새 버전으로 추가한다.
+- `framey-messaging`의 `outbox_event` 테이블은 해당 모듈을 사용하는 서비스(현재 member-service)의 마이그레이션에서 만든다.
 
 ### Application
 - Controller에 비즈니스 로직을 작성하지 않는다.
@@ -134,8 +144,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 이벤트 발행은 트랜잭션 커밋 후에 수행한다 — 상세는 `inter-service-communication` skill 참조.
 
 ### 현재 상태
-- `member-service`에 첫 도메인(`Member` Entity, `NicknameGenerator`, `MemberErrorCode`)이 구현됨 — 해당 패턴을 기존 코드 기준 패턴으로 참조할 수 있다.
+- `member-service`에 첫 도메인(`Member` Entity, `Provider`)이 구현됨 — 해당 패턴을 기존 코드 기준 패턴으로 참조할 수 있다. Member는 `deleted` Boolean 플래그로 탈퇴/삭제를 표현한다 (별도 status enum 없음).
 - `collage-service`, `archive-service`는 아직 `Application` 클래스만 있는 초기 상태. 기존 패턴이 없으면 `.claude/skills/`의 규칙을 기준 패턴으로 삼는다.
+- 회원은 소셜 플랫폼 하나로만 가입한다 — `Member.provider`는 불변(`updatable = false`)이고 `(provider, provider_id)`는 유니크다. "최근 로그인한 플랫폼"은 별도 필드 없이 `provider`로 응답한다 (플랫폼 전환 없음).
+- 비로그인 사용자는 DB에 저장하지 않는다. `members` 레코드는 소셜 로그인으로 인증된 회원만 가진다.
+- 마케팅 수신 동의 같은 알림 관련 필드는 요구사항이 정해지지 않아 아직 없다 — 추가 전에 동의 의미와 기본값을 먼저 정한다.
 
 ### Error Handling
 - 비즈니스 오류는 `BusinessException` + 도메인별 `ErrorCode` enum 사용.

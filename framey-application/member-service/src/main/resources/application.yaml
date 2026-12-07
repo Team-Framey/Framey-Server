@@ -1,11 +1,30 @@
 spring:
   application:
     name: member-service
+
   profiles:
     active: local
+
+  flyway:
+    enabled: true
+    table: flyway_schema_history_member
+    locations: classpath:db/migration/member
+    baseline-on-migrate: true
+    baseline-version: 0
+    validate-on-migrate: true
+    clean-disabled: true
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        default_batch_fetch_size: 100
+
 server:
   port: 8081
-#swagger
+
 springdoc:
   api-docs:
     enabled: true
