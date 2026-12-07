@@ -234,9 +234,12 @@ else
 
         case "$file" in
 
+            # 빌드 검증 전용 설정 (런타임 영향 없음, 아래 공통 모듈 규칙보다 먼저 매칭되어야 함)
+            framey-common/checkstyle/*)
+                ;;
+
             # 공통 모듈 및 빌드 설정
             framey-common/*|\
-            framey-web/*|\
             framey-monitoring/*|\
             build.gradle|\
             settings.gradle|\

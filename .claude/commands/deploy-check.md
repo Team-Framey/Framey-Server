@@ -16,8 +16,9 @@ allowed-tools: Read, Grep, Glob, Bash
 ### 2. 배포 트리거 판별
 `framey-infrastructure/scripts/deploy-dev.sh`의 `case` 파일 규칙으로 판별한다 (워크플로우에는 paths-filter가 없다. 규칙은 위에서 아래 순서로 첫 매칭이 적용된다).
 
+- **`framey-common/checkstyle/**` → 배포 없음** (빌드 검증 전용 설정. 아래 공유 모듈 규칙보다 먼저 매칭됨)
 - **공유 모듈 변경 시 앱 3개(member/collage/archive) 재배포** (swagger/nginx/RabbitMQ 제외):
-  - `framey-common/**`, `framey-web/**`, `framey-monitoring/**`
+  - `framey-common/**`(하위 `framey-web`, `framey-jpa` 포함, 단 `checkstyle/` 제외), `framey-monitoring/**`
   - `build.gradle`, `settings.gradle`, `gradle.properties`, `gradle/**`, `gradlew`, `gradlew.bat`, `.dockerignore`
 - **서비스별 트리거**:
   - `framey-application/member-service/**` → member-dev (포트 8081)
