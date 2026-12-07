@@ -2,9 +2,10 @@ package framey.member.domain.member;
 
 import framey.member.domain.constant.Provider;
 import framey.member.domain.model.Member;
-import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 class MemberTest {
 
@@ -17,34 +18,32 @@ class MemberTest {
     void signUpInitialState() {
         Member member = newMember();
 
-        Assertions.assertThat(member.getProviderId()).isEqualTo("test-1");
-        Assertions.assertThat(member.getProvider()).isEqualTo(Provider.GOOGLE);
-        Assertions.assertThat(member.getEmail()).isEqualTo("framey@test.com");
-        Assertions.assertThat(member.isOnboardingCompleted()).isFalse();
-        Assertions.assertThat(member.needsOnboarding()).isTrue();
-        Assertions.assertThat(member.isDeleted()).isFalse();
-        Assertions.assertThat(member.getLastLoginAt()).isNull();
-        Assertions.assertThat(member.getWithdrawnAt()).isNull();
+        assertThat(member.getProviderId()).isEqualTo("test-1");
+        assertThat(member.getProvider()).isEqualTo(Provider.GOOGLE);
+        assertThat(member.getEmail()).isEqualTo("framey@test.com");
+        assertThat(member.isOnboardingCompleted()).isFalse();
+        assertThat(member.needsOnboarding()).isTrue();
+        assertThat(member.isDeleted()).isFalse();
+        assertThat(member.getLastLoginAt()).isNull();
+        assertThat(member.getWithdrawnAt()).isNull();
     }
 
     @Test
     @DisplayName("온보딩을 완료 처리할 수 있다")
     void completeOnboarding() {
         Member member = newMember();
-
         member.completeOnboarding();
 
-        Assertions.assertThat(member.isOnboardingCompleted()).isTrue();
-        Assertions.assertThat(member.needsOnboarding()).isFalse();
+        assertThat(member.isOnboardingCompleted()).isTrue();
+        assertThat(member.needsOnboarding()).isFalse();
     }
 
     @Test
     @DisplayName("최근 로그인 시각을 갱신할 수 있다")
     void updateLastLoginAt() {
         Member member = newMember();
-
         member.updateLastLoginAt();
 
-        Assertions.assertThat(member.getLastLoginAt()).isNotNull();
+        assertThat(member.getLastLoginAt()).isNotNull();
     }
 }
