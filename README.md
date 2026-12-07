@@ -48,8 +48,9 @@
 
 ```
 framey-server
-├── framey-common                  # 공통 응답/예외 (ApiResponse, BusinessException, ErrorCode), Checkstyle 규칙
-├── framey-web                     # Web/Validation/Swagger, 공통 예외 핸들러
+├── framey-common                  # 공통 상위 폴더 (Checkstyle 규칙 포함, 모듈 아님)
+│   ├── framey-web                 # 공통 응답/예외, Web/Validation/Swagger, 공통 예외 핸들러
+│   └── framey-jpa                 # JPA 공통 (BaseEntity)
 ├── framey-monitoring              # Actuator 기반 모니터링 공통 설정
 ├── framey-application
 │   ├── member-service             # 회원 서비스 (독립 실행 Spring Boot 앱, 8081)
@@ -62,8 +63,8 @@ framey-server
 
 ```
 member-service  ──┐
-collage-service ──┼──▶ framey-web        ──▶ framey-common
-archive-service ──┤
+collage-service ──┼──▶ framey-common/framey-web
+archive-service ──┼──▶ framey-common/framey-jpa
                   └──▶ framey-monitoring
 ```
 ### CI/CD
@@ -81,7 +82,7 @@ dev push
                     └── Spring Boot 헬스체크 통과 확인
                           └── Nginx 설정 검증 후 reload → HTTPS · OpenAPI 문서 검증
 ```
-> RabbitMQ는 앱과 분리된 독립 Compose로 관리되며 `framey-dev` external network를 공유합니다. 변경된 서비스만 빌드해 배포하고, 헬스체크와 외부 접속 검증을 통과해야 배포 SHA를 기록합니다. 공통 모듈(`framey-common`, `framey-web`) 변경 시 앱 3개를 배포합니다.
+> RabbitMQ는 앱과 분리된 독립 Compose로 관리되며 `framey-dev` external network를 공유합니다. 변경된 서비스만 빌드해 배포하고, 헬스체크와 외부 접속 검증을 통과해야 배포 SHA를 기록합니다. 공통 모듈(`framey-common/**`) 변경 시 앱 3개를 배포합니다.
 
 ### 📐 Team Rules
 - [Git & Code Convention](https://github.com/Team-Framey/Framey-Server/wiki/Git-Convention-&-Code-Quality)

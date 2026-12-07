@@ -2,11 +2,11 @@
 
 ### 서비스 모듈 의존성 추가
 
-Swagger를 사용할 각 서비스 모듈의 `build.gradle`에 `framey-web` 의존성을 추가합니다.
+Swagger를 사용할 각 서비스 모듈의 `build.gradle`에 `framey-common:framey-web` 의존성을 추가합니다.
 
 ```gradle
 dependencies {
-    implementation project(':framey-web')
+    implementation project(':framey-common:framey-web')
 }
 ```
 
@@ -358,7 +358,7 @@ public class PublicController {
 ```java
 package framey.user.exception;
 
-import framey.common.response.ErrorCode;
+import framey.web.response.ErrorCode;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -516,10 +516,10 @@ Swagger에서는 HTTP 상태별로 응답 예제가 합쳐집니다.
 ```java
 package framey.user.presentation;
 
-import framey.common.exception.CommonErrorCode;
-import framey.common.response.ApiResponse;
-import framey.common.response.SuccessCode;
-import framey.common.swagger.annotation.ApiErrorCodeExample;
+import framey.web.exception.CommonErrorCode;
+import framey.web.response.ApiResponse;
+import framey.web.response.SuccessCode;
+import framey.web.swagger.annotation.ApiErrorCodeExample;
 import framey.user.exception.UserErrorCode;
 import framey.user.presentation.response.UserResponse;
 import framey.user.service.UserService;

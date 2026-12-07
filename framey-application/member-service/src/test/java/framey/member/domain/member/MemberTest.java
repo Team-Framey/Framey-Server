@@ -1,6 +1,6 @@
 package framey.member.domain.member;
 
-import framey.common.exception.BusinessException;
+import framey.web.exception.BusinessException;
 import framey.member.domain.constant.Provider;
 import framey.member.domain.model.Member;
 import framey.member.domain.exception.MemberErrorCode;

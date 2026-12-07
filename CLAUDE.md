@@ -46,25 +46,26 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Build**: Gradle 멀티 모듈 (`settings.gradle` 참고), Spring Boot plugin은 `framey-application/*` 서비스에만 적용
 - **DB**: PostgreSQL (각 서비스 `runtimeOnly 'org.postgresql:postgresql'`)
 - **Messaging**: RabbitMQ 3 (각 서비스 `implementation 'org.springframework.boot:spring-boot-starter-amqp'`). 접속 정보는 프로필별 `spring.rabbitmq.*`를 env로 주입한다 — local `LOCAL_RABBITMQ_USER/PASSWORD`(localhost:5672), test `TEST_RABBITMQ_USER/PASSWORD`(localhost:5673), dev `DEV_RABBITMQ_HOST/PORT/USER/PASSWORD`. 접속 정보를 yaml에 하드코딩하지 않는다.
-- **API Docs**: springdoc-openapi 3.1.1 (`framey-web`, Swagger UI)
+- **API Docs**: springdoc-openapi 3.1.1 (`framey-common/framey-web`, Swagger UI)
 - **Validation**: spring-boot-starter-validation
-- **Code Quality**: Checkstyle 10.26.1, Naver checkstyle 규칙 (`framey-common/checkstyle/naver-checkstyle-rules.xml`), `maxWarnings=0`, `maxErrors=0` — 위반 시 빌드 실패
+- **Code Quality**: Checkstyle 10.26.1, Naver checkstyle 규칙 (`framey-common/checkstyle/naver-checkstyle-rules.xml`, `framey-common`은 Gradle 모듈이 아닌 상위 폴더), `maxWarnings=0`, `maxErrors=0` — 위반 시 빌드 실패
 - **Test**: JUnit 5 (`useJUnitPlatform`), spring-boot-starter-test, `spring-boot-starter-webmvc-test` (MockMvc용)
 - **Monitoring**: `framey-monitoring` 모듈 + Actuator (`/actuator/health`로 health check)
 
 ## Architecture
 
 ### Module Structure
-- `framey-common` — 공통 응답(`ApiResponse`), 예외(`BusinessException`, `ErrorCode`), Checkstyle 규칙. 의존성 없는 최하위 모듈.
-- `framey-web` — `framey-common`을 `api`로 의존. Web/Validation/Swagger/`CommonExceptionHandler` 공통 웹 계층.
+- `framey-common` — Gradle 모듈이 아닌 상위 폴더(자체 `build.gradle`/소스 없음). Checkstyle 규칙(`framey-common/checkstyle`)과 하위 모듈 `framey-web`, `framey-jpa`를 담는다.
+- `framey-common/framey-web` (`:framey-common:framey-web`) — 공통 응답(`ApiResponse`, `SuccessCode`, `ErrorCode`), 예외(`BusinessException`, `CommonErrorCode`), Web/Validation/Swagger/`CommonExceptionHandler`. 패키지 `framey.web.*`.
+- `framey-common/framey-jpa` (`:framey-common:framey-jpa`) — JPA 공통(`BaseEntity`, `spring-boot-starter-data-jpa`). 패키지 `framey.jpa`.
 - `framey-monitoring` — 모니터링·Actuator 공통 설정.
-- `framey-application/{member,collage,archive}-service` — 각각 독립 실행 가능한 Spring Boot 앱. `framey-common`, `framey-web`을 `api`, `framey-monitoring`을 `implementation`으로 의존.
+- `framey-application/{member,collage,archive}-service` — 각각 독립 실행 가능한 Spring Boot 앱. `framey-common:framey-web`, `framey-common:framey-jpa`를 `api`, `framey-monitoring`을 `implementation`으로 의존.
 - `framey-infrastructure` — docker-compose(local/dev/test), nginx, swagger-dev 등 배포 인프라. Gradle 모듈 아님.
-- **소스 루트**: 모든 Java 소스는 `{모듈}/src/main/java` 하위에 있다. 서비스 모듈의 패키지 루트는 `framey.{domain}` (member → `framey.member`, collage → `framey.collage`, archive → `framey.archive`), 공유 모듈은 `framey.common`/`framey.web`/`framey.monitoring`. 파일 탐색 전 `find {모듈}/src/main/java -type d`로 실제 패키지 구조를 확인한다.
+- **소스 루트**: 모든 Java 소스는 `{모듈}/src/main/java` 하위에 있다. 서비스 모듈의 패키지 루트는 `framey.{domain}` (member → `framey.member`, collage → `framey.collage`, archive → `framey.archive`), 공유 모듈은 `framey.web`/`framey.jpa`/`framey.monitoring`. 파일 탐색 전 `find {모듈}/src/main/java -type d`로 실제 패키지 구조를 확인한다.
 
 ### Dependency Rules
-- 서비스 간 직접 의존 금지 — 서비스는 공유 모듈(`framey-common`, `framey-web`, `framey-monitoring`)만 의존.
-- `framey-common`/`framey-web`/`framey-monitoring` 변경은 3개 앱 서비스(member/collage/archive) 재배포 트리거 (`deploy-dev.sh`의 파일 규칙, swagger/nginx/RabbitMQ는 제외).
+- 서비스 간 직접 의존 금지 — 서비스는 공유 모듈(`framey-common/*`, `framey-monitoring`)만 의존.
+- `framey-common/**`/`framey-monitoring` 변경은 3개 앱 서비스(member/collage/archive) 재배포 트리거 (`deploy-dev.sh`의 파일 규칙, swagger/nginx/RabbitMQ는 제외).
 - 새 코드는 해당 서비스 모듈 내부에 작성한다.
 - 2개 이상 서비스에서 사용하는 기술적 공통 기능만 공유 모듈 승격을 검토한다.
 - 도메인별 Entity, DTO, Event는 공유 모듈로 이동하지 않는다.
@@ -80,7 +81,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `@RestController`는 `..infrastructure..` 패키지에 의존하지 않는다.
   - `@RestController`는 `@Entity` 클래스에 의존하지 않는다 (Entity 응답 노출 금지).
   - `..infrastructure.event.handler..`의 Handler는 `..infrastructure.persistence..`에 직접 의존하지 않는다.
-  - `framey.common`은 서비스 패키지와 `framey.web`/`framey.monitoring`에 의존하지 않는다.
+  - `framey.jpa`는 서비스 패키지와 `framey.web`/`framey.monitoring`에 의존하지 않는다.
 - **`@AnalyzeClasses` 범위**는 `framey.{domain}`으로 한정하고 `ImportOption.DoNotIncludeTests`를 사용한다.
 - 아직 클래스가 없는 모듈/패키지에 적용하는 규칙에는 `.allowEmptyShould(true)`를 사용한다.
 - 공통 규칙의 추가·수정은 팀 합의 후 진행하고, 해당 테스트와 이 문서를 함께 갱신한다.
@@ -121,7 +122,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ### Event Rules
 
 - 이벤트 DTO는 각 서비스 내부에서 관리한다.
-- 도메인별 이벤트 DTO를 framey-common에 추가하지 않는다.
+- 도메인별 이벤트 DTO를 framey-common 하위 모듈에 추가하지 않는다.
 - 이벤트 Payload에 Entity를 직접 포함하지 않는다.
 - 이벤트 계약은 발행자와 구독자가 동일하게 해석할 수 있어야 한다.
 - 이벤트 스키마 변경 시 기존 구독자와의 호환성을 검토한다.
@@ -138,7 +139,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### Error Handling
 - 비즈니스 오류는 `BusinessException` + 도메인별 `ErrorCode` enum 사용.
-- 도메인 `ErrorCode`는 각 서비스 모듈에 생성한다 (`{도메인 약자}-###` 형식, `framey-common`의 `ErrorCode` 인터페이스 구현). `framey-common`에는 공통 코드(`CommonErrorCode`, `CM-xxx`)만 둔다.
+- 도메인 `ErrorCode`는 각 서비스 모듈에 생성한다 (`{도메인 약자}-###` 형식, `framey.web.response.ErrorCode` 인터페이스 구현). `framey-common/framey-web`에는 공통 코드(`CommonErrorCode`, `CM-xxx`)만 둔다.
 - 컨트롤러에서 `try-catch`로 예외 응답을 만들지 않는다 — `CommonExceptionHandler`(`@RestControllerAdvice`)가 처리한다.
 - 응답은 `ApiResponse.fail(errorCode)`로 통일. 성공 응답: 데이터 없으면 `success(SuccessCode)`, 데이터 있으면 `successWithData(SuccessCode, data)` (`SuccessCode` enum: OK, CREATED, UPDATED, DELETED).
 
@@ -179,7 +180,8 @@ Claude가 만든 `claude-review` Issue를 해결하면서 해결 지식을 저�
 - **트리거**: `dev` 브랜치 push → SSH로 dev EC2 접속 후 `/opt/framey/bin/deploy-dispatch.sh ${{ github.sha }}` 실행 (`command_timeout: 30m`). dispatcher는 repo 밖 고정 경로에 설치 — 서버 최초 설정: `sudo mkdir -p /opt/framey/bin && sudo cp framey-infrastructure/scripts/deploy-dispatch.sh /opt/framey/bin/ && sudo chmod +x /opt/framey/bin/deploy-dispatch.sh`
 - **실행 구조**: `deploy-dispatch.sh`(EC2 고정 진입점) — `flock` 획득 → `git fetch` → TARGET이 `origin/dev`의 ancestor인지 검증 → **checkout 전에** 구형 배포 skip(TARGET이 마지막 성공 SHA의 ancestor면 조기 종료) → 서버 tracked 변경 감지 시 거부 → detached HEAD로 TARGET checkout → **해당 커밋의** `deploy-dev.sh` 실행. checkout과 배포 실행이 모두 같은 잠금 범위 안에 있어 동시 배포 충돌 방지. `deploy-dev.sh` 직접 실행 시 HEAD!=TARGET 가드로 차단됨. `FORCE_FULL=true` 환경변수로 수동 full deploy 가능.
 - **변경 감지**: `deploy-dev.sh`가 `.git/framey-dev-success`(마지막 성공 SHA)와 대상 SHA의 `git diff`로 누적 변경분 판단. 워크플로우에는 paths-filter가 없고 파일 규칙은 전부 이 스크립트에 있다:
-  - **공유 모듈**(`framey-common`, `framey-web`, `framey-monitoring`, 루트 `build.gradle`/`settings.gradle`/`gradle.properties`, `gradle/*`, `gradlew`, `gradlew.bat`, `.dockerignore`) → 앱 3개(member/collage/archive)만 선택
+  - **`framey-common/checkstyle/*`** → 배포 없음(빌드 검증 전용 설정, 런타임 영향 없음). case 순서상 아래 공유 모듈 규칙(`framey-common/**`)보다 **먼저** 매칭되어야 하므로 순서를 바꾸지 않는다.
+  - **공유 모듈**(`framey-common/**`, `framey-monitoring`, 루트 `build.gradle`/`settings.gradle`/`gradle.properties`, `gradle/*`, `gradlew`, `gradlew.bat`, `.dockerignore`) → 앱 3개(member/collage/archive)만 선택
   - **개별 서비스**(`framey-application/{서비스}/*`) → 해당 앱만
   - **`framey-infrastructure/swagger-dev/*`** → swagger만, **`framey-infrastructure/nginx/*`** → nginx만
   - **`framey-infrastructure/docker/dev/docker-compose.rabbitmq.yml`** → RabbitMQ만(`RABBITMQ=true`, 앱 재빌드 없음). case 순서상 아래 공통 인프라 규칙(`docker/dev/*`)보다 **먼저** 매칭되어야 하므로 순서를 바꾸지 않는다.

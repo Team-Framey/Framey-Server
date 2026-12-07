@@ -1,6 +1,6 @@
 package framey.member.domain.exception;
 
-import framey.common.response.ErrorCode;
+import framey.web.response.ErrorCode;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;

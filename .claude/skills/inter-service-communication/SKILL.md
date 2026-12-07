@@ -123,7 +123,7 @@ framey-application/{service}/src/main/java/framey/{domain}/
 - 이벤트 Payload는 필요한 데이터만 포함한다.
 - 이벤트 계약 변경 시 구독 서비스와의 호환성을 검토한다.
 - 호환되지 않는 변경은 새로운 이벤트 버전 도입을 검토한다.
-- 도메인별 이벤트 DTO를 `framey-common`에 추가하지 않는다.
+- 도메인별 이벤트 DTO를 `framey-common` 하위 모듈에 추가하지 않는다.
 
 ### 6. Transaction & Event Publishing
 

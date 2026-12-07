@@ -1,7 +1,7 @@
 package framey.member.domain.model;
 
-import framey.common.exception.BusinessException;
-import framey.common.jpa.BaseEntity;
+import framey.web.exception.BusinessException;
+import framey.jpa.BaseEntity;
 import framey.member.domain.constant.Provider;
 import framey.member.domain.exception.MemberErrorCode;
 import jakarta.persistence.Entity;

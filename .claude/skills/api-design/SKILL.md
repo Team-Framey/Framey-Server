@@ -15,7 +15,7 @@ description: Review FRAMEY controllers, services, DTOs, exception handling, and 
 - Swagger 어노테이션(`@Operation`, `@ApiResponse` 등)은 Controller에 직접 붙이지 않고 별도 문서화 인터페이스(예: `{Domain}ApiDocs`)에 선언하고 Controller가 구현하게 하여 Controller를 깔끔하게 유지한다.
 
 ### Controller 작성 규칙
-- 성공 응답은 `ApiResponse`의 static 메서드를 static import한다. **데이터 없음**: `success(SuccessCode)`, **데이터 있음**: `successWithData(SuccessCode, data)`. `SuccessCode`는 `framey.common.response.SuccessCode` enum (OK, CREATED, UPDATED, DELETED).
+- 성공 응답은 `ApiResponse`의 static 메서드를 static import한다. **데이터 없음**: `success(SuccessCode)`, **데이터 있음**: `successWithData(SuccessCode, data)`. `SuccessCode`는 `framey.web.response.SuccessCode` enum (OK, CREATED, UPDATED, DELETED).
 - 메서드 파라미터는 `final`로 선언한다.
 - PathVariable/RequestBody/AuthUser 순서는 기존 패턴을 따른다.
 
@@ -85,12 +85,12 @@ public record MemberResponse(
 
 ## Exception
 - 비즈니스 오류는 `BusinessException` + 도메인별 `ErrorCode` enum으로 던진다.
-- 도메인 `ErrorCode`는 각 서비스 모듈의 exception 패키지에 생성한다 (`{도메인 약자}-###`, `framey.common.response.ErrorCode` 구현). 형식 참조: `CommonErrorCode.java`.
+- 도메인 `ErrorCode`는 각 서비스 모듈의 exception 패키지에 생성한다 (`{도메인 약자}-###`, `framey.web.response.ErrorCode` 구현). 형식 참조: `CommonErrorCode.java`.
 - Controller/Service에서 `try-catch`로 응답을 만들지 않는다 — `CommonExceptionHandler`가 처리한다.
 
 ## 참조
 모든 Java 소스는 `{모듈}/src/main/java/` 하위에 있다. 파일 탐색 전 `find {대상 모듈}/src/main/java -type d` 등으로 실제 패키지 구조를 먼저 확인한다.
 
-- 응답 래퍼: `framey-common/src/main/java/framey/common/response/ApiResponse.java`
-- 예외: `framey-common/src/main/java/framey/common/exception/BusinessException.java`
-- 공통 에러 코드 형식: `framey-common/src/main/java/framey/common/exception/CommonErrorCode.java`
+- 응답 래퍼: `framey-common/framey-web/src/main/java/framey/web/response/ApiResponse.java`
+- 예외: `framey-common/framey-web/src/main/java/framey/web/exception/BusinessException.java`
+- 공통 에러 코드 형식: `framey-common/framey-web/src/main/java/framey/web/exception/CommonErrorCode.java`

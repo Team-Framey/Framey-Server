@@ -32,11 +32,11 @@ add_task() {
 
 for file in "${CHANGED_FILES[@]}"; do
   case "$file" in
-    framey-common/*)
-      add_task ":framey-common:checkstyleMain"
+    framey-common/framey-web/*)
+      add_task ":framey-common:framey-web:checkstyleMain"
       ;;
-    framey-web/*)
-      add_task ":framey-web:checkstyleMain"
+    framey-common/framey-jpa/*)
+      add_task ":framey-common:framey-jpa:checkstyleMain"
       ;;
     framey-monitoring/*)
       add_task ":framey-monitoring:checkstyleMain"
