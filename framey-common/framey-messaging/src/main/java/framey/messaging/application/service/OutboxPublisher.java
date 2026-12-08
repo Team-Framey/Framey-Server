@@ -11,6 +11,7 @@ import org.springframework.transaction.support.TransactionOperations;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -25,9 +26,11 @@ public class OutboxPublisher {
     private final TransactionOperations transaction;
 
     public void publish(final Long outboxId) {
-        final Optional<ClaimedOutboxMessage> claimed = transaction.execute(
-                status -> claim(outboxId)
-        );
+        final Optional<ClaimedOutboxMessage> claimed =
+                Objects.requireNonNull(
+                        transaction.execute(status -> claim(outboxId)),
+                        "Outbox claim transaction must return Optional, not null"
+                );
 
         claimed.ifPresent(message -> {
             final PublishResult result = send(message);
@@ -62,9 +65,15 @@ public class OutboxPublisher {
     }
 
     private void complete(final ClaimedOutboxMessage message, final PublishResult result) {
-        repository.findClaimedByIdForUpdate(message.outboxId(), message.claimToken())
+        repository.findClaimedByIdForUpdate(
+                message.outboxId(),
+                message.claimToken()
+                )
                 .ifPresentOrElse(
-                        event -> apply(event, result),
+                        event -> apply(
+                                event,
+                                result
+                        ),
                         () -> log.warn("Outbox 선점이 만료되어 결과를 반영하지 않음 - eventId={}", message.eventId())
                 );
     }

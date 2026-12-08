@@ -3,11 +3,11 @@ package framey.messaging.domain.model;
 import framey.messaging.domain.constant.OutboxStatus;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
+import static framey.messaging.domain.constant.OutboxConstants.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -92,7 +92,7 @@ class OutboxEventTest {
 
         assertThat(event.getStatus()).isEqualTo(OutboxStatus.FAILED);
         assertThat(event.getRetryCount())
-                .isEqualTo(OutboxEvent.MAX_RETRY_COUNT);
+                .isEqualTo(MAX_RETRY_COUNT);
         assertThat(event.getClaimToken()).isNull();
         assertThat(event.getPublishedAt()).isNull();
     }
@@ -134,11 +134,11 @@ class OutboxEventTest {
     @Test
     @DisplayName("재시도 간격은 최대 지연 시간을 초과하지 않는다")
     void capsRetryDelay() {
-        assertThat(OutboxEvent.retryDelay(OutboxEvent.MAX_RETRY_COUNT))
-                .isEqualTo(OutboxEvent.MAX_RETRY_DELAY);
+        assertThat(OutboxEvent.retryDelay(MAX_RETRY_COUNT))
+                .isEqualTo(MAX_RETRY_DELAY);
 
         assertThat(OutboxEvent.retryDelay(Integer.MAX_VALUE))
-                .isEqualTo(OutboxEvent.MAX_RETRY_DELAY);
+                .isEqualTo(MAX_RETRY_DELAY);
     }
 
     @Test
@@ -162,7 +162,7 @@ class OutboxEventTest {
     }
 
     private void exhaustRetries(final OutboxEvent event) {
-        for (int i = 0; i < OutboxEvent.MAX_RETRY_COUNT; i++) {
+        for (int i = 0; i < MAX_RETRY_COUNT; i++) {
             event.markFailed("broker unavailable", event.getNextRetryAt());
         }
     }

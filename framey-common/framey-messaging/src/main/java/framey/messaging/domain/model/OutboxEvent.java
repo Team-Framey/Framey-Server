@@ -2,23 +2,14 @@ package framey.messaging.domain.model;
 
 import framey.jpa.BaseEntity;
 import framey.messaging.domain.constant.OutboxStatus;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Index;
-import jakarta.persistence.Table;
-import lombok.AccessLevel;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
+import jakarta.persistence.*;
+import lombok.*;
 
-import java.time.Duration;
-import java.time.Instant;
+import java.time.*;
 import java.util.Objects;
 import java.util.UUID;
+
+import static framey.messaging.domain.constant.OutboxConstants.*;
 
 @Getter
 @Entity
@@ -37,12 +28,6 @@ import java.util.UUID;
 )
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class OutboxEvent extends BaseEntity {
-
-    public static final int MAX_RETRY_COUNT = 20;
-    public static final Duration BASE_RETRY_DELAY = Duration.ofSeconds(5);
-    public static final Duration MAX_RETRY_DELAY = Duration.ofMinutes(5);
-    private static final int MAX_BACKOFF_EXPONENT = 6;
-    private static final int MAX_ERROR_LENGTH = 500;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -79,7 +64,11 @@ public class OutboxEvent extends BaseEntity {
             String routingKey,
             String payload
     ) {
-        return create(eventId, routingKey, payload, Instant.now());
+        return create(
+                eventId,
+                routingKey,
+                payload,
+                Instant.now());
     }
 
     public static OutboxEvent create(
@@ -95,7 +84,6 @@ public class OutboxEvent extends BaseEntity {
         event.status = OutboxStatus.PENDING;
         event.retryCount = 0;
         event.nextRetryAt = Objects.requireNonNull(now);
-
         return event;
     }
 
@@ -109,14 +97,12 @@ public class OutboxEvent extends BaseEntity {
 
     public void claim(UUID claimToken, Instant leaseUntil) {
         validatePending();
-
         this.claimToken = Objects.requireNonNull(claimToken);
         this.nextRetryAt = Objects.requireNonNull(leaseUntil);
     }
 
     public void markPublished(Instant publishedAt) {
         validatePending();
-
         this.publishedAt = Objects.requireNonNull(publishedAt);
         this.status = OutboxStatus.PUBLISHED;
         this.lastError = null;
@@ -135,11 +121,16 @@ public class OutboxEvent extends BaseEntity {
             return;
         }
 
-        this.nextRetryAt = Objects.requireNonNull(now).plus(retryDelay(this.retryCount));
+        this.nextRetryAt = Objects
+                .requireNonNull(now)
+                .plus(retryDelay(this.retryCount
+        ));
     }
 
     public static Duration retryDelay(int retryCount) {
-        int exponent = Math.min(Math.max(retryCount - 1, 0), MAX_BACKOFF_EXPONENT);
+        int exponent = Math.clamp(
+                retryCount - 1, 0, MAX_BACKOFF_EXPONENT
+        );
         Duration delay = BASE_RETRY_DELAY.multipliedBy(1L << exponent);
 
         return delay.compareTo(MAX_RETRY_DELAY) > 0 ? MAX_RETRY_DELAY : delay;

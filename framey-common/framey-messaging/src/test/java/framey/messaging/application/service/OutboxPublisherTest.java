@@ -16,7 +16,9 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static framey.messaging.domain.constant.OutboxConstants.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -164,7 +166,7 @@ class OutboxPublisherTest {
         ReflectionTestUtils.setField(
                 event,
                 "retryCount",
-                OutboxEvent.MAX_RETRY_COUNT - 1
+                MAX_RETRY_COUNT - 1
         );
 
         givenClaimableEvent();
@@ -174,7 +176,7 @@ class OutboxPublisherTest {
 
         assertThat(event.getStatus()).isEqualTo(OutboxStatus.FAILED);
         assertThat(event.getRetryCount())
-                .isEqualTo(OutboxEvent.MAX_RETRY_COUNT);
+                .isEqualTo(MAX_RETRY_COUNT);
         assertThat(event.getLastError()).isEqualTo("broker unavailable");
         assertThat(event.getPublishedAt()).isNull();
     }
@@ -210,6 +212,19 @@ class OutboxPublisherTest {
         assertThat(event.getRetryCount()).isZero();
         assertThat(event.getLastError()).isNull();
         assertThat(event.getPublishedAt()).isNull();
+    }
+
+    @Test
+    @DisplayName("트랜잭션의 null 반환은 선점 대상 없음과 구분하여 실패한다")
+    void rejectsNullTransactionResult() {
+        final TransactionOperations transaction = mock(TransactionOperations.class);
+        final OutboxPublisher nullPublisher = new OutboxPublisher(repository, messagePublisher, transaction);
+
+        assertThatThrownBy(() -> nullPublisher.publish(OUTBOX_ID))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("Outbox claim transaction must return Optional, not null");
+
+        verifyNoInteractions(repository, messagePublisher);
     }
 
     private void givenClaimableEvent() {

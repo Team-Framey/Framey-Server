@@ -33,7 +33,6 @@ public class OutboxCleaner {
             );
             final int count = deleted == null ? 0 : deleted;
             total += count;
-
             if (count < batchSize) {
                 break;
             }

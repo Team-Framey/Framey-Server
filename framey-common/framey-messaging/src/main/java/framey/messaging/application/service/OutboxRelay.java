@@ -21,11 +21,7 @@ public class OutboxRelay {
             try {
                 publisher.publish(id);
             } catch (RuntimeException e) {
-                log.error(
-                        "Outbox 릴레이 처리 실패 - id={}",
-                        id,
-                        e
-                );
+                log.error("Outbox 릴레이 처리 실패 - id={}", id, e);
             }
         }
     }
