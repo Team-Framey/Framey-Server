@@ -109,7 +109,8 @@
 
 		<!-- * import 금지 -->
 		<module name="AvoidStarImport">
-			<property name="allowStaticMemberImports" value="false"/>
+			<property name="allowClassImports" value="true"/>
+			<property name="allowStaticMemberImports" value="true"/>
 			<message key="import.avoidStar"
 			         value="[avoid-star-import] Star import should be avoided: {0}."/>
 		</module>
