@@ -158,7 +158,9 @@ jobs:
                만든/수정한 파일, 승격한 규칙, 확실하지 않아 개발자가 확인해야 할 부분.
 
             수정 가능한 경로는 claude-review-docs/plans/**/*.md, claude-review-docs/solutions/**/*.md, CLAUDE.md,
-            .claude/skills/**/SKILL.md 와 .compound-context/summary.md 뿐입니다.
+            .claude/skills/**/SKILL.md, .claude/commands/*.md 와 .compound-context/summary.md 뿐입니다.
+            .claude/commands/*.md 는 commands 바로 아래의 Markdown 파일만 허용합니다.
+            .claude/reviews/.gitkeep 은 수정하거나 삭제하지 마세요.
             소스 코드, 테스트, CI 설정, 그 밖의 파일은 수정하지 마세요.
             커밋과 push 는 하지 않습니다. 워크플로우가 처리합니다.
 
@@ -182,7 +184,7 @@ jobs:
 
           echo "✅ Claude 변경 파일 검증"
 
-          allowed='^(claude-review-docs/plans/.+\.md|claude-review-docs/solutions/.+\.md|CLAUDE\.md|\.claude/skills/.+/SKILL\.md)$'
+          allowed='^(claude-review-docs/plans/.+\.md|claude-review-docs/solutions/.+\.md|CLAUDE\.md|\.claude/skills/.+/SKILL\.md|\.claude/commands/[^/]+\.md)$'
 
           good=()
           bad=()
@@ -234,7 +236,8 @@ jobs:
 
           {
             echo "⚠️ Claude 가 허용되지 않은 경로를 수정해서 아무것도 커밋하지 않았습니다."
-            echo "허용 경로: \`claude-review-docs/plans/**\`, \`claude-review-docs/solutions/**\`, \`CLAUDE.md\`, \`.claude/skills/**/SKILL.md\`"
+            echo "허용 경로: \`claude-review-docs/plans/**/*.md\`, \`claude-review-docs/solutions/**/*.md\`, \`CLAUDE.md\`, \`.claude/skills/**/SKILL.md\`, \`.claude/commands/*.md\`"
+            echo "수정 및 삭제 금지: \`.claude/reviews/.gitkeep\`"
             echo ""
             sed 's/^/- `/; s/$/`/' "$RUNNER_TEMP/bad-paths.txt"
           } > "$RUNNER_TEMP/rejected.md"

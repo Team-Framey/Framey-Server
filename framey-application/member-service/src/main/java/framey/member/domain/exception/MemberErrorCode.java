@@ -1,17 +1,15 @@
 package framey.member.domain.exception;
 
-import framey.common.response.ErrorCode;
+import framey.web.response.ErrorCode;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 
+@RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 @Getter
-@RequiredArgsConstructor
 public enum MemberErrorCode implements ErrorCode {
-    NICKNAME_REQUIRED("MB-001", "닉네임을 입력해 주세요.", HttpStatus.BAD_REQUEST),
-    MAX_NICKNAME_LENGTH("MB-002", "닉네임은 10자 이내로 입력해 주세요.", HttpStatus.BAD_REQUEST);
+    UNSAVED_MEMBER_EVENT_NOT_ALLOWED("MEMBER-01","저장되지 않은 회원의 생성 이벤트는 발행할 수 없습니다.");
 
     private final String value;
     private final String message;
-    private final HttpStatus httpStatus;
 }

@@ -1,6 +1,13 @@
 spring:
   application:
     name: archive-service
+  flyway:
+    table: flyway_schema_history_archive
+    locations: classpath:db/migration/archive
+    baseline-on-migrate: true
+    baseline-version: 0
+    validate-on-migrate: true
+    clean-disabled: true
   profiles:
     active: local
 server:

@@ -4,11 +4,13 @@ plugins {
 }
 
 dependencies {
-    api project(':framey-common')
-    api project(':framey-web')
+    api project(':framey-common:framey-web')
+    api project(':framey-common:framey-jpa')
     implementation project(":framey-monitoring")
-
-    //postgreSQLa
+    implementation 'org.springframework.boot:spring-boot-starter-amqp'
+    //postgresql
+    implementation 'org.springframework.boot:spring-boot-starter-flyway'
+    runtimeOnly 'org.flywaydb:flyway-database-postgresql'
     runtimeOnly 'org.postgresql:postgresql'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'

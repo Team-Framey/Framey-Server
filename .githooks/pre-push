@@ -46,10 +46,12 @@ fi
 ROOT_DIR="$(git rev-parse --show-toplevel)"
 cd "$ROOT_DIR" || exit 1
 
-# @SpringBootTest 는 실제 PostgreSQL 이 필요 — 로컬 테스트 DB 준비
+# @SpringBootTest 는 실제 PostgreSQL / RabbitMQ 설정이 필요 — 로컬 테스트 인프라 준비
 export TEST_DB_NAME="${TEST_DB_NAME:-framey_test}"
 export TEST_DB_USER="${TEST_DB_USER:-test}"
 export TEST_DB_PASSWORD="${TEST_DB_PASSWORD:-test12345}"
+export TEST_RABBITMQ_USER="${TEST_RABBITMQ_USER:-test}"
+export TEST_RABBITMQ_PASSWORD="${TEST_RABBITMQ_PASSWORD:-test12345}"
 
 if [ -z "${TEST_DB_URL:-}" ]; then
   export TEST_DB_URL="jdbc:postgresql://localhost:5434/${TEST_DB_NAME}"
@@ -61,9 +63,9 @@ if [ -z "${TEST_DB_URL:-}" ]; then
     exit 1
   fi
 
-  echo "🐘 테스트 DB 기동 (localhost:5434)"
-  docker compose -f "$COMPOSE_FILE" up -d --wait postgres || {
-    echo "⛔️ 테스트 DB 기동 실패 — Push 중단"
+  echo "🐘🐇 테스트 DB(localhost:5434) / RabbitMQ(localhost:5673) 기동"
+  docker compose -f "$COMPOSE_FILE" up -d --wait postgres rabbitmq || {
+    echo "⛔️ 테스트 인프라 기동 실패 — Push 중단"
     exit 1
   }
 fi

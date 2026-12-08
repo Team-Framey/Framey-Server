@@ -2,11 +2,11 @@
 
 ### 서비스 모듈 의존성 추가
 
-Swagger를 사용할 각 서비스 모듈의 `build.gradle`에 `framey-web` 의존성을 추가합니다.
+Swagger를 사용할 각 서비스 모듈의 `build.gradle`에 `framey-common:framey-web` 의존성을 추가합니다.
 
 ```gradle
 dependencies {
-    implementation project(':framey-web')
+    implementation project(':framey-common:framey-web')
 }
 ```
 
@@ -358,36 +358,25 @@ public class PublicController {
 ```java
 package framey.user.exception;
 
-import framey.common.response.ErrorCode;
+import framey.web.response.ErrorCode;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 
 @Getter
 @RequiredArgsConstructor
 public enum UserErrorCode implements ErrorCode {
 
-    USER_NOT_FOUND(
-            "US-001",
-            "사용자를 찾을 수 없습니다.",
-            HttpStatus.NOT_FOUND
-    ),
-    EMAIL_ALREADY_EXISTS(
-            "US-002",
-            "이미 사용 중인 이메일입니다.",
-            HttpStatus.CONFLICT
-    ),
-    INVALID_PASSWORD(
-            "US-003",
-            "비밀번호가 올바르지 않습니다.",
-            HttpStatus.UNAUTHORIZED
-    );
+    USER_NOT_FOUND("US-001", "사용자를 찾을 수 없습니다."),
+    EMAIL_ALREADY_EXISTS("US-002", "이미 사용 중인 이메일입니다."),
+    INVALID_PASSWORD("US-003", "비밀번호가 올바르지 않습니다.");
 
     private final String value;
     private final String message;
-    private final HttpStatus httpStatus;
 }
 ```
+
+> `ErrorCode` enum에는 HTTP 상태를 두지 않습니다. 응답 상태는 `CommonExceptionHandler`가 예외 타입으로 결정합니다.
+> (`BusinessException` → 400, `ServiceUnavailableException` → 503, `NoResourceFoundException` → 404)
 
 #### 에러 코드 작성 규칙
 
@@ -396,7 +385,7 @@ public enum UserErrorCode implements ErrorCode {
 | 서비스 코드 | 서비스별 영문 대문자 코드 | `US`, `AU`, `PO` |
 | 에러 코드 | `{서비스 코드}-{번호}` | `US-001` |
 | 메시지 | 클라이언트에게 전달 가능한 메시지 | `사용자를 찾을 수 없습니다.` |
-| HTTP 상태 | 에러 의미에 맞는 상태 코드 | `404 NOT_FOUND` |
+| HTTP 상태 | enum에 작성하지 않음. `CommonExceptionHandler`가 예외 타입별로 결정 | `BusinessException` → `400` |
 
 ### 비즈니스 예외 발생
 
@@ -443,21 +432,17 @@ public ApiResponse<UserResponse> getUser(
 }
 ```
 
-`UserErrorCode`의 모든 에러가 HTTP 상태별로 Swagger 응답 예제에 등록됩니다.
+`UserErrorCode`의 모든 에러가 Swagger 응답 예제에 등록됩니다. 도메인 ErrorCode는 `400`으로 등록되고, `CommonErrorCode`는 코드별 상태(`404`, `401`, `500` 등)로 등록됩니다.
 
 따라서 특정 API에서 실제로 발생 가능한 에러만 문서화하려면 아래의 `include` 사용을 권장합니다.
 
 예:
 
 ```text
-401
-- INVALID_PASSWORD_US-003
-
-404
+400
 - USER_NOT_FOUND_US-001
-
-409
 - EMAIL_ALREADY_EXISTS_US-002
+- INVALID_PASSWORD_US-003
 ```
 
 ---
@@ -516,10 +501,10 @@ Swagger에서는 HTTP 상태별로 응답 예제가 합쳐집니다.
 ```java
 package framey.user.presentation;
 
-import framey.common.exception.CommonErrorCode;
-import framey.common.response.ApiResponse;
-import framey.common.response.SuccessCode;
-import framey.common.swagger.annotation.ApiErrorCodeExample;
+import framey.web.exception.CommonErrorCode;
+import framey.web.response.ApiResponse;
+import framey.web.response.SuccessCode;
+import framey.web.swagger.annotation.ApiErrorCodeExample;
 import framey.user.exception.UserErrorCode;
 import framey.user.presentation.response.UserResponse;
 import framey.user.service.UserService;

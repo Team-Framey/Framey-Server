@@ -11,6 +11,7 @@
 *.iml
 *.ipr
 out/
+!**/src/**/out/
 
 ### STS / Eclipse ###
 .apt_generated/
@@ -54,3 +55,4 @@ logs/
 .analysis/
 .claude/settings.local.json
 .mcp.json
+.sonar

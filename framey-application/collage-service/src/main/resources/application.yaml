@@ -1,6 +1,13 @@
 spring:
   application:
     name: collage-service
+  flyway:
+    table: flyway_schema_history_collage
+    locations: classpath:db/migration/collage
+    baseline-on-migrate: true
+    baseline-version: 0
+    validate-on-migrate: true
+    clean-disabled: true
   profiles:
     active: local
 server:

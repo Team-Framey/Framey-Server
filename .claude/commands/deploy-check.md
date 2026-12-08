@@ -1,5 +1,5 @@
 ---
-description: Analyze which services will be redeployed on dev push based on changed files and paths-filter rules.
+description: Analyze which services will be redeployed on dev push based on changed files and deploy-dev.sh file rules.
 argument-hint: "(optional) <description-of-changes>"
 allowed-tools: Read, Grep, Glob, Bash
 ---
@@ -14,11 +14,12 @@ allowed-tools: Read, Grep, Glob, Bash
 - `git status` / `git diff --name-only`로 변경된 파일 목록을 확인한다.
 
 ### 2. 배포 트리거 판별
-`.github/workflows/dev-deploy.yaml`의 paths-filter 규칙으로 판별한다.
+`framey-infrastructure/scripts/deploy-dev.sh`의 `case` 파일 규칙으로 판별한다 (워크플로우에는 paths-filter가 없다. 규칙은 위에서 아래 순서로 첫 매칭이 적용된다).
 
-- **공유 모듈 변경 시 전 서비스 재배포**:
-  - `framey-common/**`, `framey-web/**`, `framey-monitoring/**`
-  - `build.gradle`, `settings.gradle`, `gradle/**`
+- **`framey-common/checkstyle/**` → 배포 없음** (빌드 검증 전용 설정. 아래 공유 모듈 규칙보다 먼저 매칭됨)
+- **공유 모듈 변경 시 앱 3개(member/collage/archive) 재배포** (swagger/nginx/RabbitMQ 제외):
+  - `framey-common/**`(하위 `framey-web`, `framey-jpa` 포함, 단 `checkstyle/` 제외), `framey-monitoring/**`
+  - `build.gradle`, `settings.gradle`, `gradle.properties`, `gradle/**`, `gradlew`, `gradlew.bat`, `.dockerignore`
 - **서비스별 트리거**:
   - `framey-application/member-service/**` → member-dev (포트 8081)
   - `framey-application/collage-service/**` → collage-dev (포트 8082)
@@ -26,9 +27,14 @@ allowed-tools: Read, Grep, Glob, Bash
 - **인프라 트리거**:
   - `framey-infrastructure/swagger-dev/**` → swagger-dev
   - `framey-infrastructure/nginx/**` → nginx
+  - `framey-infrastructure/docker/dev/docker-compose.rabbitmq.yml` → RabbitMQ만 (앱 재빌드 없음, 이번에 배포하지 않은 앱의 `/actuator/health` 추가 확인)
+  - `framey-infrastructure/docker/dev/**`(rabbitmq compose 제외), `framey-infrastructure/scripts/**`, `framey-infrastructure/systemd/**`, `.github/workflows/dev-deploy.yaml` → 앱 3개 + swagger + nginx (RabbitMQ 제외)
+  - `.github/*`, `.claude/*`, `docs`/`guide-docs`/`claude-review-docs`, `CLAUDE.md`, `README.md`, `.githooks/*`, `docker/local/*` → 배포 없음
+  - 어떤 규칙에도 매칭되지 않는 파일 → WARNING만 출력, 배포 대상 아님
 
 ### 3. 결과 보고
 - 재배포 대상 서비스 목록
 - 공유 모듈 변경 여부 (변경 시 전체 재배포 경고)
 - 배포 후 `/actuator/health` 헬스체크 대상 포트
+- RabbitMQ 선행 단계 수행 여부 (`framey-dev` 네트워크 확인 → `DEV_RABBITMQ_*` env 검증 → 컨테이너 실행·healthcheck → 앱 배포)
 - 주의 사항: `main`은 배포 워크플로우 없음 — `dev` push 시에만 배포됨

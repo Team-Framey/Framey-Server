@@ -5,6 +5,12 @@ spring:
     password: ${DEV_DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
+  rabbitmq:
+    host: ${DEV_RABBITMQ_HOST}
+    port: ${DEV_RABBITMQ_PORT}
+    username: ${DEV_RABBITMQ_USER}
+    password: ${DEV_RABBITMQ_PASSWORD}
+
   jpa:
     hibernate:
       ddl-auto: validate

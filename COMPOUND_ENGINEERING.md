@@ -44,6 +44,19 @@ applied_to:
 - 직접 작성하거나, PR 댓글에 `@claude compound`를 남기면 Claude가 PR diff를 기준으로 작성해 같은 브랜치에 커밋한다.
 - Claude가 만든 문서와 `CLAUDE.md`/skill 변경은 반드시 개발자가 검토한다.
 
+## Claude Compound 수정 가능 경로
+
+- `claude-review-docs/plans/**/*.md`
+- `claude-review-docs/solutions/**/*.md`
+- `CLAUDE.md`
+- `.claude/skills/**/SKILL.md`
+- `.claude/commands/*.md` (commands 바로 아래의 Markdown 파일만 허용)
+
+`.compound-context/summary.md`는 실행 요약용으로만 작성하며 커밋하지 않는다.
+위 목록 밖의 소스 코드, 테스트, CI 설정 등은 수정하지 않는다.
+`.claude/reviews/.gitkeep`은 수정 및 삭제하지 않는다. 허용 경로 밖의 수정·삭제가 있으면 전체 변경을 커밋하지 않는다.
+`.claude/commands/*.md` 수정만으로 `applied_to` 요건을 충족하지는 않는다. `applied_to`는 기존과 같이 `CLAUDE.md` 또는 `.claude/skills/**/SKILL.md`를 가리켜야 한다.
+
 ## 배지 검증 기준 (`.github/scripts/verify-compound.sh`)
 - PR 본문에 `Closes/Fixes/Resolves #N`이 있고, 해당 Issue에 `claude-review` 라벨이 있을 것
 - `claude-review-docs/plans/*.md` 포함 (Plan 기록)

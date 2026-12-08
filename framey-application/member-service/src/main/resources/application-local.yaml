@@ -4,12 +4,16 @@ spring:
     username: ${LOCAL_DB_USER}
     password: ${LOCAL_DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
+
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: ${LOCAL_RABBITMQ_USER}
+    password: ${LOCAL_RABBITMQ_PASSWORD}
+
   jpa:
-    hibernate:
-      ddl-auto: update
     show-sql: true
     properties:
       hibernate:
         format_sql: true
         highlight_sql: true
-        default_batch_fetch_size: 100

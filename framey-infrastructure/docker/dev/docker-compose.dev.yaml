@@ -15,6 +15,10 @@ services:
       DEV_DB_URL: ${DEV_DB_URL}
       DEV_DB_USER: ${DEV_DB_USER}
       DEV_DB_PASSWORD: ${DEV_DB_PASSWORD}
+      DEV_RABBITMQ_HOST: ${DEV_RABBITMQ_HOST}
+      DEV_RABBITMQ_PORT: ${DEV_RABBITMQ_PORT}
+      DEV_RABBITMQ_USER: ${DEV_RABBITMQ_USER}
+      DEV_RABBITMQ_PASSWORD: ${DEV_RABBITMQ_PASSWORD}
     networks:
       - framey-dev
     healthcheck:
@@ -42,6 +46,10 @@ services:
       DEV_DB_URL: ${DEV_DB_URL}
       DEV_DB_USER: ${DEV_DB_USER}
       DEV_DB_PASSWORD: ${DEV_DB_PASSWORD}
+      DEV_RABBITMQ_HOST: ${DEV_RABBITMQ_HOST}
+      DEV_RABBITMQ_PORT: ${DEV_RABBITMQ_PORT}
+      DEV_RABBITMQ_USER: ${DEV_RABBITMQ_USER}
+      DEV_RABBITMQ_PASSWORD: ${DEV_RABBITMQ_PASSWORD}
     networks:
       - framey-dev
     healthcheck:
@@ -69,6 +77,10 @@ services:
       DEV_DB_URL: ${DEV_DB_URL}
       DEV_DB_USER: ${DEV_DB_USER}
       DEV_DB_PASSWORD: ${DEV_DB_PASSWORD}
+      DEV_RABBITMQ_HOST: ${DEV_RABBITMQ_HOST}
+      DEV_RABBITMQ_PORT: ${DEV_RABBITMQ_PORT}
+      DEV_RABBITMQ_USER: ${DEV_RABBITMQ_USER}
+      DEV_RABBITMQ_PASSWORD: ${DEV_RABBITMQ_PASSWORD}
     networks:
       - framey-dev
     healthcheck:
@@ -136,4 +148,5 @@ services:
 
 networks:
   framey-dev:
+    external: true
     name: framey-dev

@@ -5,20 +5,16 @@ spring:
     password: ${DEV_DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
+  rabbitmq:
+    host: ${DEV_RABBITMQ_HOST}
+    port: ${DEV_RABBITMQ_PORT}
+    username: ${DEV_RABBITMQ_USER}
+    password: ${DEV_RABBITMQ_PASSWORD}
+
   jpa:
-    hibernate:
-      ddl-auto: validate
-    open-in-view: false
-    show-sql: true
-    properties:
-      hibernate:
-        format_sql: true
-        highlight_sql: true
-        default_batch_fetch_size: 100
+    show-sql: false
 
 springdoc:
-  api-docs:
-    enabled: true
   swagger-ui:
     enabled: false
 
