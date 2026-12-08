@@ -25,16 +25,17 @@ public class OutboxPublisher {
     private final TransactionOperations transaction;
 
     public void publish(final Long outboxId) {
-        final Optional<ClaimedOutboxMessage> claimed = transaction.execute(status -> claim(outboxId));
 
-        if (claimed == null || claimed.isEmpty()) {
+        final ClaimedOutboxMessage message = transaction.execute(
+                status -> claim(outboxId).orElse(null)
+        );
+        if (message == null) {
             return;
         }
-
-        final ClaimedOutboxMessage message = claimed.get();
         final PublishResult result = send(message);
 
-        transaction.executeWithoutResult(status -> complete(message, result));
+        transaction.executeWithoutResult(status
+                -> complete(message, result));
     }
 
     private Optional<ClaimedOutboxMessage> claim(final Long outboxId) {
@@ -49,7 +50,11 @@ public class OutboxPublisher {
 
     private PublishResult send(final ClaimedOutboxMessage message) {
         try {
-            return messagePublisher.publish(message.eventId(), message.routingKey(), message.payload());
+            return messagePublisher.publish(
+                    message.eventId(),
+                    message.routingKey(),
+                    message.payload()
+            );
         } catch (RuntimeException e) {
             log.error("Outbox 메시지 발행 중 예기치 못한 오류 - eventId={}", message.eventId(), e);
             return PublishResult.failed(e.toString());
@@ -72,7 +77,9 @@ public class OutboxPublisher {
             return;
         }
 
-        event.markFailed(result.error(), now);
+        event.markFailed(
+                result.error(), now
+        );
 
         if (event.isFailed()) {
             log.error(
