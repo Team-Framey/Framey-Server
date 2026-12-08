@@ -73,7 +73,7 @@ jobs:
           echo "🧪 Gradle 빌드 및 테스트 시작"
 
           chmod +x gradlew
-          ./gradlew clean build --no-daemon
+          ./gradlew clean build testCodeCoverageReport --no-daemon
 
           echo "✅ 빌드 및 테스트 완료"
 
@@ -89,7 +89,7 @@ jobs:
 
           echo "🔎 테스트 커버리지 및 코드 품질 분석"
 
-          ./gradlew jacocoTestReport sonar \
+          ./gradlew testCodeCoverageReport sonar \
             -Dsonar.qualitygate.wait=true \
             --no-daemon
 
