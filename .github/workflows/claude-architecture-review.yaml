@@ -42,24 +42,39 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-
+          
           echo "🔎 PR #${PR_NUMBER} 변경 사항 수집"
           echo "저장소: $REPO"
           echo "분석 모델: $CLAUDE_MODEL"
-
+          
           mkdir -p .analysis
-
-          gh pr diff "$PR_NUMBER" \
-            --repo "$REPO" \
-            > .analysis/pr-diff.diff
-
-          gh api "repos/$REPO/pulls/$PR_NUMBER/files" \
-            --paginate --slurp \
-            | jq 'add' \
-            > .analysis/pr-files.json
-
+          
+          CHECKOUT_SHA=$(git rev-parse HEAD)
+          
+          if [[ "$CHECKOUT_SHA" != "$MERGE_SHA" ]]; then
+          echo "::error::체크아웃 SHA와 분석 대상 SHA 불일치"
+          exit 1
+          fi
+          
+          ANALYSIS_BASE_SHA=$(git rev-parse "${MERGE_SHA}^1")
+          
+          echo "이벤트 Base SHA: $BASE_SHA"
+          echo "비교 기준 SHA: $ANALYSIS_BASE_SHA"
+          echo "분석 대상 SHA: $MERGE_SHA"
+          
+          git diff "$ANALYSIS_BASE_SHA" "$MERGE_SHA" \
+          > .analysis/pr-diff.diff
+          
+          gh api \
+          "repos/$REPO/compare/${ANALYSIS_BASE_SHA}...${MERGE_SHA}" \
+          --jq '.files' \
+          > .analysis/pr-files.json
+          
+          jq -e 'type == "array"' \
+          .analysis/pr-files.json > /dev/null
+          
           test -s .analysis/pr-diff.diff
-
+          
           echo "✅ 변경 파일: $(jq 'length' .analysis/pr-files.json)개"
 
       - name: CodeRabbit

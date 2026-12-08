@@ -55,3 +55,4 @@ logs/
 .analysis/
 .claude/settings.local.json
 .mcp.json
+.sonar
