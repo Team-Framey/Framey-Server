@@ -25,17 +25,17 @@ public class OutboxPublisher {
     private final TransactionOperations transaction;
 
     public void publish(final Long outboxId) {
-
-        final ClaimedOutboxMessage message = transaction.execute(
-                status -> claim(outboxId).orElse(null)
+        final Optional<ClaimedOutboxMessage> claimed = transaction.execute(
+                status -> claim(outboxId)
         );
-        if (message == null) {
-            return;
-        }
-        final PublishResult result = send(message);
 
-        transaction.executeWithoutResult(status
-                -> complete(message, result));
+        claimed.ifPresent(message -> {
+            final PublishResult result = send(message);
+
+            transaction.executeWithoutResult(
+                    status -> complete(message, result)
+            );
+        });
     }
 
     private Optional<ClaimedOutboxMessage> claim(final Long outboxId) {
