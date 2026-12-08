@@ -192,7 +192,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### Claude Architecture Review (`.github/workflows/claude-architecture-review.yaml`)
 - **트리거**: `dev` 대상 PR `closed` + `merged == true` — 병합 후 사후 검증 (배포 차단 아님)
-- **분석 기준**: 최신 dev가 아닌 해당 PR의 `merge_commit_sha` 체크아웃
+- **분석 기준**: 최신 dev가 아닌 해당 PR의 `merge_commit_sha` 체크아웃. diff(`git diff {merge_sha}^1 {merge_sha}`)와 변경 파일 목록(`compare/{merge_sha^1의 SHA}...{merge_sha}` API)도 같은 SHA로 고정하고, 체크아웃 SHA가 `merge_commit_sha`와 다르면 실패시킨다. `gh pr diff`·`pulls/{N}/files`는 호출 시점의 PR head를 읽어 체크아웃과 어긋날 수 있어 쓰지 않는다 (기록: `claude-review-docs/solutions/infrastructure/pin-architecture-review-diff-to-merge-sha.md`)
 - **구조**: 3개 job — `analyze`(read 권한, Claude 분석 + 출력 스키마 검증 + artifact 저장) → `publish-report`(GitHub App 토큰으로 dev에 보고서 커밋·push, 최대 5회 재시도) / `publish-issues`(`GITHUB_TOKEN`으로 중복 제거 후 Issue 게시)
 - **보고서 push**: `actions/create-github-app-token`으로 Framey Report Bot 토큰 발급 → ruleset bypass 등록으로 dev 직접 push 허용. checkout에 App 토큰 사용, 커밋 author는 `{app-slug}[bot]`
 - **출력 검증**: `issues.json` 스키마 검증 + 추적 파일 변경 검사. `.claude/*`·`CLAUDE.md`는 `base.sha`/`merge_commit_sha` 중 하나와 일치할 때만 허용(액션의 설정 복원 대응), `.analysis/` 외 새 파일은 실패
