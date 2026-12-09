@@ -5,7 +5,7 @@ import framey.member.domain.exception.MemberErrorCode;
 import framey.member.domain.model.Member;
 import framey.member.infrastructure.event.dto.MemberCreatedPayload;
 import framey.messaging.application.service.OutboxRecorder;
-import framey.web.exception.BusinessException;
+import framey.web.exception.InternalException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -63,7 +63,7 @@ class OutboxMemberEventPublisherTest {
         final Member member = createMember();
 
         assertThatThrownBy(() -> publisher.publishMemberCreated(member))
-                .isInstanceOfSatisfying(BusinessException.class, e ->
+                .isInstanceOfSatisfying(InternalException.class, e ->
                         assertThat(e.getErrorCode()).isEqualTo(MemberErrorCode.UNSAVED_MEMBER_EVENT_NOT_ALLOWED)
                 )
                 .hasMessage(MemberErrorCode.UNSAVED_MEMBER_EVENT_NOT_ALLOWED.getMessage());
