@@ -2,7 +2,7 @@ package framey.messaging.application.service;
 
 import framey.messaging.application.port.out.MessagePublisher;
 import framey.messaging.application.port.out.OutboxEventRepository;
-import framey.messaging.application.port.out.PublishResult;
+import framey.messaging.application.port.out.dto.PublishResult;
 import framey.messaging.domain.constant.OutboxStatus;
 import framey.messaging.domain.model.OutboxEvent;
 import org.junit.jupiter.api.BeforeEach;
@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionOperations;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -29,6 +30,7 @@ import static org.mockito.Mockito.when;
 
 class OutboxPublisherTest {
 
+    private static final Duration PUBLISH_LEASE = Duration.ofSeconds(30);
     private static final Long OUTBOX_ID = 1L;
     private static final UUID EVENT_ID = UUID.randomUUID();
     private static final String ROUTING_KEY = "member.created";
@@ -41,7 +43,8 @@ class OutboxPublisherTest {
     private final OutboxPublisher publisher = new OutboxPublisher(
             repository,
             messagePublisher,
-            TransactionOperations.withoutTransaction()
+            TransactionOperations.withoutTransaction(),
+            PUBLISH_LEASE
     );
 
     private OutboxEvent event;
@@ -83,8 +86,8 @@ class OutboxPublisherTest {
 
                     assertThat(event.getNextRetryAt())
                             .isBetween(
-                                    before.plus(OutboxPublisher.PUBLISH_LEASE),
-                                    Instant.now().plus(OutboxPublisher.PUBLISH_LEASE)
+                                    before.plus(PUBLISH_LEASE),
+                                    Instant.now().plus(PUBLISH_LEASE)
                             );
 
                     return PublishResult.succeeded();
@@ -218,11 +221,16 @@ class OutboxPublisherTest {
     @DisplayName("트랜잭션의 null 반환은 선점 대상 없음과 구분하여 실패한다")
     void rejectsNullTransactionResult() {
         final TransactionOperations transaction = mock(TransactionOperations.class);
-        final OutboxPublisher nullPublisher = new OutboxPublisher(repository, messagePublisher, transaction);
+        final OutboxPublisher nullPublisher = new OutboxPublisher(
+                repository,
+                messagePublisher,
+                transaction,
+                PUBLISH_LEASE
+        );
 
         assertThatThrownBy(() -> nullPublisher.publish(OUTBOX_ID))
                 .isInstanceOf(NullPointerException.class)
-                .hasMessage("Outbox claim transaction must return Optional, not null");
+                .hasMessage("Outbox 선점 트랜잭션의 반환값은 null일 수 없습니다.");
 
         verifyNoInteractions(repository, messagePublisher);
     }

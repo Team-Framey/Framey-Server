@@ -1,23 +1,28 @@
 spring:
+  # 개발 서버 PostgreSQL 연결
   datasource:
     url: ${DEV_DB_URL}
     username: ${DEV_DB_USER}
     password: ${DEV_DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
+  # 개발 서버 RabbitMQ 연결
   rabbitmq:
     host: ${DEV_RABBITMQ_HOST}
     port: ${DEV_RABBITMQ_PORT}
     username: ${DEV_RABBITMQ_USER}
     password: ${DEV_RABBITMQ_PASSWORD}
 
+  # SQL 출력 비활성화
   jpa:
     show-sql: false
 
+# 통합 Swagger에서 API 문서 제공
 springdoc:
   swagger-ui:
     enabled: false
 
+# 서버 상태 확인 및 헬스 체크
 management:
   endpoints:
     web:

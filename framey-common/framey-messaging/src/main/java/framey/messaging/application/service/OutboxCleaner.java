@@ -7,6 +7,7 @@ import org.springframework.transaction.support.TransactionOperations;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Objects;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -25,21 +26,26 @@ public class OutboxCleaner {
         int total = 0;
 
         for (int batch = 0; batch < maxBatches; batch++) {
-            final Integer deleted = transaction.execute(
-                    status -> repository.deletePublishedBefore(
-                            threshold,
-                            batchSize
-                    )
+            final int count = Objects.requireNonNull(
+                    transaction.execute(
+                            status -> repository.deletePublishedBefore(
+                                    threshold,
+                                    batchSize
+                            )
+                    ),
+                    "Outbox 정리 트랜잭션의 삭제 건수는 null일 수 없습니다."
             );
-            final int count = deleted == null ? 0 : deleted;
             total += count;
             if (count < batchSize) {
                 break;
             }
         }
-
         if (total > 0) {
-            log.info("Outbox 이벤트 정리 완료 - count={}, threshold={}", total, threshold);
+            log.info(
+                    "Outbox 이벤트 정리 완료 - count={}, threshold={}",
+                    total,
+                    threshold
+            );
         }
         return total;
     }

@@ -1,19 +1,26 @@
 spring:
+  # 로컬 PostgreSQL 연결
   datasource:
     url: ${LOCAL_DB_URL}
     username: ${LOCAL_DB_USER}
     password: ${LOCAL_DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
+  # 로컬 RabbitMQ 연결
   rabbitmq:
     host: localhost
     port: 5672
     username: ${LOCAL_RABBITMQ_USER}
     password: ${LOCAL_RABBITMQ_PASSWORD}
 
+  # SQL 출력 및 가독성 설정
   jpa:
     show-sql: true
     properties:
       hibernate:
         format_sql: true
         highlight_sql: true
+
+springdoc:
+  swagger-ui:
+    enabled: true

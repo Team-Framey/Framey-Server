@@ -7,41 +7,37 @@ import framey.messaging.application.service.OutboxCleaner;
 import framey.messaging.application.service.OutboxPublisher;
 import framey.messaging.application.service.OutboxRecorder;
 import framey.messaging.application.service.OutboxRelay;
-import framey.messaging.domain.model.OutboxEvent;
+import framey.messaging.config.outbox.OutboxExecutorConfiguration;
+import framey.messaging.config.outbox.OutboxPersistenceConfiguration;
+import framey.messaging.config.outbox.OutboxSchedulingConfiguration;
+import framey.messaging.config.outbox.OutboxTransactionConfiguration;
+import framey.messaging.config.properties.MessagingProperties;
+import framey.messaging.config.rabbit.RabbitMessagingConfiguration;
 import framey.messaging.infrastructure.event.OutboxAfterCommitListener;
-import framey.messaging.infrastructure.persistence.OutboxEventJpaRepository;
-import framey.messaging.infrastructure.persistence.OutboxEventRepositoryAdapter;
-import framey.messaging.infrastructure.rabbit.RabbitMessagePublisher;
 import framey.messaging.infrastructure.serializer.JacksonJsonPayloadSerializer;
-import org.springframework.amqp.core.ExchangeBuilder;
-import org.springframework.amqp.core.TopicExchange;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
+import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 @AutoConfiguration
-@AutoConfigurationPackage(basePackageClasses = OutboxEvent.class)
-@EnableJpaRepositories(basePackages = "framey.messaging.infrastructure.persistence")
-@Import(OutboxSchedulingConfiguration.class)
+@AutoConfigurationPackage(basePackages = "framey.messaging")
+@EnableConfigurationProperties(MessagingProperties.class)
+@Import({
+        OutboxPersistenceConfiguration.class,
+        OutboxTransactionConfiguration.class,
+        OutboxExecutorConfiguration.class,
+        OutboxSchedulingConfiguration.class,
+        RabbitMessagingConfiguration.class
+})
 public class MessagingAutoConfiguration {
-
-    @Bean
-    @ConditionalOnMissingBean(name = "frameyEventsExchange")
-    public TopicExchange frameyEventsExchange() {
-        return ExchangeBuilder
-                .topicExchange(RabbitMessagePublisher.EVENTS_EXCHANGE)
-                .durable(true)
-                .build();
-    }
 
     @Bean
     @ConditionalOnMissingBean
@@ -52,40 +48,31 @@ public class MessagingAutoConfiguration {
     }
 
     @Bean
-    @ConditionalOnMissingBean
-    public OutboxEventRepository outboxEventRepository(
-            final OutboxEventJpaRepository jpaRepository
-    ) {
-        return new OutboxEventRepositoryAdapter(jpaRepository);
-    }
-
-    @Bean
-    @ConditionalOnMissingBean
-    public MessagePublisher messagePublisher(
-            final RabbitTemplate rabbitTemplate
-    ) {
-        return new RabbitMessagePublisher(rabbitTemplate);
-    }
-
-    @Bean
     public OutboxRecorder outboxRecorder(
             final OutboxEventRepository repository,
             final JsonPayloadSerializer serializer,
             final ApplicationEventPublisher eventPublisher
     ) {
-        return new OutboxRecorder(repository, serializer, eventPublisher);
+        return new OutboxRecorder(
+                repository,
+                serializer,
+                eventPublisher
+        );
     }
 
     @Bean
     public OutboxPublisher outboxPublisher(
             final OutboxEventRepository repository,
             final MessagePublisher messagePublisher,
-            final PlatformTransactionManager transactionManager
+            @Qualifier("outboxTransactionTemplate")
+            final TransactionTemplate transactionTemplate,
+            final MessagingProperties properties
     ) {
         return new OutboxPublisher(
                 repository,
                 messagePublisher,
-                requiresNew(transactionManager)
+                transactionTemplate,
+                properties.outbox().publishLease()
         );
     }
 
@@ -94,37 +81,33 @@ public class MessagingAutoConfiguration {
             final OutboxEventRepository repository,
             final OutboxPublisher publisher
     ) {
-        return new OutboxRelay(repository, publisher);
+        return new OutboxRelay(
+                repository,
+                publisher
+        );
     }
 
     @Bean
     public OutboxAfterCommitListener outboxAfterCommitListener(
-            final OutboxPublisher publisher
+            final OutboxPublisher publisher,
+            @Qualifier("outboxTaskExecutor")
+            final AsyncTaskExecutor executor
     ) {
-        return new OutboxAfterCommitListener(publisher);
+        return new OutboxAfterCommitListener(
+                publisher,
+                executor
+        );
     }
 
     @Bean
     public OutboxCleaner outboxCleaner(
             final OutboxEventRepository repository,
-            final PlatformTransactionManager transactionManager
+            @Qualifier("outboxTransactionTemplate")
+            final TransactionTemplate transactionTemplate
     ) {
         return new OutboxCleaner(
                 repository,
-                requiresNew(transactionManager)
+                transactionTemplate
         );
-    }
-
-    private static TransactionTemplate requiresNew(
-            final PlatformTransactionManager transactionManager
-    ) {
-        final TransactionTemplate template =
-                new TransactionTemplate(transactionManager);
-
-        template.setPropagationBehavior(
-                TransactionDefinition.PROPAGATION_REQUIRES_NEW
-        );
-
-        return template;
     }
 }

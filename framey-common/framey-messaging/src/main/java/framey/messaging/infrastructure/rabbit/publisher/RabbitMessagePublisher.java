@@ -1,95 +1,92 @@
-package framey.messaging.infrastructure.rabbit;
+package framey.messaging.infrastructure.rabbit.publisher;
 
 import framey.messaging.application.port.out.MessagePublisher;
-import framey.messaging.application.port.out.PublishResult;
+import framey.messaging.application.port.out.dto.PublishResult;
+import framey.messaging.infrastructure.rabbit.factory.RabbitEventMessageFactory;
+import lombok.RequiredArgsConstructor;
 import org.springframework.amqp.AmqpException;
 import org.springframework.amqp.core.Message;
-import org.springframework.amqp.core.MessageBuilder;
-import org.springframework.amqp.core.MessageDeliveryMode;
-import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
+import static framey.messaging.infrastructure.rabbit.constant.RabbitMessagingConstants.EVENTS_EXCHANGE;
+
+@RequiredArgsConstructor
 public class RabbitMessagePublisher implements MessagePublisher {
 
-    public static final String EVENTS_EXCHANGE = "framey.events";
-
-    private static final Duration DEFAULT_CONFIRM_TIMEOUT = Duration.ofSeconds(5);
-
     private final RabbitTemplate rabbitTemplate;
+    private final RabbitEventMessageFactory messageFactory;
     private final Duration confirmTimeout;
-
-    public RabbitMessagePublisher(RabbitTemplate rabbitTemplate) {
-        this(rabbitTemplate, DEFAULT_CONFIRM_TIMEOUT);
-    }
-
-    public RabbitMessagePublisher(RabbitTemplate rabbitTemplate, Duration confirmTimeout) {
-        this.rabbitTemplate = rabbitTemplate;
-        this.confirmTimeout = confirmTimeout;
-    }
 
     @Override
     public PublishResult publish(
-            UUID eventId,
-            String routingKey,
-            String payload
+            final UUID eventId,
+            final String routingKey,
+            final String payload
     ) {
-        Message message = createMessage(eventId, routingKey, payload);
-        CorrelationData correlation = new CorrelationData(eventId.toString());
+        final Message message = messageFactory.create(
+                eventId,
+                routingKey,
+                payload
+        );
 
+        final CorrelationData correlation = new CorrelationData(UUID.randomUUID().toString());
         try {
-            rabbitTemplate.send(EVENTS_EXCHANGE, routingKey, message, correlation);
+            rabbitTemplate.send(
+                    EVENTS_EXCHANGE,
+                    routingKey,
+                    message,
+                    correlation
+            );
         } catch (AmqpException e) {
             return PublishResult.failed(describe(e));
         }
 
         return correlation.getFuture()
-                .orTimeout(confirmTimeout.toMillis(), TimeUnit.MILLISECONDS)
-                .handle((confirm, error) -> toResult(correlation, confirm, error))
+                .copy()
+                .orTimeout(
+                        confirmTimeout.toMillis(),
+                        TimeUnit.MILLISECONDS
+                )
+                .handle(
+                        (confirm, error)
+                                -> toResult(correlation, confirm, error)
+                )
                 .join();
     }
 
     private PublishResult toResult(
-            CorrelationData correlation,
-            CorrelationData.Confirm confirm,
-            Throwable error
+            final CorrelationData correlation,
+            final CorrelationData.Confirm confirm,
+            final Throwable error
     ) {
         if (error != null) {
             return PublishResult.failed(describe(error));
         }
-
         if (!confirm.ack()) {
-            return PublishResult.failed("broker nack: " + confirm.reason());
+            return PublishResult.failed(
+                    "broker nack: " + confirm.reason()
+            );
         }
 
         if (correlation.getReturned() != null) {
-            return PublishResult.failed("returned: " + correlation.getReturned().getReplyText());
+            return PublishResult.failed(
+                    "returned: "
+                            + correlation.getReturned().getReplyText()
+            );
         }
-
         return PublishResult.succeeded();
     }
 
-    private String describe(Throwable error) {
-        return error.getMessage() != null ? error.getMessage() : error.getClass().getSimpleName();
-    }
+    private String describe(final Throwable error) {
+        final String message = error.getMessage();
 
-    private Message createMessage(
-            UUID eventId,
-            String routingKey,
-            String payload
-    ) {
-        return MessageBuilder
-                .withBody(payload.getBytes(StandardCharsets.UTF_8))
-                .setContentType(MessageProperties.CONTENT_TYPE_JSON)
-                .setContentEncoding(StandardCharsets.UTF_8.name())
-                .setDeliveryMode(MessageDeliveryMode.PERSISTENT)
-                .setMessageId(eventId.toString())
-                .setHeader("eventType", routingKey)
-                .build();
+        return message != null && !message.isBlank()
+                ? message
+                : error.getClass().getSimpleName();
     }
 }
