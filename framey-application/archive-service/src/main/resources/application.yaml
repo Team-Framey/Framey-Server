@@ -1,18 +1,32 @@
 spring:
   application:
     name: archive-service
+
+  profiles:
+    default: local
+
+  # 데이터베이스 스키마 마이그레이션
   flyway:
+    enabled: true
     table: flyway_schema_history_archive
     locations: classpath:db/migration/archive
     baseline-on-migrate: true
     baseline-version: 0
     validate-on-migrate: true
     clean-disabled: true
-  profiles:
-    active: local
+
+  # JPA 영속성 설정
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        default_batch_fetch_size: 100
+
 server:
   port: 8083
-#swagger
+
 springdoc:
   api-docs:
     enabled: true
