@@ -20,7 +20,7 @@
 
 ### 🧑🏻‍💻 Contributors - Developers
 
-| <a href="https://github.com/young0311"><img src="https://github.com/young0311.png" width="120" height="120"></a> | <a href="https://github.com/welikeWatermelon"><img src="https://github.com/welikeWatermelon.png" width="120" height="120"></a> |
+| <a href="https://github.com/young0311"><img src="https://github.com/young0311.png" alt="양화영 GitHub 프로필" width="120" height="120"></a> | <a href="https://github.com/welikeWatermelon"><img src="https://github.com/welikeWatermelon.png" alt="김영준 GitHub 프로필" width="120" height="120"></a> |
 |:---:|:---:|
 | **양화영 (Lead)** | **김영준** |
 
