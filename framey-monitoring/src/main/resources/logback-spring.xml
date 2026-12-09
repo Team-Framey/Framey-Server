@@ -54,7 +54,9 @@
 
 	</appender>
 
-	<logger name="com.framey" level="DEBUG"/>
+	<springProfile name="local,test">
+		<logger name="framey" level="DEBUG"/>
+	</springProfile>
 
 	<root level="INFO">
 		<appender-ref ref="CONSOLE"/>
