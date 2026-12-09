@@ -25,7 +25,7 @@ $ARGUMENTS에 지정된 도메인의 ErrorCode를 추가한다.
 - 위치: `framey-application/{service}/src/main/java/framey/{domain}/domain/exception/` (예: member → `.../framey/member/domain/exception/MemberErrorCode.java`) — 기존 패키지 구조와 다르면 실제 구조를 따른다.
 - `framey.web.response.ErrorCode` 인터페이스 구현
 - 코드 형식: `{도메인 약자}-###` (예: `MB-001`, `CL-001`, `AR-001`)
-- 한국어 메시지 지정 (HTTP 상태는 enum에 쓰지 않는다 — `CommonExceptionHandler`가 결정: `BusinessException` 400, `ServiceUnavailableException` 503)
+- 한국어 메시지 지정 (HTTP 상태는 enum에 쓰지 않는다 — `CommonExceptionHandler`가 결정: `BusinessException` 400, `ServiceUnavailableException` 503, `InternalException` 500 — 서버 내부 결함용 코드는 `InternalException`과 함께 쓰며 응답에는 `CM-003`으로 가려진다)
 - `@Getter` + `@RequiredArgsConstructor` 패턴 사용
 
 ### 4. 금지 사항

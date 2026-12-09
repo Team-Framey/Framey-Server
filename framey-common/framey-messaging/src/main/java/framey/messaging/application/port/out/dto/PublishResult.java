@@ -4,12 +4,17 @@ public record PublishResult(
         boolean success,
         String error
 ) {
-
     public static PublishResult succeeded() {
-        return new PublishResult(true, null);
+        return new PublishResult(
+                true,
+                null
+        );
     }
 
     public static PublishResult failed(String error) {
-        return new PublishResult(false, error);
+        return new PublishResult(
+                false,
+                error
+        );
     }
 }
