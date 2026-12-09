@@ -87,7 +87,7 @@ check_rabbitmq_health() {
     local attempt
     local status
 
-    echo "🔍 RabbitMQ Health Check"
+    echo "RabbitMQ Health Check"
 
     for attempt in {1..40}; do
         status=$(docker inspect \
@@ -106,6 +106,21 @@ check_rabbitmq_health() {
 
     echo "ERROR: RabbitMQ Health Check failed" >&2
     return 1
+}
+
+# 앱이 사용할 RabbitMQ 계정이 브로커에 실제로 존재하는지 확인
+check_rabbitmq_credentials() {
+    echo "🔑 RabbitMQ 계정 검증"
+
+    if ! docker exec "$RABBITMQ_CONTAINER" \
+        rabbitmqctl authenticate_user \
+        "$DEV_RABBITMQ_USER" "$DEV_RABBITMQ_PASSWORD" > /dev/null 2>&1; then
+
+        echo "ERROR: DEV_RABBITMQ_USER/PASSWORD 로 브로커 인증에 실패했습니다." >&2
+        echo "볼륨의 기존 계정과 다릅니다. rabbitmqctl 로 계정을 변경하거나 값을 기존 계정에 맞춰주세요." >&2
+        return 1
+    fi
+    echo "➡️ RabbitMQ 계정 검증 통과"
 }
 
 # 배포 실패 처리
@@ -152,7 +167,7 @@ failed() {
 
 trap failed ERR
 
-echo "🔍 배포 대상 커밋 검증"
+echo "✅ 배포 대상 커밋 검증"
 
 [[ "$TARGET" =~ ^[0-9a-f]{40}$ ]] || {
     echo "ERROR: Invalid deployment SHA: $TARGET" >&2
@@ -176,16 +191,15 @@ fi
 
 echo "📌 마지막 성공 배포 SHA: ${BASE:-none}"
 
-echo "🔍 전체 배포 필요 여부 확인"
-
+echo "✅ 전체 배포 필요 여부 확인"
 if [[ "${FORCE_FULL:-false}" == "true" ]]; then
-    echo "📦 FORCE_FULL 활성화: 전체 배포 진행"
+    echo "FORCE_FULL 활성화: 전체 배포 진행"
     FULL=true
 
 elif [[ -z "$BASE" ]] || \
      ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
 
-    echo "📦 이전 배포 이력 확인 불가: 전체 배포 진행"
+    echo "이전 배포 이력 확인 불가: 전체 배포 진행"
     FULL=true
 
 elif ! git merge-base --is-ancestor "$BASE" "$TARGET"; then
@@ -200,7 +214,7 @@ elif ! git merge-base --is-ancestor "$BASE" "$TARGET"; then
 fi
 
 if [[ "$FULL" == true ]]; then
-    echo "📦 전체 서비스 배포"
+    echo "🚀 전체 서비스 배포"
 
     MEMBER=true
     COLLAGE=true
@@ -234,7 +248,7 @@ else
 
         case "$file" in
 
-            # 빌드 검증 전용 설정 (런타임 영향 없음, 아래 공통 모듈 규칙보다 먼저 매칭되어야 함)
+            # 빌드 검증 전용 설정
             framey-common/checkstyle/*)
                 ;;
 
@@ -311,7 +325,6 @@ else
             .githooks/*|\
             framey-infrastructure/docker/local/*|\
             framey-infrastructure/docker/test/*)
-
                 ;;
 
             *)
@@ -416,6 +429,22 @@ if [[ "$RABBITMQ" == true ]] || ((${#SERVICES[@]})); then
     done
 fi
 
+if ((${#APPS[@]})); then
+    echo "✅ DB 환경변수 검증"
+
+    for name in \
+        DEV_DB_URL \
+        DEV_DB_USER \
+        DEV_DB_PASSWORD; do
+
+        if [[ -z "${!name:-}" ]]; then
+            echo "ERROR: Required environment variable is empty: $name" >&2
+
+            false
+        fi
+    done
+fi
+
 # RabbitMQ 독립 배포
 if [[ "$RABBITMQ" == true ]] || ((${#SERVICES[@]})); then
 
@@ -431,6 +460,7 @@ if [[ "$RABBITMQ" == true ]] || ((${#SERVICES[@]})); then
     fi
 
     check_rabbitmq_health
+    check_rabbitmq_credentials
 fi
 
 # 애플리케이션 배포
@@ -491,7 +521,6 @@ if ((${#SERVICES[@]})); then
     docker exec framey-dev-nginx nginx -t
 
     echo "🔄 Reloading Nginx"
-
     docker exec framey-dev-nginx nginx -s reload
 
     echo "✅ Nginx Health Check"
