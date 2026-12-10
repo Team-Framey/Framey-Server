@@ -33,7 +33,6 @@ public class OutboxRecorder {
         );
 
         final OutboxEvent saved = repository.save(event);
-
         eventPublisher.publishEvent(
                 new OutboxRecordedEvent(saved.getId())
         );

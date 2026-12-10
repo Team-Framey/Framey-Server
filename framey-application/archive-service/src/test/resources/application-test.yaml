@@ -1,21 +1,20 @@
 spring:
+  # 테스트 전용 PostgreSQL 연결
   datasource:
-    url: ${TEST_DB_URL:jdbc:postgresql://localhost:5434/framey_test}
-    username: ${TEST_DB_USER:test}
-    password: ${TEST_DB_PASSWORD:test12345}
+    url: ${TEST_DB_URL}
+    username: ${TEST_DB_USER}
+    password: ${TEST_DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
+  # 테스트 전용 RabbitMQ 연결
   rabbitmq:
-    host: localhost
-    port: ${TEST_RABBITMQ_PORT:5673}
-    username: ${TEST_RABBITMQ_USER:test}
-    password: ${TEST_RABBITMQ_PASSWORD:test12345}
+    host: ${TEST_RABBITMQ_HOST}
+    port: ${TEST_RABBITMQ_PORT}
+    username: ${TEST_RABBITMQ_USER}
+    password: ${TEST_RABBITMQ_PASSWORD}
 
   jpa:
-    hibernate:
-      ddl-auto: validate
-    open-in-view: false
+    show-sql: true
     properties:
       hibernate:
         format_sql: true
-        show_sql: true

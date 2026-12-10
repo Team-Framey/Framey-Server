@@ -2,6 +2,7 @@ package framey.web.advice;
 
 import framey.web.exception.BusinessException;
 import framey.web.exception.CommonErrorCode;
+import framey.web.exception.InternalException;
 import framey.web.exception.ServiceUnavailableException;
 import framey.web.response.ApiResponse;
 import jakarta.validation.ConstraintViolationException;
@@ -59,6 +60,14 @@ class CommonExceptionHandlerTest {
     void handlesConstraintViolation() {
         assertResponse(handler.handleConstraintViolationException(new ConstraintViolationException(Set.of())),
                 HttpStatus.BAD_REQUEST, CommonErrorCode.INVALID_REQUEST_PARAMETER);
+    }
+
+    @Test
+    @DisplayName("서버 내부 예외는 도메인 코드·원인 노출 없이 500으로 응답한다")
+    void hidesInternalException() {
+        assertResponse(handler.handleInternalException(
+                new InternalException(CommonErrorCode.INVALID_REQUEST, new IllegalStateException("database password"))),
+                HttpStatus.INTERNAL_SERVER_ERROR, CommonErrorCode.INTERNAL_SERVER_ERROR);
     }
 
     @Test

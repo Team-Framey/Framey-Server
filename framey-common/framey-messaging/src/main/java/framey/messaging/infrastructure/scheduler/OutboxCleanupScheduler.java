@@ -1,6 +1,7 @@
 package framey.messaging.infrastructure.scheduler;
 
 import framey.messaging.application.service.OutboxCleaner;
+import framey.messaging.infrastructure.logging.BackgroundTraceId;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
 
@@ -9,19 +10,19 @@ import java.time.Duration;
 @RequiredArgsConstructor
 public class OutboxCleanupScheduler {
 
-    private static final long INITIAL_DELAY_MILLIS = 60_000L;
-    private static final long FIXED_DELAY_MILLIS = 3_600_000L;
-
     private final OutboxCleaner cleaner;
     private final Duration retention;
     private final int batchSize;
     private final int maxBatches;
 
     @Scheduled(
-            initialDelay = INITIAL_DELAY_MILLIS,
-            fixedDelay = FIXED_DELAY_MILLIS
+            scheduler = "outboxTaskScheduler",
+            initialDelayString = "${framey.messaging.outbox.cleanup.initial-delay:60s}",
+            fixedDelayString = "${framey.messaging.outbox.cleanup.fixed-delay:1h}"
     )
-    public void schedule() {
-        cleaner.cleanUp(retention, batchSize, maxBatches);
+    public void cleanUp() {
+        try (var ignored = BackgroundTraceId.open("outbox-cleanup")) {
+            cleaner.cleanUp(retention, batchSize, maxBatches);
+        }
     }
 }

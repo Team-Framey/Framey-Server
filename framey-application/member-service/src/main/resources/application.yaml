@@ -3,14 +3,16 @@ spring:
     name: member-service
 
   profiles:
-    active: local
+    default: local
 
+  # RabbitMQ 메시지 발행 확인
   rabbitmq:
     publisher-confirm-type: correlated
     publisher-returns: true
     template:
       mandatory: true
 
+  # 데이터베이스 스키마 마이그레이션
   flyway:
     enabled: true
     table: flyway_schema_history_member
@@ -20,6 +22,7 @@ spring:
     validate-on-migrate: true
     clean-disabled: true
 
+  # JPA 영속성 설정
   jpa:
     hibernate:
       ddl-auto: validate
@@ -27,6 +30,42 @@ spring:
     properties:
       hibernate:
         default_batch_fetch_size: 100
+
+# 공통 메시징 모듈 설정
+framey:
+  messaging:
+
+    # RabbitMQ 발행 확인
+    rabbit:
+      confirm-timeout: 5s
+
+    # 커밋 이후 비동기 이벤트 발행
+    executor:
+      core-pool-size: 2
+      max-pool-size: 4
+      queue-capacity: 100
+      await-termination: 30s
+
+    # Transactional Outbox
+    outbox:
+      publish-lease: 30s
+
+      scheduling:
+        enabled: true
+
+      # 미발행 이벤트 및 재시도 대상 이벤트 처리
+      relay:
+        initial-delay: 10s
+        fixed-delay: 5s
+        batch-size: 100
+
+      # 발행 완료 이벤트 정리
+      cleanup:
+        initial-delay: 60s
+        fixed-delay: 1h
+        retention: 7d
+        batch-size: 500
+        max-batches: 10
 
 server:
   port: 8081

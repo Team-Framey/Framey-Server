@@ -18,6 +18,18 @@ FRAMEY 서비스 간 통신 및 외부 시스템 연동 시 계층 간 의존성
 - 이벤트 DTO 생성 및 변경
 - 메시지 처리 실패 및 재시도 정책 구현
 
+### 1-1. 통신 수단 선택
+| 범위 | 수단 | 비고 |
+|---|---|---|
+| 같은 서비스 내부 도메인 간 | Spring `ApplicationEvent` (`ApplicationEventPublisher` + `@TransactionalEventListener`) | RabbitMQ·HTTP 금지. 이벤트는 서비스 내부 계약 |
+| 서비스 간 비동기 (member ↔ collage ↔ archive) | RabbitMQ (`framey-messaging` Outbox) | 아래 4~7절 규칙 |
+| 외부 시스템(소셜 로그인 등)·동기 호출 | HTTP | 아래 3절 규칙 |
+
+- 내부 Spring Event 클래스를 RabbitMQ Payload로 재사용하지 않는다. 다른 서비스가 알아야 하는 사실은 별도 RabbitMQ 이벤트로 발행한다.
+- `AFTER_COMMIT` 리스너에서 DB를 쓰려면 새 트랜잭션(`REQUIRES_NEW`)이 필요하다. 같은 트랜잭션 안에서 처리해야 하면 `BEFORE_COMMIT` 또는 `@EventListener`를 쓴다.
+- `framey-messaging`의 `OutboxRecordedEvent`는 messaging 내부용이므로 서비스 코드가 구독하지 않는다.
+- 서비스 내부에서 같은 서비스의 다른 도메인을 호출하기 위해 HTTP/RabbitMQ를 쓰지 않는다.
+
 ### 2. Dependency Rules
 - 서비스 간 직접적인 Gradle 모듈 의존을 금지한다.
 - 다른 서비스의 Entity, Repository, Service를 직접 참조하지 않는다.
@@ -35,7 +47,8 @@ FRAMEY 서비스 간 통신 및 외부 시스템 연동 시 계층 간 의존성
 framey-application/{service}/src/main/java/framey/{domain}/
 ├── application/
 │   └── port/
-│       └── MemberClientPort.java
+│       └── out/
+│           └── MemberClientPort.java
 └── infrastructure/
     └── client/
         ├── MemberHttpClientAdapter.java
@@ -63,13 +76,16 @@ framey-application/{service}/src/main/java/framey/{domain}/
 framey-application/{service}/src/main/java/framey/{domain}/
 ├── application/
 │   └── port/
-│       └── CollageEventPort.java
+│       └── out/
+│           └── CollageEventPublisher.java   # 출력 포트 (인터페이스)
 └── infrastructure/
     └── event/
+        ├── constant/
+        │   └── CollageEventConstants.java   # 라우팅 키
         ├── dto/
-        │   └── CollageCreatedEventV1.java
+        │   └── CollageCreatedPayload.java
         ├── publisher/
-        │   └── CollageEventPublisher.java
+        │   └── OutboxCollageEventPublisher.java   # 포트 구현 (Outbox 기록)
         └── handler/
             └── CollageCreatedEventHandler.java
 ```
@@ -90,7 +106,10 @@ framey-application/{service}/src/main/java/framey/{domain}/
 #### Publisher
 - 이벤트 발행 구현은 `infrastructure/event/publisher`에 배치한다.
 - Application 계층은 이벤트 발행 Port에 의존한다.
-- Publisher는 해당 Port를 구현한다.
+- Publisher는 해당 Port를 구현한다. Port는 `application/port/out`의 인터페이스이고, 구현체 이름은 방식을 드러낸다(예: `OutboxMemberEventPublisher`). 실제 예: member의 `MemberEventPublisher` → `OutboxMemberEventPublisher`.
+- Port의 호출 규약(트랜잭션 필요 여부, 실패 시 예외)을 Port Javadoc에 적는다. Outbox 기반 Port는 저장과 같은 쓰기 트랜잭션 안에서, 식별자가 부여된 뒤에 호출한다 — 트랜잭션이 없으면 `IllegalTransactionStateException`.
+- 호출자 오류(저장 전 호출 등 서버 결함)는 `BusinessException`이 아니라 `InternalException`으로 알린다.
+- Routing Key는 `infrastructure/event/constant`의 상수로 관리하고, Payload record는 생성자(compact constructor)에서 필수값·스키마 버전 불변식을 검증한다.
 - Application Service에서 `RabbitTemplate`을 직접 사용하지 않는다.
 - 메시지 발행에 필요한 Exchange, Routing Key 등은 Infrastructure 설정에서 관리한다.
 - 발행 실패 시 처리 정책을 명확히 한다.
@@ -183,7 +202,8 @@ framey-application/{service}/src/main/java/framey/{domain}/
 ### 7-1. Connection Config
 - 접속 정보는 프로필별 `spring.rabbitmq.host/port/username/password`로 설정하고, 계정·비밀번호는 env 변수로 주입한다 (local `LOCAL_RABBITMQ_*`, test `TEST_RABBITMQ_*`, dev `DEV_RABBITMQ_*`). yaml에 값을 하드코딩하지 않는다.
 - local/test/dev 포트가 다르다 — local 5672, test 5673(`application-test.yaml`), dev는 `framey-dev` 네트워크 내부 `rabbitmq:5672`. 새 env 키를 추가하면 compose, `application-*.yaml`, CI(`pr-ci.yaml`), `pre-push` hook, `dev-deploy.yaml`(`envs`), `deploy-dev.sh`를 함께 갱신한다.
-- RabbitMQ 계정은 볼륨 첫 기동 시에만 생성된다. 인증 오류(`ACCESS_REFUSED`/`Not_Authorized`) 시 env 주입 여부 → 컨테이너 `RABBITMQ_DEFAULT_USER/PASS` → 볼륨 재생성 순으로 확인한다.
+- RabbitMQ 계정은 볼륨 첫 기동 시에만 생성된다. 인증 오류(`ACCESS_REFUSED`/`Not_Authorized`) 시 env 주입 여부 → `deploy-dev.sh`의 `rabbitmqctl authenticate_user` 검증 결과 → `rabbitmqctl change_password`로 계정 맞춤 순으로 확인한다. 데이터를 지우는 볼륨 재생성은 마지막 수단이다.
+- dev 배포는 `DEV_RABBITMQ_USER/PASSWORD`가 브로커에 실제 존재하는지 `rabbitmqctl authenticate_user`로 검증하고, 다르면 앱 배포 전에 실패한다.
 - 앱 `/actuator/health`는 RabbitMQ 연결 상태를 포함한다 — 브로커 장애 시 dev 배포 healthcheck가 실패할 수 있다.
 
 ### 8. Modification Rules

@@ -2,6 +2,7 @@ package framey.web.advice;
 
 import framey.web.exception.BusinessException;
 import framey.web.exception.CommonErrorCode;
+import framey.web.exception.InternalException;
 import framey.web.exception.ServiceUnavailableException;
 import framey.web.response.ApiResponse;
 import jakarta.validation.ConstraintViolationException;
@@ -46,12 +47,8 @@ public class CommonExceptionHandler {
     }
 
     @ExceptionHandler(BusinessException.class)
-    public ResponseEntity<ApiResponse<Void>> handleBusinessException(
-            final BusinessException e
-    ) {
-        log.warn(
-                "{} 발생! errorCode={}", e.getClass().getSimpleName(), e.getErrorCode().getValue(), e
-        );
+    public ResponseEntity<ApiResponse<Void>> handleBusinessException(final BusinessException e) {
+        log.warn("{} 발생! errorCode={}", e.getClass().getSimpleName(), e.getErrorCode().getValue(), e);
         return ResponseEntity.badRequest()
                 .body(fail(e.getErrorCode()));
     }
@@ -63,9 +60,18 @@ public class CommonExceptionHandler {
                 .body(fail(CommonErrorCode.INVALID_REQUEST_PARAMETER));
     }
 
+    @ExceptionHandler(InternalException.class)
+    public ResponseEntity<ApiResponse<Void>> handleInternalException(final InternalException e) {
+        log.error("{} 발생! errorCode={}", e.getClass().getSimpleName(), e.getErrorCode().getValue(), e);
+
+        return ResponseEntity.internalServerError()
+                .body(fail(CommonErrorCode.INTERNAL_SERVER_ERROR));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleException(final Exception e) {
         log.error("{} 발생!", e.getClass().getSimpleName(), e);
+
         return ResponseEntity.internalServerError()
                 .body(fail(CommonErrorCode.INTERNAL_SERVER_ERROR));
     }

@@ -1,6 +1,7 @@
-package framey.messaging.infrastructure.rabbit;
+package framey.messaging.infrastructure.rabbit.publisher;
 
-import framey.messaging.application.port.out.PublishResult;
+import framey.messaging.application.port.out.dto.PublishResult;
+import framey.messaging.infrastructure.rabbit.factory.RabbitEventMessageFactory;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -18,6 +19,7 @@ import java.time.Duration;
 import java.util.UUID;
 import java.util.function.Consumer;
 
+import static framey.messaging.infrastructure.rabbit.constant.RabbitMessagingConstants.EVENTS_EXCHANGE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -30,7 +32,7 @@ class RabbitMessagePublisherTest {
 
     private static final UUID EVENT_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
-    private static final String EXCHANGE = RabbitMessagePublisher.EVENTS_EXCHANGE;
+    private static final String EXCHANGE = EVENTS_EXCHANGE;
 
     private static final String ROUTING_KEY = "member.created";
     private static final String PAYLOAD = "{\"memberId\":1}";
@@ -39,7 +41,11 @@ class RabbitMessagePublisherTest {
 
     private final RabbitTemplate rabbitTemplate = mock(RabbitTemplate.class);
 
-    private final RabbitMessagePublisher publisher = new RabbitMessagePublisher(rabbitTemplate, CONFIRM_TIMEOUT);
+    private final RabbitMessagePublisher publisher = new RabbitMessagePublisher(
+            rabbitTemplate,
+            new RabbitEventMessageFactory(),
+            CONFIRM_TIMEOUT
+    );
 
     @Test
     @DisplayName("브로커로부터 ACK를 받으면 발행에 성공한다")
@@ -126,8 +132,8 @@ class RabbitMessagePublisherTest {
     }
 
     @Test
-    @DisplayName("메시지 ID와 Correlation ID에 이벤트 ID를 사용한다")
-    void usesEventIdForMessageAndCorrelation() {
+    @DisplayName("메시지 ID에는 이벤트 ID를, Correlation ID에는 발행 시도별 고유 ID를 사용한다")
+    void usesEventIdForMessageAndUniqueCorrelation() {
         givenConfirm(true, null);
 
         publish();
@@ -150,7 +156,8 @@ class RabbitMessagePublisherTest {
                 .isEqualTo(EVENT_ID.toString());
 
         assertThat(correlationCaptor.getValue().getId())
-                .isEqualTo(EVENT_ID.toString());
+                .isNotBlank()
+                .isNotEqualTo(EVENT_ID.toString());
     }
 
     @Test
