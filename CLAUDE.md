@@ -204,6 +204,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ### PR CI (`.github/workflows/pr-ci.yaml`)
 - **트리거**: `dev` 브랜치 대상 PR (`opened`, `synchronize`, `reopened`)
 - **실행**: `./gradlew clean build --no-daemon` (Checkstyle + 테스트 + ArchUnit 통과 필수)
+- **Docker 이미지 빌드 검증**: `docker-build` job이 member/collage/archive를 matrix로 dev 배포와 같은 Dockerfile·`.dockerignore` 컨텍스트로 `docker build`한다. Gradle 빌드는 `.dockerignore`를 거치지 않아 `**/out/` 같은 제외 규칙으로 소스(`application/port/out` 등)가 빠지는 문제를 잡지 못하기 때문이다(`.dockerignore`는 `!**/src/**/out/` 예외로 `.gitignore`와 맞춘다). `.dockerignore`·Dockerfile·소스 패키지명(`out` 등)을 바꾸면 이 job이 통과해야 한다.
 - **SonarCloud**: `./gradlew sonar -Dsonar.qualitygate.wait=true` — Quality Gate 실패 시 PR CI 실패. `SONAR_TOKEN`이 없는 PR(fork 등)에서는 Sonar 단계만 건너뛰고 빌드·테스트는 유지. 커버리지는 `sonar.coverage.jacoco.xmlReportPaths`(`build.gradle`)로 멀티모듈 JaCoCo XML 수집.
 - **설정 값**: `SONAR_TOKEN`(secret), `SONAR_PROJECT_KEY`(repo variable), organization `team-framey`, host `https://sonarcloud.io`
 - **인프라**: postgres:16-alpine 서비스 컨테이너(5432), `TEST_DB_URL`/`TEST_DB_USER`/`TEST_DB_PASSWORD` env로 테스트 DB 주입. rabbitmq:3-management-alpine 서비스 컨테이너(host 5673→5672, `application-test.yaml`의 포트와 일치해야 함), `TEST_RABBITMQ_USER`/`TEST_RABBITMQ_PASSWORD` env 주입 — 서비스 컨테이너의 `RABBITMQ_DEFAULT_USER/PASS`와 job env 값이 같아야 한다.
@@ -231,7 +232,7 @@ Claude가 만든 `claude-review` Issue를 해결하면서 해결 지식을 저�
 - **플러그인**: 설치/명령 이름은 버전에 따라 다르다(`/workflows:*` 또는 `/ce-*`) — 플러그인 문서 기준으로 사용. 산출물 경로는 기본값(`claude-review-docs/plans`, `claude-review-docs/solutions`)을 유지한다.
 
 ### Dev Deploy (`.github/workflows/dev-deploy.yaml`)
-- **트리거**: `dev` 브랜치 push → SSH로 dev EC2 접속 후 `/opt/framey/bin/deploy-dispatch.sh ${{ github.sha }}` 실행 (`command_timeout: 30m`). dispatcher는 repo 밖 고정 경로에 설치 — 서버 최초 설정: `sudo mkdir -p /opt/framey/bin && sudo cp framey-infrastructure/scripts/deploy-dispatch.sh /opt/framey/bin/ && sudo chmod +x /opt/framey/bin/deploy-dispatch.sh`
+- **트리거**: `dev` 브랜치 push → SSH로 dev EC2 접속 후 `/opt/framey/bin/deploy-dispatch.sh "${DEPLOY_SHA}"` 실행 (`DEPLOY_SHA`는 `github.sha`를 `env`/`envs`로 전달해 스크립트에 expression을 직접 보간하지 않는다, `command_timeout: 60m`, job `timeout-minutes: 60`). dispatcher는 repo 밖 고정 경로에 설치 — 서버 최초 설정: `sudo mkdir -p /opt/framey/bin && sudo cp framey-infrastructure/scripts/deploy-dispatch.sh /opt/framey/bin/ && sudo chmod +x /opt/framey/bin/deploy-dispatch.sh`
 - **실행 구조**: `deploy-dispatch.sh`(EC2 고정 진입점) — `flock` 획득 → `git fetch` → TARGET이 `origin/dev`의 ancestor인지 검증 → **checkout 전에** 구형 배포 skip(TARGET이 마지막 성공 SHA의 ancestor면 조기 종료) → 서버 tracked 변경 감지 시 거부 → detached HEAD로 TARGET checkout → **해당 커밋의** `deploy-dev.sh` 실행. checkout과 배포 실행이 모두 같은 잠금 범위 안에 있어 동시 배포 충돌 방지. `deploy-dev.sh` 직접 실행 시 HEAD!=TARGET 가드로 차단됨. `FORCE_FULL=true` 환경변수로 수동 full deploy 가능.
 - **변경 감지**: `deploy-dev.sh`가 `.git/framey-dev-success`(마지막 성공 SHA)와 대상 SHA의 `git diff`로 누적 변경분 판단. 워크플로우에는 paths-filter가 없고 파일 규칙은 전부 이 스크립트에 있다:
   - **`framey-common/checkstyle/*`** → 배포 없음(빌드 검증 전용 설정, 런타임 영향 없음). case 순서상 아래 공유 모듈 규칙(`framey-common/**`)보다 **먼저** 매칭되어야 하므로 순서를 바꾸지 않는다.

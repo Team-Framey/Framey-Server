@@ -1,11 +1,14 @@
+# dev 브랜치 변경 시 DEV 환경 배포
 name: Dev Deploy
 
 on:
   push:
     branches: [dev]
-    # Claude 리뷰 보고서 변경 시 배포 제외
     paths-ignore:
       - '.claude/reports/**'
+
+permissions:
+  contents: read
 
 concurrency:
   group: dev-deploy
@@ -14,35 +17,42 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
 
     steps:
       - name: Deploy
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
 
         env:
-          #db
+          # 배포 대상 커밋
+          DEPLOY_SHA: ${{ github.sha }}
+
+          # Database
           DEV_DB_URL: ${{ secrets.DEV_DB_URL }}
           DEV_DB_USER: ${{ secrets.DEV_DB_USER }}
           DEV_DB_PASSWORD: ${{ secrets.DEV_DB_PASSWORD }}
-          #rabbitmq
+
+          # RabbitMQ
           DEV_RABBITMQ_HOST: ${{ vars.DEV_RABBITMQ_HOST }}
           DEV_RABBITMQ_PORT: ${{ vars.DEV_RABBITMQ_PORT }}
           DEV_RABBITMQ_USER: ${{ secrets.DEV_RABBITMQ_USER }}
           DEV_RABBITMQ_PASSWORD: ${{ secrets.DEV_RABBITMQ_PASSWORD }}
+
         with:
           host: ${{ secrets.DEV_EC2_HOST }}
           username: ${{ secrets.DEV_EC2_USER }}
           key: ${{ secrets.DEV_EC2_SSH_KEY }}
 
-          envs: DEV_DB_URL,DEV_DB_USER,DEV_DB_PASSWORD,DEV_RABBITMQ_HOST,DEV_RABBITMQ_PORT,DEV_RABBITMQ_USER,DEV_RABBITMQ_PASSWORD
-          command_timeout: 30m
+          envs: DEPLOY_SHA,DEV_DB_URL,DEV_DB_USER,DEV_DB_PASSWORD,DEV_RABBITMQ_HOST,DEV_RABBITMQ_PORT,DEV_RABBITMQ_USER,DEV_RABBITMQ_PASSWORD
+
+          command_timeout: 60m
 
           script: |
-            set -e
+            set -euo pipefail
 
             echo "🚀 FRAMEY DEV 환경 배포 시작"
-            echo "📦 배포 대상 커밋: ${{ github.sha }}"
+            echo "📦 배포 대상 커밋: ${DEPLOY_SHA}"
 
-            /opt/framey/bin/deploy-dispatch.sh ${{ github.sha }}
+            /opt/framey/bin/deploy-dispatch.sh "${DEPLOY_SHA}"
 
             echo "✅ FRAMEY DEV 환경 배포 완료"
