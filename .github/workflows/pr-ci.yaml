@@ -6,14 +6,22 @@ on:
     branches: [dev]
     types: [opened, synchronize, reopened]
 
+concurrency:
+  group: pr-ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
-  pull-requests: write
-  checks: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+      pull-requests: write
+      checks: write
 
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -55,12 +63,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           fetch-depth: 0
 
       - name: Java 21
-        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with:
           distribution: temurin
           java-version: '21'
@@ -78,18 +86,20 @@ jobs:
           echo "✅ 빌드 및 테스트 완료"
 
       - name: SonarCloud
-        if: ${{ env.SONAR_TOKEN != '' }}
+        if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         env:
           SONAR_HOST_URL: https://sonarcloud.io
           SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
           SONAR_ORGANIZATION: team-framey
-
         run: |
           set -euo pipefail
 
           echo "🔎 테스트 커버리지 및 코드 품질 분석"
 
-          ./gradlew testCodeCoverageReport sonar \
+          : "${SONAR_TOKEN:?SONAR_TOKEN is required}"
+          : "${SONAR_PROJECT_KEY:?SONAR_PROJECT_KEY is required}"
+
+          ./gradlew sonar \
             -Dsonar.qualitygate.wait=true \
             --no-daemon
 
@@ -97,9 +107,36 @@ jobs:
 
       - name: Test Report
         if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
-        uses: EnricoMi/publish-unit-test-result-action@da5b7be67623cd59bbbd1a0ce4f022050a55605f # v2
+        uses: EnricoMi/publish-unit-test-result-action@da5b7be67623cd59bbbd1a0ce4f022050a55605f
         with:
           files: '**/build/test-results/**/*.xml'
           check_name: Test Results
           comment_title: 🧪 테스트 결과
           comment_mode: always
+
+  # DEV 배포와 동일한 Dockerfile 및 빌드 컨텍스트 검증
+  docker-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [member, collage, archive]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Docker 이미지 빌드 (${{ matrix.service }})
+        run: |
+          set -euo pipefail
+
+          echo "🐳 ${{ matrix.service }}-service 이미지 빌드 검증"
+
+          docker build \
+            -f framey-application/${{ matrix.service }}-service/Dockerfile \
+            -t framey-${{ matrix.service }}:ci \
+            .
+
+          echo "✅ ${{ matrix.service }}-service 이미지 빌드 완료"
