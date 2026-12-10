@@ -3,6 +3,7 @@ build/
 out/
 **/build/
 **/out/
+!**/src/**/out/
 
 # Gradle
 .gradle/
