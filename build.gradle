@@ -114,6 +114,16 @@ subprojects {
 	tasks.withType(Test).configureEach {
 		useJUnitPlatform()
 		finalizedBy tasks.named('jacocoTestReport')
+
+		// 테스트 인프라 접속 기본값 (docker-compose.test.yaml). 외부 env가 있으면 그 값이 우선한다.
+		environment 'TEST_DB_URL',
+				System.getenv('TEST_DB_URL') ?: 'jdbc:postgresql://localhost:5434/framey_test'
+		environment 'TEST_DB_USER', System.getenv('TEST_DB_USER') ?: 'test'
+		environment 'TEST_DB_PASSWORD', System.getenv('TEST_DB_PASSWORD') ?: 'test12345'
+		environment 'TEST_RABBITMQ_HOST', System.getenv('TEST_RABBITMQ_HOST') ?: 'localhost'
+		environment 'TEST_RABBITMQ_PORT', System.getenv('TEST_RABBITMQ_PORT') ?: '5673'
+		environment 'TEST_RABBITMQ_USER', System.getenv('TEST_RABBITMQ_USER') ?: 'test'
+		environment 'TEST_RABBITMQ_PASSWORD', System.getenv('TEST_RABBITMQ_PASSWORD') ?: 'test12345'
 	}
 
 	tasks.named('jacocoTestReport', JacocoReport) {
