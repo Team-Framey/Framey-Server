@@ -86,7 +86,7 @@ public record MemberResponse(
 ## Exception
 - 비즈니스 오류는 `BusinessException` + 도메인별 `ErrorCode` enum으로 던진다.
 - 서버 내부 결함(불변식 위반, 예외 변환 등 클라이언트 요청과 무관한 오류)은 `InternalException` + `ErrorCode`로 던진다 (원본 예외는 `new InternalException(errorCode, cause)`로 보존). 응답은 도메인 코드·원인 없이 `CM-003` 500이며 서버에 ERROR 로그가 남는다. `BusinessException`을 쓰면 400이 되므로 쓰지 않는다.
-- 도메인 `ErrorCode`는 각 서비스 모듈의 exception 패키지에 생성한다 (`{도메인 약자}-###`, `framey.web.response.ErrorCode` 구현). 형식 참조: `CommonErrorCode.java`.
+- 도메인 `ErrorCode`는 각 서비스 모듈의 exception 패키지에 생성한다 (`{서비스 Prefix}-###` — member `MEMBER-###`, collage `COLLAGE-###`, archive `ARCHIVE-###`, `framey.web.response.ErrorCode` 구현). 형식 참조: `CommonErrorCode.java`.
 - `ErrorCode` enum에는 `HttpStatus`를 두지 않는다 — 상태는 `CommonExceptionHandler`가 예외 타입으로 결정한다 (`BusinessException` 400, `ServiceUnavailableException` 503, `InternalException` 500).
 - Controller/Service에서 `try-catch`로 응답을 만들지 않는다 — `CommonExceptionHandler`가 처리한다.
 

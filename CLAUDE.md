@@ -183,8 +183,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ### Error Handling
 - 비즈니스 오류(클라이언트 요청에 기인)는 `BusinessException` + 도메인별 `ErrorCode` enum 사용.
 - 서버 내부 결함(불변식 위반, 예외 변환 등)은 `InternalException` + `ErrorCode`를 던진다 (원본 예외가 있으면 `new InternalException(errorCode, cause)`로 보존). `CommonExceptionHandler`가 ERROR 로그를 남기고 도메인 코드·원인을 노출하지 않는 `CM-003` 500으로 응답한다. 단 `framey-messaging`은 `framey-web`에 의존하지 않으므로 `IllegalStateException` 등 표준 예외를 쓴다.
-- 도메인 `ErrorCode`는 각 서비스 모듈에 생성한다 (`{도메인 약자}-###` 형식, `framey.web.response.ErrorCode` 인터페이스 구현). `framey-common/framey-web`에는 공통 코드(`CommonErrorCode`, `CM-xxx`)만 둔다. 클라이언트 요청과 무관한 서버 내부 오류(불변식 위반, 직렬화 실패 등)에는 `BusinessException`을 쓰지 않고 `InternalException`을 쓴다 — `BusinessException`은 400으로 응답되기 때문이다 (예: `MemberCreatedPayload.from`의 미저장 회원 검증).
-- `ErrorCode` enum에는 HTTP 상태를 두지 않는다 (`("MB-011", "메시지")` 형태). 상태는 `CommonExceptionHandler`가 예외 타입으로 결정한다 — `BusinessException` 400, `ServiceUnavailableException` 503, `InternalException` 500. 다른 상태가 필요하면 전용 예외 + 핸들러를 공통 모듈에 추가한다 (공통 모듈 수정은 사용자 승인 필요).
+- 도메인 `ErrorCode`는 각 서비스 모듈에 생성한다 (`{서비스 Prefix}-###` 형식 — member `MEMBER-###`, collage `COLLAGE-###`, archive `ARCHIVE-###`, `framey.web.response.ErrorCode` 인터페이스 구현). `framey-common/framey-web`에는 공통 코드(`CommonErrorCode`, `CM-xxx`)만 둔다. 클라이언트 요청과 무관한 서버 내부 오류(불변식 위반, 직렬화 실패 등)에는 `BusinessException`을 쓰지 않고 `InternalException`을 쓴다 — `BusinessException`은 400으로 응답되기 때문이다 (예: `MemberCreatedPayload.from`의 미저장 회원 검증).
+- `ErrorCode` enum에는 HTTP 상태를 두지 않는다 (`("MEMBER-011", "메시지")` 형태). 상태는 `CommonExceptionHandler`가 예외 타입으로 결정한다 — `BusinessException` 400, `ServiceUnavailableException` 503, `InternalException` 500. 다른 상태가 필요하면 전용 예외 + 핸들러를 공통 모듈에 추가한다 (공통 모듈 수정은 사용자 승인 필요).
 - 컨트롤러에서 `try-catch`로 예외 응답을 만들지 않는다 — `CommonExceptionHandler`(`@RestControllerAdvice`)가 처리한다.
 - 응답은 `ApiResponse.fail(errorCode)`로 통일. 성공 응답: 데이터 없으면 `success(SuccessCode)`, 데이터 있으면 `successWithData(SuccessCode, data)` (`SuccessCode` enum: OK, CREATED, UPDATED, DELETED).
 
