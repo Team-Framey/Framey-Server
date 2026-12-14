@@ -56,8 +56,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### Module Structure
 - `framey-common` — Gradle 모듈이 아닌 상위 폴더(자체 `build.gradle`/소스 없음). Checkstyle 규칙(`framey-common/checkstyle`)과 하위 모듈 `framey-web`, `framey-jpa`, `framey-messaging`을 담는다.
-- `framey-common/framey-web` (`:framey-common:framey-web`) — 공통 응답(`ApiResponse`, `SuccessCode`, `ErrorCode`), 예외(`BusinessException`, `ServiceUnavailableException`, `InternalException`, `CommonErrorCode`), Web/Validation/Swagger/`CommonExceptionHandler`. 패키지 `framey.web.*`.
-- `framey-common/framey-jpa` (`:framey-common:framey-jpa`) — JPA 공통(`BaseEntity`, `spring-boot-starter-data-jpa`). 패키지 `framey.jpa`.
+- `framey-common/framey-web` (`:framey-common:framey-web`) — 공통 응답(`ApiResponse`, `SuccessCode`, `ErrorCode`), 예외(`BusinessException`, `InvalidStateException`, `ServiceUnavailableException`, `InternalException`, `CommonErrorCode`), Web/Validation/Swagger/`CommonExceptionHandler`. 패키지 `framey.web.*`.
+- `framey-common/framey-jpa` (`:framey-common:framey-jpa`) — JPA 공통. 기반 엔티티 `BaseEntity`(`createdAt`) ← `BaseAuditEntity`(+`updatedAt`) ← `DeletableBaseAuditEntity`(+`deletedAt`, `markDeleted(now)`/`clearDeletedAt()`)와 `JpaAuditingAutoConfiguration`(JPA Auditing 활성화, `Clock` 기반 `DateTimeProvider`, `AutoConfiguration.imports`로 등록). 패키지 `framey.jpa`.
 - `framey-common/framey-messaging` (`:framey-common:framey-messaging`) — RabbitMQ 공통(Transactional Outbox). `framey-jpa`만 `api`로 의존하고 `framey-web`(웹 계층)에는 의존하지 않는다. 패키지 `framey.messaging.*`, 계층 구조는 아래 "Messaging Module Layout" 참조. 빈은 컴포넌트 스캔이 아니라 `MessagingAutoConfiguration`의 `@Import`/`@Bean`으로 등록한다. 엔티티·Repository 스캔은 `@AutoConfigurationPackage(basePackages = "framey.messaging")`로 등록하며 `@EnableJpaRepositories`를 쓰지 않는다 — 쓰면 `DataJpaRepositoriesAutoConfiguration`이 물러나 서비스 자체 Repository가 스캔되지 않는다(`ServiceRepositoryScanIntegrationTest`가 검증). (adapter/serializer/publisher는 `@ConditionalOnMissingBean`). outbox 테이블(`outbox_event`)은 이를 사용하는 서비스가 자체 Flyway 마이그레이션으로 생성한다 (member: `V2__create_outbox_event.sql`).
 - `framey-monitoring` — 모니터링·Actuator 공통 설정과 로깅/traceId(`TraceIdFilter`, `@LogActivity`, `logback-spring.xml`). 패키지 `framey.monitoring.*`, 상세는 아래 "Logging & Tracing" 참조.
 - `framey-application/{member,collage,archive}-service` — 각각 독립 실행 가능한 Spring Boot 앱. `framey-common:framey-web`, `framey-common:framey-jpa`를 `api`, `framey-monitoring`을 `implementation`으로 의존. 이벤트를 발행하는 서비스(현재 member)는 `framey-common:framey-messaging`을 `implementation`으로 추가 의존.
@@ -89,13 +89,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 공통 규칙의 추가·수정은 팀 합의 후 진행하고, 해당 테스트와 이 문서를 함께 갱신한다.
 
 ### Domain
-- JPA Entity는 프로젝트 BaseEntity를 상속한다.
+- JPA Entity는 프로젝트 기반 엔티티를 상속한다 — 생성 시각만 필요하면 `BaseEntity`, 수정 시각도 필요하면 `BaseAuditEntity`, 삭제(탈퇴) 시각까지 필요하면 `DeletableBaseAuditEntity`. 시각은 JPA Auditing(`@CreatedDate`/`@LastModifiedDate`)이 채우므로 Entity에서 `@PrePersist`/`@PreUpdate`로 직접 넣지 않는다. 삭제 컬럼명이 다르면 `@AttributeOverride`로 맞춘다(예: `Member`의 `deletedAt` → `withdrawn_at`).
 - Entity 간 불필요한 양방향 연관관계를 생성하지 않는다.
 - 다른 서비스의 Entity/Repository를 직접 참조하지 않는다.
 - 다른 서비스의 Entity와 JPA 연관관계를 생성하지 않는다.
 - 다른 서비스의 식별자는 ID 값으로 참조한다.
 - 동일 서비스 내부의 도메인 간 의존성은 해당 서비스의 도메인 경계에 따른다.
-- 시각 필드는 `Instant`(DB `TIMESTAMPTZ`)를 사용한다 (`BaseEntity`의 `createdAt`/`updatedAt` 포함). `LocalDateTime`을 쓰지 않는다.
+- 시각 필드는 `Instant`(DB `TIMESTAMPTZ`)를 사용한다 (기반 엔티티의 `createdAt`/`updatedAt`/`deletedAt` 포함). `LocalDateTime`을 쓰지 않는다. 도메인 메서드는 현재 시각을 인자로 받는다(`withdraw(now)`, `updateLastLoginAt(now)`, `OutboxEvent.create(..., now)`) — `Instant.now()`는 Service/Adapter에서 만든다.
+- Entity에는 `null` 검사(`@NonNull`/`Objects.requireNonNull`)와 `jakarta.validation`(`@Email` 등)을 두지 않는다 — 필수값·형식 검증은 Controller DTO(`@Valid`)와 Service가 책임진다(Service/Controller 추가 전에도 이 전제를 유지). Entity는 업무 규칙(빈 닉네임·빈 소셜 식별자 등)만 도메인 팩터리에서 `ErrorCode` 예외로 처리하고, 컬럼 제약(`nullable = false`, 길이)은 DB가 마지막으로 보장한다.
 
 ### Database Migration (Flyway)
 - 스키마의 기준은 Flyway 마이그레이션이다. `ddl-auto`는 모든 프로필(local/dev/test)에서 `validate`이며 Hibernate가 스키마를 생성·수정하지 않는다.
@@ -157,10 +158,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 이벤트 발행은 트랜잭션 커밋 후에 수행한다 — 상세는 `inter-service-communication` skill 참조.
 
 ### 현재 상태
-- `member-service`에 첫 도메인(`Member` Entity, `Provider`)이 구현됨 — 해당 패턴을 기존 코드 기준 패턴으로 참조할 수 있다. Member는 `deleted` Boolean 플래그로 탈퇴/삭제를 표현한다 (별도 status enum 없음).
+- `member-service`에 첫 도메인(`Member`, `SocialMember` Entity, `SocialProvider`)이 구현됨 — 해당 패턴을 기존 코드 기준 패턴으로 참조할 수 있다. `Member`는 `DeletableBaseAuditEntity`를 상속하고 `nickname`(필수·유니크)·`profileImageUrl`(길이 제한 없음 `text`, 빈 값은 저장하지 않음)·`onboardingCompleted`(MVP1은 온보딩 로직이 없어 가입 시 `true`)·`lastLoginAt`만 가지며, 탈퇴는 `withdrawn_at`(=`deletedAt`) 유무로 표현한다(별도 `deleted` 플래그·status enum 없음). `withdraw(now)`/`restore()`는 상태가 맞지 않으면 `InvalidStateException`(`MEMBER-006`/`MEMBER-007`, 409)이다. 소셜 계정 정보(`provider`, `provider_id`, `name`, `email`)는 `SocialMember`(`social_members`, `BaseEntity` 상속)가 `memberId` 값으로 회원을 참조한다.
 - `archive-service`는 아직 `Application` 클래스만 있는 초기 상태다. `member.created` 구독(Handler·`processed_event` 멱등 처리·재시도/DLQ)은 별도 브랜치에서 구현한다 — 구독 큐가 없는 동안 `member.created`를 발행하면 `NO_ROUTE`로 반송되어 재시도 끝에 FAILED가 된다. `member-service`는 `application/port/out/MemberEventPublisher` Port → `infrastructure/event/publisher/OutboxMemberEventPublisher`(→ `OutboxRecorder`)로 발행한다 — 발행 쪽 기준 패턴. Port는 회원 저장 후(식별자 부여 뒤) 같은 쓰기 트랜잭션에서 호출해야 하고(`MANDATORY`, 없으면 `IllegalTransactionStateException`), 저장되지 않은 회원은 `InternalException`(`MemberErrorCode.UNSAVED_MEMBER_EVENT_NOT_ALLOWED`)이다. 라우팅 키는 `infrastructure/event/constant/MemberEventConstants`, Payload `MemberCreatedPayload`(record, `schemaVersion` 1)는 생성자에서 불변식을 검증한다. 회원가입 Service에서의 호출 연결은 아직 없다.
 - `collage-service`는 아직 `Application` 클래스만 있는 초기 상태. 기존 패턴이 없으면 `.claude/skills/`의 규칙을 기준 패턴으로 삼는다.
-- 회원은 소셜 플랫폼 하나로만 가입한다 — `Member.provider`는 불변(`updatable = false`)이고 `(provider, provider_id)`는 유니크다. "최근 로그인한 플랫폼"은 별도 필드 없이 `provider`로 응답한다 (플랫폼 전환 없음).
+- 회원은 소셜 플랫폼 하나로만 가입한다 — `SocialMember`의 `provider`·`provider_id`·`name`·`email`은 불변(`updatable = false`)이고 `(provider, provider_id)`·`member_id`·`email`은 각각 유니크다(`uk_social_member_provider`/`_member`/`_email`). 이메일은 공백을 제거하고 소문자로 정규화해 저장하며(미제공·미인증은 `null`, `null`은 유니크 대상이 아니다) 같은 검증된 이메일로 다른 플랫폼에 가입하는 것을 DB 제약으로도 막는다(MVP1 정책 — 가입 Service는 앞서 조회해 기존 가입 플랫폼을 안내하고, 동시 가입은 이 제약이 최종으로 막는다). 이후 한 회원에 소셜 계정을 여러 개 연결하게 되면 `member_id` 유니크와 함께 이 이메일 유니크도 "다른 회원과의 중복만 막는" 규칙으로 다시 설계한다. "최근 로그인한 플랫폼"은 별도 필드 없이 `SocialMember.provider`로 응답한다 (플랫폼 전환 없음). 스키마는 `V3__split_social_member.sql` 하나가 `members`에서 소셜 컬럼을 `social_members`로 옮기고(이메일은 소문자로 이전), 닉네임을 필수·유니크로, 프로필 URL을 `TEXT`로 바꾼다.
 - 비로그인 사용자는 DB에 저장하지 않는다. `members` 레코드는 소셜 로그인으로 인증된 회원만 가진다.
 - 마케팅 수신 동의 같은 알림 관련 필드는 요구사항이 정해지지 않아 아직 없다 — 추가 전에 동의 의미와 기본값을 먼저 정한다.
 
@@ -182,9 +183,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### Error Handling
 - 비즈니스 오류(클라이언트 요청에 기인)는 `BusinessException` + 도메인별 `ErrorCode` enum 사용.
+- 현재 상태와 충돌하는 요청(이미 탈퇴한 회원, 이미 완료된 온보딩 등)은 `InvalidStateException` + 도메인 `ErrorCode`로 던진다 — `IllegalStateException`을 상속해 ErrorCode를 싣고, `CommonExceptionHandler`가 도메인 코드로 409를 응답한다. 응답 메시지는 항상 `errorCode.getMessage()`이므로 `(errorCode, message)` 생성자의 커스텀 메시지는 로그용으로만 쓴다.
 - 서버 내부 결함(불변식 위반, 예외 변환 등)은 `InternalException` + `ErrorCode`를 던진다 (원본 예외가 있으면 `new InternalException(errorCode, cause)`로 보존). `CommonExceptionHandler`가 ERROR 로그를 남기고 도메인 코드·원인을 노출하지 않는 `CM-003` 500으로 응답한다. 단 `framey-messaging`은 `framey-web`에 의존하지 않으므로 `IllegalStateException` 등 표준 예외를 쓴다.
 - 도메인 `ErrorCode`는 각 서비스 모듈에 생성한다 (`{서비스 Prefix}-###` 형식 — member `MEMBER-###`, collage `COLLAGE-###`, archive `ARCHIVE-###`, `framey.web.response.ErrorCode` 인터페이스 구현). `framey-common/framey-web`에는 공통 코드(`CommonErrorCode`, `CM-xxx`)만 둔다. 클라이언트 요청과 무관한 서버 내부 오류(불변식 위반, 직렬화 실패 등)에는 `BusinessException`을 쓰지 않고 `InternalException`을 쓴다 — `BusinessException`은 400으로 응답되기 때문이다 (예: `MemberCreatedPayload.from`의 미저장 회원 검증).
-- `ErrorCode` enum에는 HTTP 상태를 두지 않는다 (`("MEMBER-011", "메시지")` 형태). 상태는 `CommonExceptionHandler`가 예외 타입으로 결정한다 — `BusinessException` 400, `ServiceUnavailableException` 503, `InternalException` 500. 다른 상태가 필요하면 전용 예외 + 핸들러를 공통 모듈에 추가한다 (공통 모듈 수정은 사용자 승인 필요).
+- `ErrorCode` enum에는 HTTP 상태를 두지 않는다 (`("MEMBER-011", "메시지")` 형태). 상태는 `CommonExceptionHandler`가 예외 타입으로 결정한다 — `BusinessException` 400, `InvalidStateException` 409, `ServiceUnavailableException` 503, `InternalException` 500. 단 Swagger(`@ApiErrorCodeExample`)는 `CommonErrorCode` 외의 도메인 코드를 모두 400으로 표시하므로, 409·500으로 응답하는 도메인 코드는 문서와 실제 상태가 다르다(알려진 한계 — 개선은 공통 모듈 변경이라 별도 이슈). 다른 상태가 필요하면 전용 예외 + 핸들러를 공통 모듈에 추가한다 (공통 모듈 수정은 사용자 승인 필요).
 - 컨트롤러에서 `try-catch`로 예외 응답을 만들지 않는다 — `CommonExceptionHandler`(`@RestControllerAdvice`)가 처리한다.
 - 응답은 `ApiResponse.fail(errorCode)`로 통일. 성공 응답: 데이터 없으면 `success(SuccessCode)`, 데이터 있으면 `successWithData(SuccessCode, data)` (`SuccessCode` enum: OK, CREATED, UPDATED, DELETED).
 
