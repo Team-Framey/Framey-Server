@@ -6,7 +6,7 @@ description: Review FRAMEY entities and domain models for DDD principles, packag
 # Domain Design
 
 ## Entity
-- 프로젝트 기반 엔티티를 상속한다 — `BaseEntity`(생성 시각) ← `BaseAuditEntity`(+수정 시각) ← `DeletableBaseAuditEntity`(+삭제 시각). 필요한 시각 범위에 맞는 가장 작은 것을 고른다. 시각은 JPA Auditing이 채우므로 `@PrePersist`/`@PreUpdate`로 직접 넣지 않는다
+- 프로젝트 기반 엔티티를 상속한다 — `BaseEntity`(생성 시각) ← `BaseAuditEntity`(+수정 시각) ← `DeletableBaseAuditEntity`(+삭제 시각). 필요한 시각 범위에 맞는 가장 작은 것을 고른다. 생성·수정 시각은 JPA Auditing이 채우므로 `@PrePersist`/`@PreUpdate`로 직접 넣지 않는다. 삭제 시각은 자동으로 채워지지 않으므로 `markDeleted(now)`/`clearDeletedAt()`을 도메인 메서드에서 호출한다.
 - Entity 간 불필요한 양방향 연관관계를 생성하지 않는다 — 필요한 방향만 단방향
 - 다른 도메인(서비스)의 Entity/Repository를 직접 참조하지 않는다 — 다른 도메인 식별자는 ID 값으로만 참조
 - `@Setter` / `@Data` 사용 금지 — 상태 변경은 의도 있는 도메인 메서드로 수행

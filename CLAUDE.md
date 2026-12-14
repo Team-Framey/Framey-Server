@@ -89,7 +89,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 공통 규칙의 추가·수정은 팀 합의 후 진행하고, 해당 테스트와 이 문서를 함께 갱신한다.
 
 ### Domain
-- JPA Entity는 프로젝트 기반 엔티티를 상속한다 — 생성 시각만 필요하면 `BaseEntity`, 수정 시각도 필요하면 `BaseAuditEntity`, 삭제(탈퇴) 시각까지 필요하면 `DeletableBaseAuditEntity`. 시각은 JPA Auditing(`@CreatedDate`/`@LastModifiedDate`)이 채우므로 Entity에서 `@PrePersist`/`@PreUpdate`로 직접 넣지 않는다. 삭제 컬럼명이 다르면 `@AttributeOverride`로 맞춘다(예: `Member`의 `deletedAt` → `withdrawn_at`).
+- JPA Entity는 프로젝트 기반 엔티티를 상속한다 — 생성 시각만 필요하면 `BaseEntity`, 수정 시각도 필요하면 `BaseAuditEntity`, 삭제(탈퇴) 시각까지 필요하면 `DeletableBaseAuditEntity`. 생성·수정 시각은 JPA Auditing(`@CreatedDate`/`@LastModifiedDate`)이 채우므로 Entity에서 `@PrePersist`/`@PreUpdate`로 직접 넣지 않는다. 삭제 시각은 Auditing 대상이 아니므로 도메인 메서드에서 `markDeleted(now)`로 명시적으로 기록하고 복구는 `clearDeletedAt()`으로 한다(`now`는 Service에서 만들어 인자로 받는다). 삭제 컬럼명이 다르면 `@AttributeOverride`로 맞춘다(예: `Member`의 `deletedAt` → `withdrawn_at`).
 - Entity 간 불필요한 양방향 연관관계를 생성하지 않는다.
 - 다른 서비스의 Entity/Repository를 직접 참조하지 않는다.
 - 다른 서비스의 Entity와 JPA 연관관계를 생성하지 않는다.
