@@ -51,7 +51,7 @@ class OutboxPublisherTest {
 
     @BeforeEach
     void setUp() {
-        event = OutboxEvent.create(EVENT_ID, ROUTING_KEY, PAYLOAD);
+        event = OutboxEvent.create(EVENT_ID, ROUTING_KEY, PAYLOAD, Instant.now());
 
         ReflectionTestUtils.setField(event, "id", OUTBOX_ID);
     }
