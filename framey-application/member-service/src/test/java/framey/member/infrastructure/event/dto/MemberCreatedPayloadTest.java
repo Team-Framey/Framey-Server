@@ -1,6 +1,5 @@
 package framey.member.infrastructure.event.dto;
 
-import framey.member.domain.constant.Provider;
 import framey.member.domain.exception.MemberErrorCode;
 import framey.member.domain.model.Member;
 import framey.web.exception.InternalException;
@@ -30,7 +29,7 @@ class MemberCreatedPayloadTest {
     @Test
     @DisplayName("식별자가 없는 회원은 InternalException으로 거부한다")
     void rejectsUnsavedMember() {
-        final Member unsaved = Member.of("provider-id", Provider.KAKAO, "framey@test.com");
+        final Member unsaved = Member.of("framey", null);
 
         assertThatThrownBy(() -> MemberCreatedPayload.from(unsaved, OCCURRED_AT))
                 .isInstanceOfSatisfying(InternalException.class, e ->
@@ -54,7 +53,7 @@ class MemberCreatedPayloadTest {
     }
 
     private Member savedMember(final Long memberId) {
-        final Member member = Member.of("provider-id", Provider.KAKAO, "framey@test.com");
+        final Member member = Member.of("framey", null);
         ReflectionTestUtils.setField(member, "memberId", memberId);
         return member;
     }
