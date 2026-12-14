@@ -3,6 +3,7 @@ package framey.web.advice;
 import framey.web.exception.BusinessException;
 import framey.web.exception.CommonErrorCode;
 import framey.web.exception.InternalException;
+import framey.web.exception.InvalidStateException;
 import framey.web.exception.ServiceUnavailableException;
 import framey.web.response.ApiResponse;
 import jakarta.validation.ConstraintViolationException;
@@ -43,6 +44,13 @@ public class CommonExceptionHandler {
         log.warn("{} 발생! errorCode = {}", e.getClass().getSimpleName(), e.getErrorCode().getValue(), e);
 
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(fail(e.getErrorCode()));
+    }
+
+    @ExceptionHandler(InvalidStateException.class)
+    public ResponseEntity<ApiResponse<Void>> handleInvalidStateException(final InvalidStateException e) {
+        log.warn("{} 발생! errorCode={}", e.getClass().getSimpleName(), e.getErrorCode().getValue(), e);
+        return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(fail(e.getErrorCode()));
     }
 

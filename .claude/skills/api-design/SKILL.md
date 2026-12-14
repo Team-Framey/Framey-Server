@@ -85,14 +85,15 @@ public record MemberResponse(
 
 ## Exception
 - 비즈니스 오류는 `BusinessException` + 도메인별 `ErrorCode` enum으로 던진다.
+- 현재 상태와 충돌하는 요청(이미 탈퇴·이미 완료 등)은 `InvalidStateException` + 도메인 `ErrorCode`로 던진다 — `IllegalStateException`을 상속하며 도메인 코드로 409로 응답한다.
 - 서버 내부 결함(불변식 위반, 예외 변환 등 클라이언트 요청과 무관한 오류)은 `InternalException` + `ErrorCode`로 던진다 (원본 예외는 `new InternalException(errorCode, cause)`로 보존). 응답은 도메인 코드·원인 없이 `CM-003` 500이며 서버에 ERROR 로그가 남는다. `BusinessException`을 쓰면 400이 되므로 쓰지 않는다.
 - 도메인 `ErrorCode`는 각 서비스 모듈의 exception 패키지에 생성한다 (`{서비스 Prefix}-###` — member `MEMBER-###`, collage `COLLAGE-###`, archive `ARCHIVE-###`, `framey.web.response.ErrorCode` 구현). 형식 참조: `CommonErrorCode.java`.
-- `ErrorCode` enum에는 `HttpStatus`를 두지 않는다 — 상태는 `CommonExceptionHandler`가 예외 타입으로 결정한다 (`BusinessException` 400, `ServiceUnavailableException` 503, `InternalException` 500).
+- `ErrorCode` enum에는 `HttpStatus`를 두지 않는다 — 상태는 `CommonExceptionHandler`가 예외 타입으로 결정한다 (`BusinessException` 400, `InvalidStateException` 409, `ServiceUnavailableException` 503, `InternalException` 500). 단 `@ApiErrorCodeExample`은 `CommonErrorCode` 외 도메인 코드를 모두 400으로 표시하므로 409·500 코드는 Swagger 문서와 실제 상태가 다르다(알려진 한계).
 - Controller/Service에서 `try-catch`로 응답을 만들지 않는다 — `CommonExceptionHandler`가 처리한다.
 
 ## 참조
 모든 Java 소스는 `{모듈}/src/main/java/` 하위에 있다. 파일 탐색 전 `find {대상 모듈}/src/main/java -type d` 등으로 실제 패키지 구조를 먼저 확인한다.
 
 - 응답 래퍼: `framey-common/framey-web/src/main/java/framey/web/response/ApiResponse.java`
-- 예외: `framey-common/framey-web/src/main/java/framey/web/exception/BusinessException.java`, `InternalException.java`
+- 예외: `framey-common/framey-web/src/main/java/framey/web/exception/BusinessException.java`, `InternalException.java`, `InvalidStateException.java`
 - 공통 에러 코드 형식: `framey-common/framey-web/src/main/java/framey/web/exception/CommonErrorCode.java`
