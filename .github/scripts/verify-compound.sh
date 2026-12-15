@@ -11,8 +11,8 @@ OUTPUT_FILE="${GITHUB_OUTPUT:-/dev/null}"
 SUMMARY_FILE="${GITHUB_STEP_SUMMARY:-/dev/null}"
 
 CLAUDE_LABEL="claude-review"
-PLAN_DIR="claude-review-docs/plans"
-SOLUTION_DIR="claude-review-docs/solutions"
+PLAN_DIR="docs/claude-review-docs/plans"
+SOLUTION_DIR="docs/claude-review-docs/solutions"
 # 허용되는 category 목록
 ALLOWED_CATEGORIES=" architecture domain api persistence event test infrastructure security "
 

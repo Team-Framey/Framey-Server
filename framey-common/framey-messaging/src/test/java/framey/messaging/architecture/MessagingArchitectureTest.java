@@ -6,6 +6,7 @@ import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 
 @AnalyzeClasses(
         packages = "framey.messaging",
@@ -55,4 +56,25 @@ class MessagingArchitectureTest {
                     "com.rabbitmq.client.."
             )
             .because("메시지 브로커에 대한 의존성은 Infrastructure에서 관리한다.");
+
+    @ArchTest
+    static final ArchRule scheduledMethodsBelongToSchedulers = methods()
+            .that().areAnnotatedWith("org.springframework.scheduling.annotation.Scheduled")
+            .or().areAnnotatedWith("org.springframework.scheduling.annotation.Schedules")
+            .should().beDeclaredInClassesThat().resideInAPackage("..infrastructure.scheduler..")
+            .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule applicationDoesNotDependOnPersistenceOrMessagingTechnology = noClasses()
+            .that().resideInAPackage("..application..")
+            .should().dependOnClassesThat().resideInAnyPackage(
+                    "jakarta.persistence..",
+                    "javax.persistence..",
+                    "org.hibernate..",
+                    "org.springframework.orm.jpa..",
+                    "org.springframework.data..",
+                    "org.springframework.amqp..",
+                    "com.rabbitmq.client.."
+            )
+            .allowEmptyShould(true);
 }

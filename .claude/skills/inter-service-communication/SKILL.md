@@ -166,6 +166,16 @@ framey-application/{service}/src/main/java/framey/{domain}/
 - 트랜잭션 커밋 이후 이벤트를 발행하더라도 메시지 전달이 보장되는 것은 아니다.
 - 이벤트 발행 실패 시 복구 방법을 검토한다.
 
+### 6-1. Background Tracing
+
+- 새 `@Scheduled`·`@Schedules` 메서드는 `..infrastructure.scheduler..`에 두고, 작업 전체를 `try (var ignored = BackgroundTraceId.open("접두어"))`로 감싼다. 유틸리티는 `framey.messaging.infrastructure.logging`에 있다.
+- `open`은 `AutoCloseable` 구현체 `BackgroundTraceId`를 반환한다(`MDC.MDCCloseable` 아님). `close()`는 이전 traceId를 복원하고 이전 값이 없으면 제거한다. 중첩 범위·예외 시에도 복원하며 다른 MDC 키는 유지한다.
+- `OutboxRelayScheduler`·`OutboxCleanupScheduler`는 RuntimeException을 이 범위 안에서 잡아 ERROR 로그를 남긴다. 범위 종료 후 Spring이 traceId 없이 중복 기록하지 않도록 재전파하지 않는다. 이 정책을 메시지 구독 Handler에 복사해 예외를 삼키면 ACK되어 유실될 수 있으므로 금지한다.
+- 다른 스레드로 작업을 넘기는 executor에는 `MdcTaskDecorator`를 적용한다. 장식 시점의 호출자 MDC 전체를 복사하고 실행 후에는 성공·실패에 관계없이 작업 스레드의 이전 MDC를 복원한다(없으면 clear). `outboxTaskExecutor`는 이미 적용되어 있으며 `@Async`가 아니라 명시적 executor 제출을 사용한다.
+- `framey.messaging.outbox.scheduling.enabled`는 미설정 시 true(`matchIfMissing = true`)이고 false면 전용 스케줄러 구성 전체를 등록하지 않는다. 통합 테스트에서는 false로 두고 직접 실행한다.
+- RabbitMQ 계약에는 traceId 헤더가 없다. 구독 Handler는 `messageId`를 로그에 남기고 필요하면 새 BackgroundTraceId 범위를 연다. 발행 요청과의 분산 trace 전파를 위해 헤더를 추가하는 일은 계약 변경이므로 팀 합의가 필요하다.
+- MDC 복원, 다른 스레드로 전파·정리, 스케줄러 오류 로그의 traceId 유지를 단위 테스트로 검증한다.
+
 ### 7. Reliability
 
 #### Idempotency

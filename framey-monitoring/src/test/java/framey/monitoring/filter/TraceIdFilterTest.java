@@ -4,6 +4,8 @@ import jakarta.servlet.FilterChain;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.MDC;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -73,6 +75,45 @@ class TraceIdFilterTest {
                 filter.doFilter(new MockHttpServletRequest(), new MockHttpServletResponse(), failing))
                 .isInstanceOf(IllegalStateException.class);
         assertThat(MDC.get(TraceIdFilter.TRACE_ID)).isNull();
+    }
+
+    @DisplayName("허용되지 않는 TraceId 헤더는 새 값으로 대체하고 다른 MDC 값은 유지한다")
+    @ParameterizedTest
+    @ValueSource(strings = {"", " ", "contains space", "abc\r\nforged", "한글", "a/b", "a.b", "a\tb"})
+    void replacesInvalidHeaderBoundaries(final String incoming) throws Exception {
+        final MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader(TraceIdFilter.TRACE_ID_HEADER, incoming);
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+        final AtomicReference<String> inChain = new AtomicReference<>();
+        MDC.put("other", "preserved");
+
+        filter.doFilter(request, response, captureMdc(inChain));
+
+        assertThat(inChain.get()).matches("[0-9a-f]{16}");
+        assertThat(response.getHeader(TraceIdFilter.TRACE_ID_HEADER)).isEqualTo(inChain.get());
+        assertThat(MDC.get("traceId")).isNull();
+        assertThat(MDC.get("other")).isEqualTo("preserved");
+    }
+
+    @DisplayName("TraceId 헤더는 1자부터 64자까지만 허용한다")
+    @ParameterizedTest
+    @ValueSource(ints = {1, 64, 65, 1024})
+    void enforcesHeaderLengthBoundaries(final int length) throws Exception {
+        final String incoming = "a".repeat(length);
+        final MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader(TraceIdFilter.TRACE_ID_HEADER, incoming);
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+        final AtomicReference<String> inChain = new AtomicReference<>();
+
+        filter.doFilter(request, response, captureMdc(inChain));
+
+        if (length <= 64) {
+            assertThat(inChain.get()).isEqualTo(incoming);
+        } else {
+            assertThat(inChain.get()).matches("[0-9a-f]{16}");
+        }
+        assertThat(response.getHeader(TraceIdFilter.TRACE_ID_HEADER)).isEqualTo(inChain.get());
+        assertThat(MDC.get("traceId")).isNull();
     }
 
     private FilterChain captureMdc(final AtomicReference<String> holder) {

@@ -1,17 +1,17 @@
 package framey.member.domain.model;
 
-import framey.jpa.BaseEntity;
-import framey.member.domain.constant.Provider;
+import framey.jpa.DeletableBaseAuditEntity;
+import framey.member.domain.exception.MemberErrorCode;
+import framey.web.exception.InternalException;
+import framey.web.exception.InvalidStateException;
+import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import jakarta.validation.constraints.Email;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -25,87 +25,85 @@ import java.time.Instant;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 @Entity
+@AttributeOverride(
+        name = "deletedAt",
+        column = @Column(name = "withdrawn_at")
+)
 @Table(
         name = "members",
         uniqueConstraints = {
                 @UniqueConstraint(
-                        name = "uk_member_provider",
-                        columnNames = {"provider", "provider_id"}
-                ),
-                @UniqueConstraint(
-                        name = "uk_member_email",
-                        columnNames = {"email"}
+                        name = "uk_member_nickname",
+                        columnNames = {"nickname"}
                 )
         }
 )
-public class Member extends BaseEntity {
+public class Member extends DeletableBaseAuditEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "member_id")
     private Long memberId;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20, updatable = false)
-    private Provider provider;
-
-    @Column(name = "provider_id", nullable = false)
-    private String providerId;
-
-    @Column(nullable = false, length = 100)
-    private String name;
-
+    @Column(nullable = false)
     private String nickname;
 
     private String profileImageUrl;
 
-    @Email
-    private String email;
-
     @Column(nullable = false)
     private boolean onboardingCompleted;
 
-    @Column(nullable = false)
-    private Boolean deleted;
-
     private Instant lastLoginAt;
 
-    private Instant withdrawnAt;
-
     public static Member of(
-            String providerId,
-            Provider provider,
-            String email
+            final String nickname,
+            final String profileImageUrl
     ) {
+        if (nickname == null || nickname.isBlank()) {
+            throw new InternalException(
+                    MemberErrorCode.NICKNAME_REQUIRED
+            );
+        }
         return Member.builder()
-                .providerId(providerId)
-                .provider(provider)
-                .name("")
-                .nickname("")
-                .email(email)
-                .onboardingCompleted(false)
-                .deleted(false)
+                .nickname(nickname.strip())
+                .profileImageUrl(
+                        profileImageUrl == null || profileImageUrl.isBlank() ? null : profileImageUrl
+                )
+                .onboardingCompleted(true)
                 .build();
     }
 
-    public boolean needsOnboarding() {
-        return !onboardingCompleted;
+    public void updateLastLoginAt(final Instant now) {
+        this.lastLoginAt = now;
     }
 
-    public void completeOnboarding() {
-        this.onboardingCompleted = true;
+    public void withdraw(final Instant now) {
+        if (isWithdrawn()) {
+            throw new InvalidStateException(
+                    MemberErrorCode.MEMBER_ALREADY_WITHDRAWN
+            );
+        }
+        markDeleted(now);
     }
 
-    public void updateProviderId(String providerId) {
-        this.providerId = providerId;
+    public void restore() {
+        if (!isWithdrawn()) {
+            throw new InvalidStateException(
+                    MemberErrorCode.MEMBER_NOT_WITHDRAWN
+            );
+        }
+        clearDeletedAt();
     }
 
-    public void updateLastLoginAt() {
-        this.lastLoginAt = Instant.now();
+    public boolean isWithdrawn() {
+        return isDeleted();
     }
 
-    public boolean isDeleted() {
-        return Boolean.TRUE.equals(this.deleted);
+    public boolean isActive() {
+        return !isWithdrawn();
     }
 
+    public Instant getWithdrawnAt() {
+        return getDeletedAt();
+    }
 }

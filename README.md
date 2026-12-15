@@ -24,28 +24,41 @@
 |:---:|:---:|
 | **양화영 (Lead)** | **김영준** |
 
-### 🧱 Module Structure
+### 🧱 Repository & Module Structure
 
-```
-framey-server
-├── framey-common
-│   ├── framey-web          # 공통 응답, 예외 처리, Validation, Swagger
-│   ├── framey-jpa          # JPA 공통 엔티티 및 영속성 기반
+```text
+server/
+├── .claude/
+├── .githooks/
+├── .github/
+├── docs/
+│   ├── guide-docs/
+│   │   ├── common-docs/
+│   │   └── infrastructure-docs/
+│   └── claude-review-docs/
+│       ├── plans/
+│       └── solutions/
+├── CLAUDE.md
+├── COMPOUND_ENGINEERING.md
+│
+├── framey-common/
+│   ├── framey-web          # 공통 응답, 예외 처리, Swagger
+│   ├── framey-jpa          # JPA 공통 기반
 │   └── framey-messaging    # RabbitMQ, Transactional Outbox
 │
-├── framey-monitoring       # Actuator, Trace ID, 공통 로깅
+├── framey-monitoring/      # 모니터링 및 로깅
 │
-├── framey-application
-│   ├── member-service      # 회원 및 인증 서비스 (8081)
-│   ├── collage-service     # 콜라주 서비스 (8082)
-│   └── archive-service     # 보관함 서비스 (8083)
+├── framey-application/
+│   ├── member-service      # 회원 및 인증 (8081)
+│   ├── collage-service     # 콜라주 (8082)
+│   └── archive-service     # 보관함 (8083)
 │
-└── framey-infrastructure   # Docker Compose, Nginx, Swagger, 배포 스크립트
+└── framey-infrastructure/  # 인프라 및 배포 설정
 ```
 
 #### Module Dependencies
 
-```
+```text
 member-service  ──┐
 collage-service ──┼──▶ framey-common/framey-web
 archive-service ──┼──▶ framey-common/framey-jpa
@@ -57,10 +70,10 @@ member-service ──▶ framey-common/framey-messaging
                    framey-common/framey-jpa
 ```
 
-- 각 서비스는 독립적으로 실행 및 배포합니다.
-- 서비스 간 직접적인 모듈 의존성을 허용하지 않습니다.
-- 공통 기능은 공유 모듈을 통해 제공합니다.
-- 메시징 모듈은 `framey-web` 및 개별 서비스에 의존하지 않습니다.
+* 각 서비스는 독립적으로 실행 및 배포합니다.
+* 서비스 간 직접적인 모듈 의존성을 허용하지 않습니다.
+* 공통 기능은 공유 모듈을 통해 제공합니다.
+* 메시징 모듈은 `framey-web` 및 개별 서비스에 의존하지 않습니다.
 
 #### Service Communication
 
@@ -90,7 +103,7 @@ member-service ──▶ framey-common/framey-messaging
 | Local Harness | Git Hooks | Checkstyle 및 빌드 검증을 통한 커밋·푸시 단계 품질 관리 |
 | Remote Harness | GitHub Actions / CodeRabbit | 테스트, ArchUnit, JaCoCo, SonarCloud 및 PR 코드 리뷰 |
 | Review-Feedback Loop | Claude Architecture Review | 병합 커밋 기반 아키텍처 사후 검증 및 개선 Issue 자동 생성 |
-| Compounding Layer | `@claude compound` / `verify-compound.sh` | 문제 해결 기록을 축적하고 재사용 가능한 규칙을 CLAUDE.md 및 Skills에 반영 |
+| Compounding Layer | `@claude compound` / `verify-compound.sh` | 문제 해결 기록 축적 및 재사용 가능한 규칙을 CLAUDE.md와 Skills에 반영 |
 
 ### 🚀 CI/CD
 
@@ -102,7 +115,7 @@ member-service ──▶ framey-common/framey-messaging
 
 #### Dev Deployment Flow
 
-```
+```text
 Push to dev
     │
     ▼
@@ -130,12 +143,16 @@ HTTPS 및 OpenAPI 검증
 배포 성공 SHA 기록
 ```
 
-- 마지막 성공 배포 SHA를 기준으로 변경된 서비스만 선택적으로 배포합니다.
-- 공통 모듈 변경 시 모든 애플리케이션 서비스를 배포합니다.
-- RabbitMQ는 애플리케이션과 분리된 독립 Compose로 관리하고 있습니다.
-- 모든 헬스체크 및 외부 접속 검증을 통과한 경우에만 배포 성공 SHA를 기록합니다.
+* 마지막 성공 배포 SHA를 기준으로 변경된 서비스만 선택적으로 배포합니다.
+* 공통 모듈 변경 시 모든 애플리케이션 서비스를 배포합니다.
+* RabbitMQ는 애플리케이션과 분리된 독립 Compose로 관리합니다.
+* 모든 헬스체크 및 외부 접속 검증을 통과한 경우에만 배포 성공 SHA를 기록합니다.
 
-### 📐 Team Rules
-
-- [Git & Code Convention](https://github.com/Team-Framey/Framey-Server/wiki/Git-Convention-&-Code-Quality)
-- [Framey Server AI Tool](https://github.com/Team-Framey/Framey-Server/wiki/Framey-Server-AI-Tool)
+### Document
+* [Development Environment Setup Guide](https://github.com/Team-Framey/Framey-Server/wiki/%EA%B0%9C%EB%B0%9C-%ED%99%98%EA%B2%BD-%EC%84%B8%ED%8C%85-%EA%B0%80%EC%9D%B4%EB%93%9C%EB%9D%BC%EC%9D%B8)
+* [Git & Code Convention](https://github.com/Team-Framey/Framey-Server/wiki/Git-Convention-&-Code-Quality)
+* [Framey Server AI Tool](https://github.com/Team-Framey/Framey-Server/wiki/Framey-Server-AI-Tool)
+* [Claude Project Instructions](CLAUDE.md)
+* [Compound Engineering Guidelines](COMPOUND_ENGINEERING.md)
+* [Compound Plans](docs/claude-review-docs/plans/)
+* [Compound Solutions](docs/claude-review-docs/solutions/)

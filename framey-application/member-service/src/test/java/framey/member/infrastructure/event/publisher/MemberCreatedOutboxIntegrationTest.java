@@ -1,7 +1,6 @@
 package framey.member.infrastructure.event.publisher;
 
 import framey.member.application.port.out.MemberEventPublisher;
-import framey.member.domain.constant.Provider;
 import framey.member.domain.model.Member;
 import framey.messaging.domain.constant.OutboxStatus;
 import framey.messaging.domain.model.OutboxEvent;
@@ -172,8 +171,7 @@ class MemberCreatedOutboxIntegrationTest {
     private Member createMember(final Long memberId) {
         final Member member = Member.of(
                 UUID.randomUUID().toString(),
-                Provider.KAKAO,
-                "framey@test.com"
+                null
         );
 
         ReflectionTestUtils.setField(member, "memberId", memberId);

@@ -9,6 +9,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @RequiredArgsConstructor
@@ -29,7 +30,8 @@ public class OutboxRecorder {
         final OutboxEvent event = OutboxEvent.create(
                 eventId,
                 routingKey,
-                serializedPayload
+                serializedPayload,
+                Instant.now()
         );
 
         final OutboxEvent saved = repository.save(event);

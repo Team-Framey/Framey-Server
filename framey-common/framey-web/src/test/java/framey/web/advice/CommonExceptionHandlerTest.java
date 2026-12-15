@@ -3,6 +3,7 @@ package framey.web.advice;
 import framey.web.exception.BusinessException;
 import framey.web.exception.CommonErrorCode;
 import framey.web.exception.InternalException;
+import framey.web.exception.InvalidStateException;
 import framey.web.exception.ServiceUnavailableException;
 import framey.web.response.ApiResponse;
 import jakarta.validation.ConstraintViolationException;
@@ -53,6 +54,14 @@ class CommonExceptionHandlerTest {
         assertResponse(handler.handleBusinessException(
                 new BusinessException(CommonErrorCode.INVALID_REQUEST, "private detail")),
                 HttpStatus.BAD_REQUEST, CommonErrorCode.INVALID_REQUEST);
+    }
+
+    @Test
+    @DisplayName("상태 충돌 예외는 도메인 코드로 409로 응답한다")
+    void handlesInvalidState() {
+        assertResponse(handler.handleInvalidStateException(
+                new InvalidStateException(CommonErrorCode.INVALID_REQUEST)),
+                HttpStatus.CONFLICT, CommonErrorCode.INVALID_REQUEST);
     }
 
     @Test

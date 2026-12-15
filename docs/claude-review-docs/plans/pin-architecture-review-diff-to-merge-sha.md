@@ -2,7 +2,7 @@
 
 - Issue: #10 (`claude-review`, 발견 PR #8, 심각도 major)
 - PR: #11
-- 참고한 기존 기록: 없음 (`claude-review-docs/solutions/`에 같은 category 기록이 아직 없다)
+- 참고한 기존 기록: 없음 (`docs/claude-review-docs/solutions/`에 같은 category 기록이 아직 없다)
 
 ## 문제
 

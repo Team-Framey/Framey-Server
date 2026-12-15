@@ -1,6 +1,5 @@
 package framey.member.infrastructure.event.publisher;
 
-import framey.member.domain.constant.Provider;
 import framey.member.domain.exception.MemberErrorCode;
 import framey.member.domain.model.Member;
 import framey.member.infrastructure.event.dto.MemberCreatedPayload;
@@ -97,10 +96,6 @@ class OutboxMemberEventPublisherTest {
     }
 
     private Member createMember() {
-        return Member.of(
-                "provider-1",
-                Provider.KAKAO,
-                "framey@test.com"
-        );
+        return Member.of("framey", null);
     }
 }

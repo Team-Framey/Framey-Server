@@ -29,7 +29,7 @@ allowed-tools: Read, Grep, Glob, Bash
   - `framey-infrastructure/nginx/**` → nginx
   - `framey-infrastructure/docker/dev/docker-compose.rabbitmq.yml` → RabbitMQ만 (앱 재빌드 없음, 이번에 배포하지 않은 앱의 `/actuator/health` 추가 확인)
   - `framey-infrastructure/docker/dev/**`(rabbitmq compose 제외), `framey-infrastructure/scripts/**`, `framey-infrastructure/systemd/**`, `.github/workflows/dev-deploy.yaml` → 앱 3개 + swagger + nginx (RabbitMQ 제외)
-  - `.github/*`, `.claude/*`, `docs`/`guide-docs`/`claude-review-docs`, `CLAUDE.md`, `README.md`, `.githooks/*`, `docker/local/*` → 배포 없음
+  - `.github/*`, `.claude/*`, `docs/**`(가이드·Compound 기록·이미지 포함), `CLAUDE.md`, `README.md`, `.githooks/*`, `docker/local/*` → 배포 없음
   - 어떤 규칙에도 매칭되지 않는 파일 → WARNING만 출력, 배포 대상 아님
 
 ### 3. 결과 보고
