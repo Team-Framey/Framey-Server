@@ -6,6 +6,7 @@ import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 
 @AnalyzeClasses(packages = "framey.member", importOptions = ImportOption.DoNotIncludeTests.class)
 class TeamArchitectureRulesTest {
@@ -39,5 +40,26 @@ class TeamArchitectureRulesTest {
             .that().resideInAPackage("..infrastructure.event.handler..")
             .should().dependOnClassesThat().resideInAPackage("..infrastructure.persistence..")
             .because("Handler 는 이벤트 DTO 를 Application DTO 로 바꿔 Service 에 위임만 한다")
+            .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule scheduledMethodsBelongToSchedulers = methods()
+            .that().areAnnotatedWith("org.springframework.scheduling.annotation.Scheduled")
+            .or().areAnnotatedWith("org.springframework.scheduling.annotation.Schedules")
+            .should().beDeclaredInClassesThat().resideInAPackage("..infrastructure.scheduler..")
+            .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule applicationDoesNotDependOnPersistenceOrMessagingTechnology = noClasses()
+            .that().resideInAPackage("..application..")
+            .should().dependOnClassesThat().resideInAnyPackage(
+                    "jakarta.persistence..",
+                    "javax.persistence..",
+                    "org.hibernate..",
+                    "org.springframework.orm.jpa..",
+                    "org.springframework.data..",
+                    "org.springframework.amqp..",
+                    "com.rabbitmq.client.."
+            )
             .allowEmptyShould(true);
 }
