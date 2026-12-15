@@ -134,6 +134,21 @@ class ErrorCodeExampleCustomizerTest {
         assertThat(operation.getResponses()).containsOnlyKeys("409");
     }
 
+    @DisplayName("여러 내부 오류 코드는 공개 CM-003 예제 하나로 통합하고 기존 예제를 덮어쓰지 않는다")
+    @Test
+    void deduplicatesInternalExamplesAndPreservesExistingExample() throws Exception {
+        final Operation operation = customize(new Operation(), new Controller(), "multipleInternal");
+        final var examples = operation.getResponses().get("500").getContent().get("application/json").getExamples();
+        assertThat(examples).containsOnlyKeys("INTERNAL_SERVER_ERROR_CM-003");
+        final Example existing = examples.get("INTERNAL_SERVER_ERROR_CM-003");
+        customize(operation, new Controller(), "multipleInternal");
+        assertThat(examples).hasSize(1).containsEntry("INTERNAL_SERVER_ERROR_CM-003", existing);
+        assertThat(examples.get("INTERNAL_SERVER_ERROR_CM-003")).isSameAs(existing);
+        final var body = (framey.web.response.ApiResponse<?>) existing.getValue();
+        assertThat(body.getCode()).isEqualTo("CM-003");
+        assertThat(body.getMessage()).isEqualTo(CommonErrorCode.INTERNAL_SERVER_ERROR.getMessage());
+    }
+
     private Operation securedOperation() {
         return new Operation().security(List.of(new SecurityRequirement().addList("bearer")));
     }
@@ -173,6 +188,11 @@ class ErrorCodeExampleCustomizerTest {
 
         @ApiErrorCodeExample(value = DomainError.class, exception = IllegalArgumentException.class)
         public void unsupported() {
+        }
+
+        @ApiErrorCodeExample(value = CommonErrorCode.class, exception = InternalException.class)
+        @ApiErrorCodeExample(value = DomainError.class, exception = InternalException.class)
+        public void multipleInternal() {
         }
 
         @ApiErrorCodeExample(NonEnumError.class)

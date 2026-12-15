@@ -23,6 +23,7 @@ import org.springframework.web.method.HandlerMethod;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -211,10 +212,10 @@ public class ErrorCodeExampleCustomizer implements OperationCustomizer {
             }
 
             for (ExampleHolder exampleHolder : exampleHolders) {
-                mediaType.addExamples(
-                        exampleHolder.getName(),
-                        exampleHolder.getHolder()
-                );
+                if (mediaType.getExamples() == null) {
+                    mediaType.setExamples(new LinkedHashMap<>());
+                }
+                mediaType.getExamples().putIfAbsent(exampleHolder.getName(), exampleHolder.getHolder());
             }
         });
     }

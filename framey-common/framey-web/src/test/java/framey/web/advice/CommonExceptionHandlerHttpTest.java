@@ -1,11 +1,11 @@
 package framey.web.advice;
 
-import org.junit.jupiter.api.DisplayName;
 import framey.web.exception.AuthenticationRequiredException;
 import framey.web.exception.CommonErrorCode;
 import framey.web.exception.InternalException;
 import jakarta.validation.constraints.Min;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -19,7 +19,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class CommonExceptionHandlerHttpTest {
 
@@ -99,10 +102,29 @@ class CommonExceptionHandlerHttpTest {
                 .andExpect(jsonPath("$.message").value("서버 내부 오류가 발생했습니다."));
     }
 
+    @DisplayName("지원하지 않는 Content-Type은 415와 CM-001 및 지원 타입 헤더로 응답한다")
+    @Test
+    void unsupportedContentTypeReturns415() throws Exception {
+        mvc.perform(post("/body").contentType(MediaType.TEXT_PLAIN).content("payload"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(header().string("Accept", MediaType.APPLICATION_JSON_VALUE))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.code").value("CM-001"));
+    }
+
+    @DisplayName("지원하지 않는 Accept는 406과 CM-001 JSON 응답을 반환한다")
+    @Test
+    void unsupportedAcceptReturns406() throws Exception {
+        mvc.perform(get("/json").accept(MediaType.APPLICATION_XML))
+                .andExpect(status().isNotAcceptable())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.code").value("CM-001"));
+    }
+
     @RestController
     static class Controller {
 
-        @PostMapping("/body")
+        @PostMapping(value = "/body", consumes = MediaType.APPLICATION_JSON_VALUE)
         public void body(@RequestBody final Payload payload) {
         }
 
@@ -126,11 +148,17 @@ class CommonExceptionHandlerHttpTest {
                     new IllegalStateException("private database password"));
         }
 
+        @GetMapping(value = "/json", produces = MediaType.APPLICATION_JSON_VALUE)
+        public Payload json() {
+            return new Payload(1L);
+        }
+
         @GetMapping("/probe")
         public void probe() {
             throw new AuthenticationRequiredException();
         }
     }
+
     record Payload(long id) {
     }
 }
