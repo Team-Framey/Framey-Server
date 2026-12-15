@@ -1,5 +1,6 @@
 package framey.web.advice;
 
+import framey.web.exception.AuthenticationRequiredException;
 import framey.web.exception.BusinessException;
 import framey.web.exception.CommonErrorCode;
 import framey.web.exception.InternalException;
@@ -10,10 +11,15 @@ import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import static framey.web.response.ApiResponse.fail;
@@ -21,6 +27,25 @@ import static framey.web.response.ApiResponse.fail;
 @Slf4j
 @RestControllerAdvice
 public class CommonExceptionHandler {
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMethodNotAllowedException(
+            final HttpRequestMethodNotSupportedException e
+    ) {
+        log.warn("{} 발생!", e.getClass().getSimpleName(), e);
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+                .headers(e.getHeaders())
+                .body(fail(CommonErrorCode.METHOD_NOT_ALLOWED));
+    }
+
+    @ExceptionHandler(AuthenticationRequiredException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAuthenticationRequiredException(
+            final AuthenticationRequiredException e
+    ) {
+        log.warn("{} 발생!", e.getClass().getSimpleName(), e);
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(fail(CommonErrorCode.AUTHENTICATION_REQUIRED));
+    }
 
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ApiResponse<Void>> handleNoResourceFoundException(final NoResourceFoundException e) {
@@ -31,9 +56,17 @@ public class CommonExceptionHandler {
 
     @ExceptionHandler({
             MethodArgumentNotValidException.class,
-            HandlerMethodValidationException.class
+            HandlerMethodValidationException.class,
+            HttpMessageNotReadableException.class,
+            MissingServletRequestParameterException.class,
+            MissingRequestHeaderException.class,
+            MethodArgumentTypeMismatchException.class
     })
     public ResponseEntity<ApiResponse<Void>> handleValidationException(final Exception e) {
+        if (e instanceof HandlerMethodValidationException validationException
+                && validationException.isForReturnValue()) {
+            return handleException(e);
+        }
         log.warn("{} 발생!", e.getClass().getSimpleName(), e);
         return ResponseEntity.badRequest()
                 .body(fail(CommonErrorCode.INVALID_REQUEST_PARAMETER));

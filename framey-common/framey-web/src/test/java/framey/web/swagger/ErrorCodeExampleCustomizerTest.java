@@ -1,6 +1,10 @@
 package framey.web.swagger;
 
 import framey.web.exception.CommonErrorCode;
+import framey.web.exception.AuthenticationRequiredException;
+import framey.web.exception.InternalException;
+import framey.web.exception.InvalidStateException;
+import framey.web.exception.ServiceUnavailableException;
 import framey.web.response.ErrorCode;
 import framey.web.swagger.annotation.ApiErrorCodeExample;
 import framey.web.swagger.annotation.PublicApi;
@@ -97,6 +101,39 @@ class ErrorCodeExampleCustomizerTest {
                 .hasMessageContaining("enum", NonEnumError.class.getName());
     }
 
+    @DisplayName("반복 선언된 예외 타입별로 응답을 묶고 내부 오류 코드는 숨긴다")
+    @Test
+    void groupsRepeatedAnnotationsByExceptionAndHidesInternalCode() throws Exception {
+        final Operation operation = customize(new Operation(), new Controller(), "typed");
+        assertThat(operation.getResponses()).containsOnlyKeys("400", "409", "500", "503", "401");
+        for (String status : List.of("400", "409", "503")) {
+            assertThat(operation.getResponses().get(status).getContent().get("application/json").getExamples())
+                    .containsOnlyKeys("BAD_TEST-001");
+        }
+        final var internal = operation.getResponses().get("500").getContent().get("application/json").getExamples();
+        assertThat(internal).containsOnlyKeys("INTERNAL_SERVER_ERROR_CM-003");
+        final var body = (framey.web.response.ApiResponse<?>) internal.get("INTERNAL_SERVER_ERROR_CM-003").getValue();
+        assertThat(body.getCode()).isEqualTo("CM-003");
+        assertThat(body.getMessage()).isEqualTo(CommonErrorCode.INTERNAL_SERVER_ERROR.getMessage());
+        assertThat(operation.getResponses().get("401").getContent().get("application/json").getExamples())
+                .containsOnlyKeys("AUTHENTICATION_REQUIRED_CM-006");
+    }
+
+    @DisplayName("지원하지 않는 예외 타입의 문서화는 거부한다")
+    @Test
+    void rejectsUnsupportedExceptionType() {
+        assertThatThrownBy(() -> customize(new Operation(), new Controller(), "unsupported"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("지원하지 않는 예외 타입");
+    }
+
+    @DisplayName("API 문서 인터페이스에 선언된 오류 응답 정보를 읽는다")
+    @Test
+    void readsAnnotationsFromDocumentationInterface() throws Exception {
+        final Operation operation = customize(new Operation(), new DocumentedController(), "conflict");
+        assertThat(operation.getResponses()).containsOnlyKeys("409");
+    }
+
     private Operation securedOperation() {
         return new Operation().security(List.of(new SecurityRequirement().addList("bearer")));
     }
@@ -126,8 +163,31 @@ class ErrorCodeExampleCustomizerTest {
         public void domain() {
         }
 
+        @ApiErrorCodeExample(DomainError.class)
+        @ApiErrorCodeExample(value = DomainError.class, exception = InvalidStateException.class)
+        @ApiErrorCodeExample(value = DomainError.class, exception = InternalException.class)
+        @ApiErrorCodeExample(value = DomainError.class, exception = ServiceUnavailableException.class)
+        @ApiErrorCodeExample(value = DomainError.class, exception = AuthenticationRequiredException.class)
+        public void typed() {
+        }
+
+        @ApiErrorCodeExample(value = DomainError.class, exception = IllegalArgumentException.class)
+        public void unsupported() {
+        }
+
         @ApiErrorCodeExample(NonEnumError.class)
         public void invalid() {
+        }
+    }
+
+    interface ApiDocs {
+        @ApiErrorCodeExample(value = DomainError.class, exception = InvalidStateException.class)
+        void conflict();
+    }
+
+    static class DocumentedController implements ApiDocs {
+        @Override
+        public void conflict() {
         }
     }
 

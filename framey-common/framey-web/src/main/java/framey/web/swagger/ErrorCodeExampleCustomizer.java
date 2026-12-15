@@ -1,6 +1,11 @@
 package framey.web.swagger;
 
 import framey.web.exception.CommonErrorCode;
+import framey.web.exception.AuthenticationRequiredException;
+import framey.web.exception.BusinessException;
+import framey.web.exception.InternalException;
+import framey.web.exception.InvalidStateException;
+import framey.web.exception.ServiceUnavailableException;
 import framey.web.response.ErrorCode;
 import framey.web.swagger.annotation.ApiErrorCodeExample;
 import framey.web.swagger.annotation.PublicApi;
@@ -12,6 +17,7 @@ import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.responses.ApiResponses;
 import org.springdoc.core.customizers.OperationCustomizer;
+import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.method.HandlerMethod;
 
@@ -57,24 +63,23 @@ public class ErrorCodeExampleCustomizer implements OperationCustomizer {
             Operation operation,
             HandlerMethod handlerMethod
     ) {
-        ApiErrorCodeExample annotation =
-                handlerMethod.getMethodAnnotation(ApiErrorCodeExample.class);
+        Set<ApiErrorCodeExample> annotations = AnnotatedElementUtils.findMergedRepeatableAnnotations(
+                handlerMethod.getMethod(), ApiErrorCodeExample.class
+        );
 
-        if (annotation == null) {
+        if (annotations.isEmpty()) {
             return;
         }
 
-        Set<String> includes = Set.of(annotation.include());
-
-        List<ExampleHolder> exampleHolders =
-                Arrays.stream(annotation.value())
-                        .flatMap(type -> getErrorCodes(type).stream())
-                        .filter(errorCode ->
-                                includes.isEmpty()
-                                        || includes.contains(getEnumName(errorCode))
-                        )
-                        .map(this::createExampleHolder)
-                        .toList();
+        List<ExampleHolder> exampleHolders = annotations.stream()
+                .flatMap(annotation -> {
+                    Set<String> includes = Set.of(annotation.include());
+                    return Arrays.stream(annotation.value())
+                            .flatMap(type -> getErrorCodes(type).stream())
+                            .filter(errorCode -> includes.isEmpty() || includes.contains(getEnumName(errorCode)))
+                            .map(errorCode -> createExampleHolder(errorCode, annotation.exception()));
+                })
+                .toList();
 
         Map<Integer, List<ExampleHolder>> examplesByStatus =
                 exampleHolders.stream()
@@ -123,16 +128,38 @@ public class ErrorCodeExampleCustomizer implements OperationCustomizer {
     }
 
     private ExampleHolder createExampleHolder(
-            ErrorCode errorCode
+            ErrorCode errorCode,
+            Class<? extends RuntimeException> exception
     ) {
+        HttpStatus status = resolveStatus(errorCode, exception);
+        ErrorCode responseCode = InternalException.class.isAssignableFrom(exception)
+                ? CommonErrorCode.INTERNAL_SERVER_ERROR : errorCode;
+        if (AuthenticationRequiredException.class.isAssignableFrom(exception)) {
+            responseCode = CommonErrorCode.AUTHENTICATION_REQUIRED;
+        }
         return ExampleHolder.builder()
-                .name(getEnumName(errorCode) + "_" + errorCode.getValue())
-                .status(resolveStatus(errorCode).value())
-                .holder(createExample(errorCode))
+                .name(getEnumName(responseCode) + "_" + responseCode.getValue())
+                .status(status.value())
+                .holder(createExample(responseCode))
                 .build();
     }
 
-    private HttpStatus resolveStatus(ErrorCode errorCode) {
+    private HttpStatus resolveStatus(ErrorCode errorCode, Class<? extends RuntimeException> exception) {
+        if (InternalException.class.isAssignableFrom(exception)) {
+            return HttpStatus.INTERNAL_SERVER_ERROR;
+        }
+        if (InvalidStateException.class.isAssignableFrom(exception)) {
+            return HttpStatus.CONFLICT;
+        }
+        if (ServiceUnavailableException.class.isAssignableFrom(exception)) {
+            return HttpStatus.SERVICE_UNAVAILABLE;
+        }
+        if (AuthenticationRequiredException.class.isAssignableFrom(exception)) {
+            return HttpStatus.UNAUTHORIZED;
+        }
+        if (!BusinessException.class.isAssignableFrom(exception)) {
+            throw new IllegalArgumentException("지원하지 않는 예외 타입입니다. type=" + exception.getName());
+        }
         if (errorCode instanceof CommonErrorCode commonErrorCode) {
             return switch (commonErrorCode) {
                 case NOT_FOUND -> HttpStatus.NOT_FOUND;
