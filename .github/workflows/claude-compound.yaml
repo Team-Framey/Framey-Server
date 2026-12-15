@@ -135,15 +135,15 @@ jobs:
             - .compound-context/pr.json : PR 번호, 제목, 본문, 브랜치
             - .compound-context/pr.diff : 이 PR 의 전체 diff
             - .compound-context/issue-<N>.json : 이 PR 이 해결하는 claude-review Issue
-            - CLAUDE.md, .claude/skills/**, claude-review-docs/plans/**, claude-review-docs/solutions/** : 기존 규칙과 기록
+            - CLAUDE.md, .claude/skills/**, docs/claude-review-docs/plans/**, docs/claude-review-docs/solutions/** : 기존 규칙과 기록
 
             할 일:
             1. issue-<N>.json 의 N 과 pr.json 의 PR 번호를 확인합니다.
                category 는 architecture, domain, api, persistence, event, test, infrastructure, security 중 하나만 씁니다.
                Issue 본문에 분류가 있으면 따르고, 없으면 diff 로 판단합니다.
-            2. claude-review-docs/plans/{slug}.md 를 만듭니다. 문제, 선택한 해결 방향, 변경 범위를
+            2. docs/claude-review-docs/plans/{slug}.md 를 만듭니다. 문제, 선택한 해결 방향, 변경 범위를
                이 PR 의 diff 기준으로 씁니다. slug 는 영문 kebab-case 입니다.
-            3. claude-review-docs/solutions/{category}/{slug}.md 를 만듭니다.
+            3. docs/claude-review-docs/solutions/{category}/{slug}.md 를 만듭니다.
                필수 frontmatter 를 지킵니다. issue 는 N, pr 은 PR 번호,
                category 는 폴더명과 같아야 합니다.
                본문은 증상 / 원인(근거 코드) / 해결 / 재발 방지 순서입니다.
@@ -157,7 +157,7 @@ jobs:
             6. 마지막으로 .compound-context/summary.md 에 한국어로 짧게 요약합니다.
                만든/수정한 파일, 승격한 규칙, 확실하지 않아 개발자가 확인해야 할 부분.
 
-            수정 가능한 경로는 claude-review-docs/plans/**/*.md, claude-review-docs/solutions/**/*.md, CLAUDE.md,
+            수정 가능한 경로는 docs/claude-review-docs/plans/**/*.md, docs/claude-review-docs/solutions/**/*.md, CLAUDE.md,
             .claude/skills/**/SKILL.md, .claude/commands/*.md 와 .compound-context/summary.md 뿐입니다.
             .claude/commands/*.md 는 commands 바로 아래의 Markdown 파일만 허용합니다.
             .claude/reviews/.gitkeep 은 수정하거나 삭제하지 마세요.
@@ -184,7 +184,7 @@ jobs:
 
           echo "✅ Claude 변경 파일 검증"
 
-          allowed='^(claude-review-docs/plans/.+\.md|claude-review-docs/solutions/.+\.md|CLAUDE\.md|\.claude/skills/.+/SKILL\.md|\.claude/commands/[^/]+\.md)$'
+          allowed='^(docs/claude-review-docs/plans/.+\.md|docs/claude-review-docs/solutions/.+\.md|CLAUDE\.md|\.claude/skills/.+/SKILL\.md|\.claude/commands/[^/]+\.md)$'
 
           good=()
           bad=()
@@ -236,7 +236,7 @@ jobs:
 
           {
             echo "⚠️ Claude 가 허용되지 않은 경로를 수정해서 아무것도 커밋하지 않았습니다."
-            echo "허용 경로: \`claude-review-docs/plans/**/*.md\`, \`claude-review-docs/solutions/**/*.md\`, \`CLAUDE.md\`, \`.claude/skills/**/SKILL.md\`, \`.claude/commands/*.md\`"
+            echo "허용 경로: \`docs/claude-review-docs/plans/**/*.md\`, \`docs/claude-review-docs/solutions/**/*.md\`, \`CLAUDE.md\`, \`.claude/skills/**/SKILL.md\`, \`.claude/commands/*.md\`"
             echo "수정 및 삭제 금지: \`.claude/reviews/.gitkeep\`"
             echo ""
             sed 's/^/- `/; s/$/`/' "$RUNNER_TEMP/bad-paths.txt"

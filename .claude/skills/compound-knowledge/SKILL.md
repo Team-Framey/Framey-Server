@@ -1,6 +1,6 @@
 ---
 name: compound-knowledge
-description: Reuse and record solved problems under claude-review-docs/solutions and promote reusable rules into CLAUDE.md or .claude/skills.
+description: Reuse and record solved problems under docs/claude-review-docs/solutions and promote reusable rules into CLAUDE.md or .claude/skills.
 ---
  
 # Compound Knowledge
@@ -8,10 +8,10 @@ description: Reuse and record solved problems under claude-review-docs/solutions
 해결한 문제를 다음 작업에 재사용하기 위한 기록 규칙이다.
  
 ## 작업 시작 전 (Plan)
-- `claude-review-docs/solutions/`에서 같은 모듈·`tags`·`category`의 기록을 먼저 검색해 계획에 반영한다.
-- 참고한 기록은 계획(`claude-review-docs/plans/`)에 경로로 남긴다.
+- `docs/claude-review-docs/solutions/`에서 같은 모듈·`tags`·`category`의 기록을 먼저 검색해 계획에 반영한다.
+- 참고한 기록은 계획(`docs/claude-review-docs/plans/`)에 경로로 남긴다.
 ## 작업 후 (Compound)
-- `claude-review` Issue를 해결하는 PR은 `claude-review-docs/solutions/{category}/{slug}.md`를 작성한다.
+- `claude-review` Issue를 해결하는 PR은 `docs/claude-review-docs/solutions/{category}/{slug}.md`를 작성한다.
 - 형식과 필수 frontmatter는 루트 `COMPOUND_ENGINEERING.md`를 따른다.
   - `category`는 문서에 정의된 분류 중 하나이며 폴더 이름과 같아야 한다.
   - `issue`는 PR 본문의 `Closes #N`과 같은 번호여야 한다.

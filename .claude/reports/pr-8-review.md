@@ -42,7 +42,7 @@ PR #8은 Claude 아키텍처 리뷰 워크플로우의 문제를 수정하고, G
    - `TEST_DB_URL` 없을 시 Docker Compose로 PostgreSQL 자동 실행
 
 6. **.github/pull_request_template.md**
-   - 경로 수정: `docs/plans`, `docs/solutions` → `claude-review-docs/plans`, `claude-review-docs/solutions`
+   - 경로 수정: `docs/plans`, `docs/solutions` → `docs/claude-review-docs/plans`, `docs/claude-review-docs/solutions`
 
 7. **.github/scripts/update-compound-badge.sh**, **.github/scripts/verify-compound.sh**
    - 메시지 개선 및 한국어화
