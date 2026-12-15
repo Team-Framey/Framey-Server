@@ -3,8 +3,10 @@ package framey.messaging.infrastructure.scheduler;
 import framey.messaging.application.service.OutboxRelay;
 import framey.messaging.infrastructure.logging.BackgroundTraceId;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 
+@Slf4j
 @RequiredArgsConstructor
 public class OutboxRelayScheduler {
 
@@ -18,7 +20,11 @@ public class OutboxRelayScheduler {
     )
     public void relay() {
         try (var ignored = BackgroundTraceId.open("outbox-relay")) {
-            relay.relay(batchSize);
+            try {
+                relay.relay(batchSize);
+            } catch (RuntimeException e) {
+                log.error("Outbox Relay 실행 실패", e);
+            }
         }
     }
 }

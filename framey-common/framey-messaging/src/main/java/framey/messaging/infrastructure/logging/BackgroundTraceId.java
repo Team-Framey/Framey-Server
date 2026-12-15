@@ -1,23 +1,36 @@
 package framey.messaging.infrastructure.logging;
 
-import lombok.AccessLevel;
-import lombok.NoArgsConstructor;
 import org.slf4j.MDC;
 
 import java.util.UUID;
 
-@NoArgsConstructor(access = AccessLevel.PRIVATE)
-public final class BackgroundTraceId {
+public final class BackgroundTraceId implements AutoCloseable {
 
     private static final String TRACE_ID_KEY = "traceId";
     private static final int ID_LENGTH = 8;
 
-    public static MDC.MDCCloseable open(final String prefix) {
+    private final String previousTraceId;
+
+    private BackgroundTraceId(final String prefix) {
+        previousTraceId = MDC.get(TRACE_ID_KEY);
         final String suffix = UUID.randomUUID()
                 .toString()
                 .replace("-", "")
                 .substring(0, ID_LENGTH);
 
-        return MDC.putCloseable(TRACE_ID_KEY, prefix + "-" + suffix);
+        MDC.put(TRACE_ID_KEY, prefix + "-" + suffix);
+    }
+
+    public static BackgroundTraceId open(final String prefix) {
+        return new BackgroundTraceId(prefix);
+    }
+
+    @Override
+    public void close() {
+        if (previousTraceId == null) {
+            MDC.remove(TRACE_ID_KEY);
+        } else {
+            MDC.put(TRACE_ID_KEY, previousTraceId);
+        }
     }
 }

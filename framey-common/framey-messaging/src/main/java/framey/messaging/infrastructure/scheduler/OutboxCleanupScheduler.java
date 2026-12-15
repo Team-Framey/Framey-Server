@@ -3,10 +3,12 @@ package framey.messaging.infrastructure.scheduler;
 import framey.messaging.application.service.OutboxCleaner;
 import framey.messaging.infrastructure.logging.BackgroundTraceId;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 
 import java.time.Duration;
 
+@Slf4j
 @RequiredArgsConstructor
 public class OutboxCleanupScheduler {
 
@@ -22,7 +24,11 @@ public class OutboxCleanupScheduler {
     )
     public void cleanUp() {
         try (var ignored = BackgroundTraceId.open("outbox-cleanup")) {
-            cleaner.cleanUp(retention, batchSize, maxBatches);
+            try {
+                cleaner.cleanUp(retention, batchSize, maxBatches);
+            } catch (RuntimeException e) {
+                log.error("Outbox 정리 실행 실패", e);
+            }
         }
     }
 }
