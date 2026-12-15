@@ -88,7 +88,9 @@ public record MemberResponse(
 - 현재 상태와 충돌하는 요청(이미 탈퇴·이미 완료 등)은 `InvalidStateException` + 도메인 `ErrorCode`로 던진다 — `IllegalStateException`을 상속하며 도메인 코드로 409로 응답한다.
 - 서버 내부 결함(불변식 위반, 예외 변환 등 클라이언트 요청과 무관한 오류)은 `InternalException` + `ErrorCode`로 던진다 (원본 예외는 `new InternalException(errorCode, cause)`로 보존). 응답은 도메인 코드·원인 없이 `CM-003` 500이며 서버에 ERROR 로그가 남는다. `BusinessException`을 쓰면 400이 되므로 쓰지 않는다.
 - 도메인 `ErrorCode`는 각 서비스 모듈의 exception 패키지에 생성한다 (`{서비스 Prefix}-###` — member `MEMBER-###`, collage `COLLAGE-###`, archive `ARCHIVE-###`, `framey.web.response.ErrorCode` 구현). 형식 참조: `CommonErrorCode.java`.
-- `ErrorCode` enum에는 `HttpStatus`를 두지 않는다 — 상태는 `CommonExceptionHandler`가 예외 타입으로 결정한다 (`BusinessException` 400, `InvalidStateException` 409, `ServiceUnavailableException` 503, `InternalException` 500). 단 `@ApiErrorCodeExample`은 `CommonErrorCode` 외 도메인 코드를 모두 400으로 표시하므로 409·500 코드는 Swagger 문서와 실제 상태가 다르다(알려진 한계).
+- `ErrorCode` enum에는 `HttpStatus`를 두지 않는다 — 상태는 `CommonExceptionHandler`가 예외 타입으로 결정한다 (`BusinessException` 400, `InvalidStateException` 409, `ServiceUnavailableException` 503, `InternalException` 500). Swagger는 `@ApiErrorCodeExample(exception = InvalidStateException.class)`처럼 예외 타입을 지정하면 실제 상태를 반영한다(기본 `BusinessException.class`, 도메인 400). 서로 다른 타입은 어노테이션을 반복 선언하고 `include`로 원래 enum 이름을 필터링한다. `InternalException`은 내부 코드를 노출하지 않고 `500 / CM-003` 예제 하나로 통합하며 기존 동명 예제는 보존한다. `AuthenticationRequiredException`은 `401 / CM-006`, `ServiceUnavailableException`은 503이다.
+- 지원하지 않는 HTTP 메서드는 `HttpRequestMethodNotSupportedException` → `405 / CM-002`(`Allow` 헤더 유지), 인증 필요는 `AuthenticationRequiredException` → `401 / CM-006`이다.
+- 미지원 Content-Type은 415, 미지원 Accept는 406이며 `CM-001` JSON 응답과 지원 타입 헤더를 유지한다. JSON·필수 파라미터·헤더·타입·입력 검증 실패는 `400 / CM-005`, 반환값 검증 실패는 `500 / CM-003`이다.
 - Controller/Service에서 `try-catch`로 응답을 만들지 않는다 — `CommonExceptionHandler`가 처리한다.
 
 ## 참조

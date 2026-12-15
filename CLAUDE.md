@@ -55,8 +55,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Architecture
 
 ### Module Structure
+- `docs/guide-docs` — 공통 개발·인프라 가이드.
+- `docs/claude-review-docs` — Compound Engineering의 Plan·Solution 기록. `.claude`, `.github`, `.githooks`는 루트에 유지한다.
 - `framey-common` — Gradle 모듈이 아닌 상위 폴더(자체 `build.gradle`/소스 없음). Checkstyle 규칙(`framey-common/checkstyle`)과 하위 모듈 `framey-web`, `framey-jpa`, `framey-messaging`을 담는다.
-- `framey-common/framey-web` (`:framey-common:framey-web`) — 공통 응답(`ApiResponse`, `SuccessCode`, `ErrorCode`), 예외(`BusinessException`, `InvalidStateException`, `ServiceUnavailableException`, `InternalException`, `CommonErrorCode`), Web/Validation/Swagger/`CommonExceptionHandler`. 패키지 `framey.web.*`.
+- `framey-common/framey-web` (`:framey-common:framey-web`) — 공통 응답(`ApiResponse`, `SuccessCode`, `ErrorCode`), 예외(`BusinessException`, `InvalidStateException`, `ServiceUnavailableException`, `InternalException`, `AuthenticationRequiredException`, `CommonErrorCode`), Web/Validation/Swagger/`CommonExceptionHandler`. 패키지 `framey.web.*`.
 - `framey-common/framey-jpa` (`:framey-common:framey-jpa`) — JPA 공통. 기반 엔티티 `BaseEntity`(`createdAt`) ← `BaseAuditEntity`(+`updatedAt`) ← `DeletableBaseAuditEntity`(+`deletedAt`, `markDeleted(now)`/`clearDeletedAt()`)와 `JpaAuditingAutoConfiguration`(JPA Auditing 활성화, `Clock` 기반 `DateTimeProvider`, `AutoConfiguration.imports`로 등록). 패키지 `framey.jpa`.
 - `framey-common/framey-messaging` (`:framey-common:framey-messaging`) — RabbitMQ 공통(Transactional Outbox). `framey-jpa`만 `api`로 의존하고 `framey-web`(웹 계층)에는 의존하지 않는다. 패키지 `framey.messaging.*`, 계층 구조는 아래 "Messaging Module Layout" 참조. 빈은 컴포넌트 스캔이 아니라 `MessagingAutoConfiguration`의 `@Import`/`@Bean`으로 등록한다. 엔티티·Repository 스캔은 `@AutoConfigurationPackage(basePackages = "framey.messaging")`로 등록하며 `@EnableJpaRepositories`를 쓰지 않는다 — 쓰면 `DataJpaRepositoriesAutoConfiguration`이 물러나 서비스 자체 Repository가 스캔되지 않는다(`ServiceRepositoryScanIntegrationTest`가 검증). (adapter/serializer/publisher는 `@ConditionalOnMissingBean`). outbox 테이블(`outbox_event`)은 이를 사용하는 서비스가 자체 Flyway 마이그레이션으로 생성한다 (member: `V2__create_outbox_event.sql`).
 - `framey-monitoring` — 모니터링·Actuator 공통 설정과 로깅/traceId(`TraceIdFilter`, `@LogActivity`, `logback-spring.xml`). 패키지 `framey.monitoring.*`, 상세는 아래 "Logging & Tracing" 참조.
@@ -76,14 +78,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - ArchUnit 의존성은 루트 `build.gradle`의 `subprojects`에서 공통 제공된다 (`com.tngtech.archunit:archunit-junit5`).
 - **역할 분담**: ArchUnit은 패키지 의존·어노테이션·계층 접근처럼 정적으로 검증 가능한 규칙을 담당한다. 트랜잭션 경계의 의미, 이벤트 계약 호환성, 설계 의도 판단처럼 기계 검증이 어려운 규칙은 Claude 검증과 리뷰에 남긴다.
-- **테스트 작성 책임**: 아키텍처 테스트는 각 서비스(`framey.{domain}` 패키지)의 담당자가 해당 도메인 설계에 맞게 작성한다. 모든 서비스에 동일한 테스트 파일을 의무적으로 두지 않는다.
+- **테스트 작성 책임**: 아키텍처 테스트는 각 서비스(`framey.{domain}` 패키지)의 담당자가 해당 도메인 설계에 맞게 작성한다. 팀 공통 규칙은 모든 서비스에 적용하고, 서비스 고유 규칙은 담당자가 추가한다.
 - **팀 공통 검증 대상** (아래 규칙 위반은 PR CI에서 자동 실패해야 한다):
   - 서비스 간 직접 의존 금지 — `framey.{domain}`는 다른 서비스의 `framey.{domain}` 패키지를 의존하지 않는다.
   - `@RestController`는 `..infrastructure..` 패키지에 의존하지 않는다.
   - `@RestController`는 `@Entity` 클래스에 의존하지 않는다 (Entity 응답 노출 금지).
   - `..infrastructure.event.handler..`의 Handler는 `..infrastructure.persistence..`에 직접 의존하지 않는다.
   - `framey.jpa`는 서비스 패키지와 `framey.web`/`framey.monitoring`에 의존하지 않는다.
-- **구현 위치**: 서비스별 `src/test/java/framey/{domain}/architecture/TeamArchitectureRulesTest.java`(위 1~4번), `framey-common/framey-jpa`의 `JpaArchitectureTest`(5번). member는 추가로 `MemberLayerArchitectureTest`로 Port/Adapter 구조(application→infrastructure 비의존, domain→바깥 계층 비의존, 출력 포트는 인터페이스이고 구현체는 infrastructure, `infrastructure.event.publisher`는 출력 포트 구현)를 검증한다 — 서비스 고유 규칙이라 팀 공통이 아니다. `framey-messaging`은 `MessagingArchitectureTest`로 서비스·`framey.web` 비의존과 application→infrastructure 비의존을 검증한다. 새 서비스를 추가하면 `TeamArchitectureRulesTest`를 함께 만든다.
+  - `@Scheduled` 및 반복 선언 컨테이너 `@Schedules` 메서드는 `..infrastructure.scheduler..`에만 둔다.
+  - `..application..`은 JPA(`jakarta.persistence`, `javax.persistence`), Hibernate, Spring ORM JPA, Spring Data, Spring AMQP 및 RabbitMQ Client에 직접 의존하지 않는다. Spring 트랜잭션 추상화는 허용한다.
+- **구현 위치**: 서비스별 `src/test/java/framey/{domain}/architecture/TeamArchitectureRulesTest.java`(서비스 공통 의존 규칙 및 스케줄러 위치·application 기술 의존 금지), `framey-common/framey-jpa`의 `JpaArchitectureTest`(JPA 공통 모듈 독립성). member는 추가로 `MemberLayerArchitectureTest`로 Port/Adapter 구조(application→infrastructure 비의존, domain→바깥 계층 비의존, 출력 포트는 인터페이스이고 구현체는 infrastructure, `infrastructure.event.publisher`는 출력 포트 구현)를 검증한다 — 서비스 고유 규칙이라 팀 공통이 아니다. `framey-messaging`은 `MessagingArchitectureTest`로 서비스·`framey.web`·`framey.monitoring` 비의존, application/domain→바깥 계층 비의존, 브로커 기술 격리 및 위 두 규칙을 검증한다. 새 서비스를 추가하면 `TeamArchitectureRulesTest`를 함께 만든다.
 - **`@AnalyzeClasses` 범위**는 `framey.{domain}`으로 한정하고 `ImportOption.DoNotIncludeTests`를 사용한다.
 - 아직 클래스가 없는 모듈/패키지에 적용하는 규칙에는 `.allowEmptyShould(true)`를 사용한다.
 - 공통 규칙의 추가·수정은 팀 합의 후 진행하고, 해당 테스트와 이 문서를 함께 갱신한다.
@@ -176,9 +180,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **발행 3단계(`OutboxPublisher`)**: ① 선점 — 짧은 트랜잭션에서 `FOR UPDATE SKIP LOCKED`로 잡고 새 `claimToken`을 기록하며 `nextRetryAt`을 lease(30초)만큼 미룬 뒤 커밋 ② 발행 — 트랜잭션 없이 브로커 전송 + confirm 대기(최대 5초) ③ 결과 반영 — 짧은 트랜잭션에서 **같은 `claimToken`인 행만** 잠가 PUBLISHED 또는 실패를 기록(lease가 지나 다른 인스턴스가 다시 선점했으면 반영하지 않음). confirm을 기다리는 동안 DB 락·커넥션을 잡지 않는다. 발행 도중 죽으면 lease 만료 후 Relay가 다시 발행한다(at-least-once). 트랜잭션은 `outboxTransactionTemplate`(`REQUIRES_NEW`), 스레드풀은 `outboxTaskExecutor` 빈을 쓴다 — 둘 다 `@Bean(defaultCandidate = false)`라 서비스의 기본 `TransactionOperations`·`Executor` 주입이나 Boot 기본 `transactionTemplate`/`applicationTaskExecutor` 자동 구성에 영향을 주지 않는다(member 통합 테스트가 검증). 이 빈들을 `defaultCandidate = false` 없이 노출하지 않는다.
 - 발행 실패는 예외가 아니라 `PublishResult.failed(error)`로 표현한다. Rabbit 발행은 `publisher-confirm-type: correlated` + `publisher-returns: true` + `template.mandatory: true`(발행 서비스 yaml 필수 — 빠지면 컴파일 에러 없이 모든 발행이 실패) 전제이며, 시도마다 새 UUID를 Correlation ID로 쓴 `CorrelationData`(메시지 ID는 eventId) future를 `copy().orTimeout(...)`해 confirm/return을 판정한다 (`CorrelationData.Confirm`은 `ack()`/`reason()` 사용).
 - **예외**: messaging의 오류는 모두 서버 쪽 결함이므로 `BusinessException`(400)을 쓰지 않는다 — 불변식 위반은 `IllegalStateException`, 직렬화 실패는 Jackson 예외를 그대로 전파해 500이 되게 한다.
-- **`try-catch`는 꼭 필요한 곳에만 둔다**: `rabbitTemplate.send`(`AmqpException`→`PublishResult`), `OutboxPublisher`의 발행 호출(선점 후 예외가 그대로 나가면 실패 횟수가 쌓이지 않아 lease 만료마다 무한 재시도되므로 모든 예외를 실패로 기록), `OutboxRelay` 루프(한 건의 예기치 못한 예외가 배치 전체를 막지 않게 격리). 직렬화에는 두지 않고, 커밋 후 리스너는 `TaskRejectedException`(스레드풀 포화)을 잡아 로그만 남기고(AFTER_COMMIT 예외가 호출자에게 전파되지 않게), 실행 중 오류는 `CompletableFuture.exceptionally`로 로그만 남긴다.
+- **`try-catch`는 꼭 필요한 곳에만 둔다**: `rabbitTemplate.send`(`AmqpException`→`PublishResult`), `OutboxPublisher`의 발행 호출(선점 후 예외가 그대로 나가면 실패 횟수가 쌓이지 않아 lease 만료마다 무한 재시도되므로 모든 예외를 실패로 기록), `OutboxRelay` 루프(한 건의 예기치 못한 예외가 배치 전체를 막지 않게 격리), `OutboxRelayScheduler.relay`·`OutboxCleanupScheduler.cleanUp`(RuntimeException을 BackgroundTraceId 범위 안에서 기록하여 traceId를 유지하고, 범위가 닫힌 후 Spring 스케줄러가 같은 예외를 중복 기록하지 않게 한다). 직렬화에는 두지 않고, 커밋 후 리스너는 `TaskRejectedException`(스레드풀 포화)을 잡아 로그만 남기고(AFTER_COMMIT 예외가 호출자에게 전파되지 않게), 실행 중 오류는 `CompletableFuture.exceptionally`로 로그만 남긴다.
 - **FAILED 알림**: 최대 재시도를 넘기면 `[OUTBOX_FAILED]` 접두어로 ERROR 로그를 남긴다 — 운영 경보는 이 로그 기준으로 건다. FAILED는 자동 재시도·삭제하지 않는다.
-- **스케줄러 토글**: `framey.messaging.outbox.scheduling.enabled=false`면 `@EnableScheduling`, `outboxTaskScheduler`, Relay·정리 스케줄러 빈을 모두 등록하지 않는다 (member `application-test.yaml`에서 사용, 테스트는 `relay(batchSize)`/`cleanUp(...)`을 직접 호출).
+- **스케줄러 토글**: `framey.messaging.outbox.scheduling.enabled`는 설정이 없어도 기본 true(`@ConditionalOnProperty(matchIfMissing = true)`)다. 명시적으로 `false`면 `@EnableScheduling`, `outboxTaskScheduler`, Relay·정리 스케줄러 빈을 모두 등록하지 않는다 (member `application-test.yaml`에서 사용, 테스트는 `relay(batchSize)`/`cleanUp(...)`을 직접 호출).
 - 패키지명 `out`은 루트 `.gitignore`의 `out/`에 걸리지 않도록 `!**/src/**/out/` 예외를 둔다.
 
 ### Error Handling
@@ -186,18 +190,28 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 현재 상태와 충돌하는 요청(이미 탈퇴한 회원, 이미 완료된 온보딩 등)은 `InvalidStateException` + 도메인 `ErrorCode`로 던진다 — `IllegalStateException`을 상속해 ErrorCode를 싣고, `CommonExceptionHandler`가 도메인 코드로 409를 응답한다. 응답 메시지는 항상 `errorCode.getMessage()`이므로 `(errorCode, message)` 생성자의 커스텀 메시지는 로그용으로만 쓴다.
 - 서버 내부 결함(불변식 위반, 예외 변환 등)은 `InternalException` + `ErrorCode`를 던진다 (원본 예외가 있으면 `new InternalException(errorCode, cause)`로 보존). `CommonExceptionHandler`가 ERROR 로그를 남기고 도메인 코드·원인을 노출하지 않는 `CM-003` 500으로 응답한다. 단 `framey-messaging`은 `framey-web`에 의존하지 않으므로 `IllegalStateException` 등 표준 예외를 쓴다.
 - 도메인 `ErrorCode`는 각 서비스 모듈에 생성한다 (`{서비스 Prefix}-###` 형식 — member `MEMBER-###`, collage `COLLAGE-###`, archive `ARCHIVE-###`, `framey.web.response.ErrorCode` 인터페이스 구현). `framey-common/framey-web`에는 공통 코드(`CommonErrorCode`, `CM-xxx`)만 둔다. 클라이언트 요청과 무관한 서버 내부 오류(불변식 위반, 직렬화 실패 등)에는 `BusinessException`을 쓰지 않고 `InternalException`을 쓴다 — `BusinessException`은 400으로 응답되기 때문이다 (예: `MemberCreatedPayload.from`의 미저장 회원 검증).
-- `ErrorCode` enum에는 HTTP 상태를 두지 않는다 (`("MEMBER-011", "메시지")` 형태). 상태는 `CommonExceptionHandler`가 예외 타입으로 결정한다 — `BusinessException` 400, `InvalidStateException` 409, `ServiceUnavailableException` 503, `InternalException` 500. 단 Swagger(`@ApiErrorCodeExample`)는 `CommonErrorCode` 외의 도메인 코드를 모두 400으로 표시하므로, 409·500으로 응답하는 도메인 코드는 문서와 실제 상태가 다르다(알려진 한계 — 개선은 공통 모듈 변경이라 별도 이슈). 다른 상태가 필요하면 전용 예외 + 핸들러를 공통 모듈에 추가한다 (공통 모듈 수정은 사용자 승인 필요).
+- `ErrorCode` enum에는 HTTP 상태를 두지 않는다 (`("MEMBER-011", "메시지")` 형태). 상태는 `CommonExceptionHandler`가 예외 타입으로 결정한다 — `BusinessException` 400, `InvalidStateException` 409, `ServiceUnavailableException` 503, `InternalException` 500. Swagger의 `@ApiErrorCodeExample`은 `exception` 속성(기본 `BusinessException.class`)으로 상태를 지정한다. 409·503·500·401은 각각 `InvalidStateException`·`ServiceUnavailableException`·`InternalException`·`AuthenticationRequiredException`을 지정하며, 한 API에서 예외 타입이 다르면 어노테이션을 반복 선언한다. `include`는 원래 enum 이름으로 필터링한다. 내부 오류는 도메인 코드를 노출하지 않고 `500 / CM-003` 예제 하나로 합치며 기존 동명 예제는 덮어쓰지 않는다. 인증 예외는 `401 / CM-006`으로 문서화한다. 예외 타입을 생략한 도메인 코드는 400이며 자동 추론하지 않는다. 다른 상태가 필요하면 전용 예외 + 핸들러를 공통 모듈에 추가한다 (공통 모듈 수정은 사용자 승인 필요).
+- `HttpRequestMethodNotSupportedException`은 `405 / CM-002`와 `Allow` 헤더, `AuthenticationRequiredException`은 `401 / CM-006`으로 처리한다. `HttpMediaTypeNotSupportedException`·`HttpMediaTypeNotAcceptableException`은 각각 `415`·`406`과 `CM-001` JSON으로 응답하고 프레임워크의 지원 타입 헤더를 유지한다. 406도 공통 오류 본문을 전달하기 위해 JSON Content-Type을 명시한다.
+- 잘못된·누락된 JSON, 필수 파라미터·헤더 누락, 타입 변환·입력 검증 실패는 `400 / CM-005`다. 단 `HandlerMethodValidationException.isForReturnValue()`가 true이면 서버 반환값 결함이므로 `500 / CM-003`이다.
 - 컨트롤러에서 `try-catch`로 예외 응답을 만들지 않는다 — `CommonExceptionHandler`(`@RestControllerAdvice`)가 처리한다.
 - 응답은 `ApiResponse.fail(errorCode)`로 통일. 성공 응답: 데이터 없으면 `success(SuccessCode)`, 데이터 있으면 `successWithData(SuccessCode, data)` (`SuccessCode` enum: OK, CREATED, UPDATED, DELETED).
 
 ### Logging & Tracing (`framey-monitoring`)
 - **자동 적용**: `MonitoringAutoConfiguration`이 `TraceIdFilter`와 `LogActivityAspect`를 등록한다. 서비스는 `framey-monitoring` 의존만 있으면 되고 별도 설정이 필요 없다.
 - **traceId 흐름**: `TraceIdFilter`(`@Order(HIGHEST_PRECEDENCE)`)가 요청마다 MDC `traceId`를 넣고 응답 헤더 `X-Trace-Id`로 돌려준다. 유효한 요청 헤더(`[A-Za-z0-9_-]{1,64}`)는 이어받고, 없거나 형식이 틀리면(로그 인젝션 방지) 16자리 hex를 새로 만든다. 필터가 최우선이라 `CommonExceptionHandler` 로그에도 traceId가 찍힌다. 요청이 끝나면(예외 포함) MDC에서 제거한다 (`TraceIdFilterTest`).
-- **로그 포맷**: `logback-spring.xml`이 CONSOLE(색상)·FILE(`logs/{spring.application.name}.log`, 10MB·14일 롤링)을 모두 쓴다. 패턴에 `[앱이름] [traceId]`가 들어가며 요청 밖(스케줄러·부팅)은 `none`이다. `logs/`는 gitignore 대상이다. 로거 `framey`는 `local,test` 프로필에서만 DEBUG, 그 외는 root INFO — 패키지 루트가 `framey.*`이므로 `com.framey`로 쓰지 않는다.
-- **요청 밖 작업의 traceId**: 스케줄러 등 백그라운드 작업은 `framey-messaging`의 `BackgroundTraceId.open("접두어")`로 `접두어-8자리` traceId를 열고(`try-with-resources`), 다른 스레드풀로 넘기는 작업은 `MdcTaskDecorator`로 호출자의 MDC를 전파한다. 새 `@Scheduled`·비동기 작업을 추가하면 둘 중 하나를 적용한다.
+- **로그 포맷**: `logback-spring.xml`이 CONSOLE(색상)·FILE(`logs/{spring.application.name}.log`, 10MB·14일 롤링)을 모두 쓴다. 패턴에 `[앱이름] [traceId]`가 들어가며 MDC가 없는 부팅·미계측 작업은 `none`이며, Outbox 스케줄러는 백그라운드 traceId를 사용한다. `logs/`는 gitignore 대상이다. 로거 `framey`는 `local,test` 프로필에서만 DEBUG, 그 외는 root INFO — 패키지 루트가 `framey.*`이므로 `com.framey`로 쓰지 않는다.
+- **요청 밖 작업의 traceId**: 스케줄러 등 백그라운드 작업은 `framey-messaging`의 `BackgroundTraceId.open("접두어")`로 `접두어-8자리` traceId를 열고(`try-with-resources`), `open`의 반환 타입은 `MDC.MDCCloseable`이 아니라 `AutoCloseable`을 구현한 `BackgroundTraceId`다. `close()`는 이전 traceId가 있으면 복원하고 없으면 제거하며 다른 MDC 키는 건드리지 않는다(중첩·예외 시에도 복원). 다른 스레드풀로 넘기는 작업은 `MdcTaskDecorator`로 장식 시점의 호출자 MDC 전체를 전파하고, 성공·예외에 관계없이 작업 스레드의 이전 MDC를 복원한다(이전 값이 없으면 clear). 새 `@Scheduled`·비동기 작업을 추가하면 둘 중 하나를 적용한다.
 - **알려진 한계**: RabbitMQ 메시지 헤더에는 `traceId`가 없다(계약은 `messageId`, `eventType`뿐). 구독 서비스의 Handler 로그는 발행 요청과 이어지지 않으므로, 구독 Handler는 `messageId`를 로그에 남기고 traceId가 필요하면 `BackgroundTraceId`로 새로 연다. 헤더에 traceId를 싣는 것은 메시지 계약 변경이므로 팀 합의 후 진행한다.
 - **`@LogActivity("작업명")`**: 메서드 단위 `[START]/[SUCCESS]/[FAIL] elapsed=ms` 로그(AOP, 스프링 빈 메서드에만 동작). 현재 사용처는 없다. 예외는 `[FAIL]`에서 ERROR로 한 번 남기고 다시 던지므로, 같은 예외를 호출부에서 중복 로깅하지 않는다.
 - 로그에 비밀번호·토큰·개인정보를 남기지 않는다. 예외 응답에는 내부 메시지·원인을 싣지 않는다(`InternalException`/`Exception` → `CM-003`).
+
+## Testing
+
+- **단위 테스트**: Spring 컨텍스트·외부 인프라 없이 도메인 규칙, 서비스 분기, 직렬화 및 로깅 동작을 검증한다. `MemberTest`, `SocialMemberTest`, `OutboxEventTest` 같은 도메인 테스트는 JPA 어노테이션이 있어도 DB·RabbitMQ 없이 실행된다. MockMvc standalone 예외 처리 테스트도 외부 인프라를 사용하지 않는다.
+- **통합 테스트**: `@SpringBootTest`로 실제 자동 구성·Repository 등록·트랜잭션·PostgreSQL 잠금 등을 검증한다. `OutboxTransactionIntegrationTest`는 실제 PostgreSQL을 사용하되 브로커 confirm은 mock으로 제어한다. 전체 서비스 컨텍스트 테스트를 실행할 때는 테스트 PostgreSQL `localhost:5434`와 RabbitMQ `localhost:5673`을 미리 기동한다. 접속 env와 IDE 직접 실행 주의사항은 Essential Commands의 Test 항목을 따른다.
+- **아키텍처 테스트**: ArchUnit으로 운영 클래스만 정적 분석한다(`ImportOption.DoNotIncludeTests`). 서비스 공통 규칙은 `TeamArchitectureRulesTest`, 모듈 고유 규칙은 해당 architecture 테스트에서 관리한다. DB·RabbitMQ 없이 동작하며 런타임 트랜잭션 의미를 대신 검증하지 않는다.
+- **표시 이름**: 모든 JUnit 테스트 메서드(`@Test`, `@ParameterizedTest` 등)에 검증 조건과 기대 결과를 설명하는 한국어 `@DisplayName`을 작성한다. ArchUnit의 필드형 `@ArchTest`는 `@DisplayName` 적용 대상이 아니므로 의미 있는 규칙명·`because`/`as`로 설명한다.
+- 변경한 영역의 테스트를 먼저 실행한 뒤 필요하면 `./gradlew test`로 전체 회귀를 확인한다. 테스트 실행 여부와 인프라 제약은 결과에 명시한다.
 
 ## CI/CD (dev 브랜치 기준)
 
@@ -214,7 +228,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### Claude Architecture Review (`.github/workflows/claude-architecture-review.yaml`)
 - **트리거**: `dev` 대상 PR `closed` + `merged == true` — 병합 후 사후 검증 (배포 차단 아님)
-- **분석 기준**: 최신 dev가 아닌 해당 PR의 `merge_commit_sha` 체크아웃. diff(`git diff {merge_sha}^1 {merge_sha}`)와 변경 파일 목록(`compare/{merge_sha^1의 SHA}...{merge_sha}` API)도 같은 SHA로 고정하고, 체크아웃 SHA가 `merge_commit_sha`와 다르면 실패시킨다. `gh pr diff`·`pulls/{N}/files`는 호출 시점의 PR head를 읽어 체크아웃과 어긋날 수 있어 쓰지 않는다 (기록: `claude-review-docs/solutions/infrastructure/pin-architecture-review-diff-to-merge-sha.md`)
+- **분석 기준**: 최신 dev가 아닌 해당 PR의 `merge_commit_sha` 체크아웃. diff(`git diff {merge_sha}^1 {merge_sha}`)와 변경 파일 목록(`compare/{merge_sha^1의 SHA}...{merge_sha}` API)도 같은 SHA로 고정하고, 체크아웃 SHA가 `merge_commit_sha`와 다르면 실패시킨다. `gh pr diff`·`pulls/{N}/files`는 호출 시점의 PR head를 읽어 체크아웃과 어긋날 수 있어 쓰지 않는다 (기록: `docs/claude-review-docs/solutions/infrastructure/pin-architecture-review-diff-to-merge-sha.md`)
 - **구조**: 3개 job — `analyze`(read 권한, Claude 분석 + 출력 스키마 검증 + artifact 저장) → `publish-report`(GitHub App 토큰으로 dev에 보고서 커밋·push, 최대 5회 재시도) / `publish-issues`(`GITHUB_TOKEN`으로 중복 제거 후 Issue 게시)
 - **보고서 push**: `actions/create-github-app-token`으로 Framey Report Bot 토큰 발급 → ruleset bypass 등록으로 dev 직접 push 허용. checkout에 App 토큰 사용, 커밋 author는 `{app-slug}[bot]`
 - **출력 검증**: `issues.json` 스키마 검증 + 추적 파일 변경 검사. `.claude/*`·`CLAUDE.md`는 `base.sha`/`merge_commit_sha` 중 하나와 일치할 때만 허용(액션의 설정 복원 대응), `.analysis/` 외 새 파일은 실패
@@ -228,10 +242,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Claude가 만든 `claude-review` Issue를 해결하면서 해결 지식을 저장소에 축적하는 흐름. 배지는 결과 표시일 뿐, 핵심은 기록의 재사용이다.
 - **흐름**: Claude Issue 자동 생성(`publish-issues.sh`, 변경 없음) → 개발자가 Issue를 `Closes #N`으로 연결한 PR 작성 → Compound Engineering 플러그인으로 Plan → Work → Review → Compound 수행 → PR 시 기록 검증 → 성공 시 배지 자동 표시
 - **대상 판별**: PR에 연결된(`closingIssuesReferences`) Issue 중 `claude-review` 라벨이 있는 PR만 검증. 그 외 PR은 배지 없음, 병합 차단 없음. fork PR은 토큰 권한상 제외.
-- **검증 기준** (`.github/scripts/verify-compound.sh`): `claude-review-docs/plans/*.md`(Plan 기록) + `claude-review-docs/solutions/**/*.md`(Compound 기록, frontmatter `title/category/tags/issue/applied_to` 필수) + `applied_to`로 지정한 `CLAUDE.md`/`.claude/skills/**/SKILL.md`가 **같은 PR에서 갱신**되어야 함. Work/Review 단계 자체는 산출물로 증명할 수 없어 검증하지 않는다.
+- **검증 기준** (`.github/scripts/verify-compound.sh`): `docs/claude-review-docs/plans/*.md`(Plan 기록) + `docs/claude-review-docs/solutions/**/*.md`(Compound 기록, frontmatter `title/category/tags/issue/applied_to` 필수) + `applied_to`로 지정한 `CLAUDE.md`/`.claude/skills/**/SKILL.md`가 **같은 PR에서 갱신**되어야 함. Work/Review 단계 자체는 산출물로 증명할 수 없어 검증하지 않는다.
 - **지식 축적**: 기록 형식은 루트 `COMPOUND_ENGINEERING.md`, 작업 시작 시 기존 기록 조회·승격 규칙은 `.claude/skills/compound-knowledge/SKILL.md`. 재사용 가능한 규칙은 `CLAUDE.md`(프로젝트 전반) 또는 해당 `SKILL.md`(계층별)로 승격해 기존 AI 개발 환경과 통합한다.
 - **배지**: 성공 시 PR 본문에 `<!-- compound-engineering-badge:start/end -->` 블록으로 삽입, 재검증에서 실패하면 제거. 필요 권한 `pull-requests: write`.
-- **플러그인**: 설치/명령 이름은 버전에 따라 다르다(`/workflows:*` 또는 `/ce-*`) — 플러그인 문서 기준으로 사용. 산출물 경로는 기본값(`claude-review-docs/plans`, `claude-review-docs/solutions`)을 유지한다.
+- **플러그인**: 설치/명령 이름은 버전에 따라 다르다(`/workflows:*` 또는 `/ce-*`) — 플러그인 문서 기준으로 사용. 산출물 경로는 프로젝트 지정 경로(`docs/claude-review-docs/plans`, `docs/claude-review-docs/solutions`)을 유지한다.
 
 ### Dev Deploy (`.github/workflows/dev-deploy.yaml`)
 - **트리거**: `dev` 브랜치 push → SSH로 dev EC2 접속 후 `/opt/framey/bin/deploy-dispatch.sh "${DEPLOY_SHA}"` 실행 (`DEPLOY_SHA`는 `github.sha`를 `env`/`envs`로 전달해 스크립트에 expression을 직접 보간하지 않는다, `command_timeout: 60m`, job `timeout-minutes: 60`). dispatcher는 repo 밖 고정 경로에 설치 — 서버 최초 설정: `sudo mkdir -p /opt/framey/bin && sudo cp framey-infrastructure/scripts/deploy-dispatch.sh /opt/framey/bin/ && sudo chmod +x /opt/framey/bin/deploy-dispatch.sh`
@@ -243,7 +257,7 @@ Claude가 만든 `claude-review` Issue를 해결하면서 해결 지식을 저�
   - **`framey-infrastructure/swagger-dev/*`** → swagger만, **`framey-infrastructure/nginx/*`** → nginx만
   - **`framey-infrastructure/docker/dev/docker-compose.rabbitmq.yml`** → RabbitMQ만(`RABBITMQ=true`, 앱 재빌드 없음). case 순서상 아래 공통 인프라 규칙(`docker/dev/*`)보다 **먼저** 매칭되어야 하므로 순서를 바꾸지 않는다.
   - **배포 인프라**(`framey-infrastructure/docker/dev/*`(rabbitmq compose 제외), `scripts`, `systemd`, `.github/workflows/dev-deploy.yaml`) → 앱 3개 + swagger + nginx 전체 (RabbitMQ는 제외)
-  - **무시 대상**(`.github/*`, `.claude/*`, `docs`/`guide-docs`/`claude-review-docs`, CLAUDE.md, COMPOUND_ENGINEERING.md, `.githooks/*`, `docker/local/*` 등) → 배포 없음
+  - **무시 대상**(`.github/*`, `.claude/*`, `docs/**`(가이드·Compound 기록 포함, 이전 루트 문서 경로는 이동 커밋의 삭제 감지용으로도 제외), CLAUDE.md, COMPOUND_ENGINEERING.md, `.githooks/*`, `docker/local/*` 등) → 배포 없음
   - **full deploy**(앱 3개 + swagger + nginx + RabbitMQ): `FORCE_FULL=true`, 마지막 성공 SHA 유실, 또는 비선형 이력(브랜치 갈라짐)일 때
   - 어떤 규칙에도 매칭되지 않는 변경 파일은 WARNING으로 출력하되 배포 대상으로 선택하지 않는다 (새 모듈/루트 설정 누락 감지용 — 새 디렉터리 추가 시 반드시 위 case 규칙에 매핑을 추가해야 배포 누락이 없다).
 - **동시 배포 제어**: `concurrency: dev-deploy`(workflow 직렬화) + `deploy-dispatch.sh`의 `flock`(`.git/framey-dev.lock`, 최대 20분 대기). 이미 배포된 SHA로의 구형 배포 요청은 자동 skip.
