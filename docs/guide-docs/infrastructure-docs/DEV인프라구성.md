@@ -423,9 +423,16 @@ RabbitMQ 계정 정보는 특별한 사유가 없는 한 기존 설정을 유지
 
 1. 볼륨을 유지한 상태에서 브로커 계정 정보를 변경합니다. 신규 계정을 생성하는 경우 `add_user`, `set_permissions`를 사용합니다.
 
+    비밀번호를 명령줄에 직접 쓰면 셸 history와 프로세스 목록에 남을 수 있으므로 `read -s`로 입력받아 환경변수로 전달하고, 끝나면 변수를 지웁니다.
+
     ```bash
-    docker exec framey-dev-rabbitmq rabbitmqctl change_password <user> <password>
+    read -rsp 'New RabbitMQ password: ' NEW_RABBITMQ_PASSWORD; echo
+    docker exec -e NEW_RABBITMQ_PASSWORD="$NEW_RABBITMQ_PASSWORD" framey-dev-rabbitmq \
+      sh -c 'rabbitmqctl change_password <user> "$NEW_RABBITMQ_PASSWORD"'
+    unset NEW_RABBITMQ_PASSWORD
     ```
+
+    `<user>`는 실제 사용자 이름으로 바꿉니다. 비밀번호를 `echo`나 명령 인자로 직접 입력하지 않습니다. `add_user`도 같은 방식으로 입력받습니다.
 
 2. GitHub Secrets의 RabbitMQ 계정 정보를 변경합니다.
 3. 아래 수동 배포 절차로 새 환경변수를 export한 뒤 `FORCE_FULL=true`로 전체 배포를 수행합니다. 현재 DEV workflow에는 `workflow_dispatch`나 `FORCE_FULL` 입력이 없으므로 단순 재실행만으로 전체 배포가 보장되지는 않습니다.
@@ -434,8 +441,11 @@ RabbitMQ 계정 정보는 특별한 사유가 없는 한 기존 설정을 유지
 수동 전체 배포는 서버 저장소 루트에서 아래 형태로 Dispatcher를 호출합니다. 같은 셸에 `DEV_DB_URL`, `DEV_DB_USER`, `DEV_DB_PASSWORD`, `DEV_RABBITMQ_HOST`, `DEV_RABBITMQ_PORT`, `DEV_RABBITMQ_USER`, `DEV_RABBITMQ_PASSWORD`를 먼저 새 값으로 export해야 합니다. GitHub Secrets를 바꿔도 수동 SSH 세션에는 자동 주입되지 않습니다.
 
 ```bash
+git fetch origin dev
 FORCE_FULL=true /opt/framey/bin/deploy-dispatch.sh "$(git rev-parse origin/dev)"
 ```
+
+`git fetch origin dev`를 먼저 실행해 로컬의 `origin/dev`를 최신으로 맞춥니다. 실패한 배포를 되돌린 커밋이 원격에만 있으면, 갱신 없이 `git rev-parse`는 이전 SHA를 읽어 실패한 버전을 다시 배포할 수 있습니다.
 
 대상은 `origin/dev` 이력에 속한 40자리 SHA여야 합니다. 이 명령은 실제 컨테이너를 재생성하므로 상태·접속 값을 확인한 뒤 실행합니다. Dispatcher는 과거 성공 SHA보다 오래된 커밋을 checkout 전에 거절하므로 `FORCE_FULL=true`를 과거 버전 롤백 수단으로 쓰지 않습니다. 동일 성공 SHA를 다시 전체 배포하는 용도로는 사용할 수 있습니다.
 

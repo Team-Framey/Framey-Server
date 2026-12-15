@@ -33,7 +33,7 @@ api 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.1'
 
 ## 2. 환경별 실제 설정
 
-프로젝트 설정 파일의 확장자는 `.yaml`이다. 현재 공통 `application.yaml`은 다음처럼 OpenAPI JSON을 활성화한다.
+프로젝트 설정 파일의 확장자는 `.yaml`이다. 현재 각 서비스의 `framey-application/{member,collage,archive}-service/src/main/resources/application.yaml`은 다음처럼 OpenAPI JSON을 활성화한다. 공통 `application.yaml`은 없으므로 설정을 바꿀 때는 서비스별 파일을 각각 수정한다.
 
 ```yaml
 springdoc:
