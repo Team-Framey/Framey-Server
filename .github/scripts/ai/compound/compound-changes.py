@@ -35,16 +35,6 @@ def validate_sha(base: str, head: str) -> None:
     if not SHA_PATTERN.fullmatch(head):
         raise ValueError("유효하지 않은 HEAD SHA")
 
-def validate_checkout(head: str) -> None:
-    actual = git_output("rev-parse", "HEAD")
-
-    if actual != head:
-        raise ValueError(
-            f"PR HEAD SHA 불일치: expected={head}, actual={actual}"
-        )
-
-    success(f"Checkout 검증 완료: {actual}")
-
 def is_document_area(path: str) -> bool:
     return path.startswith(DOCUMENT_AREAS)
 
@@ -148,7 +138,6 @@ def main() -> int:
 
     try:
         validate_sha(args.base, args.head)
-        validate_checkout(args.head)
 
         print("Compound 변경 파일 수집 중...", file=sys.stderr, flush=True)
 

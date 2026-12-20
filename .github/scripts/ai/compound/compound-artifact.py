@@ -418,7 +418,7 @@ def apply(root: Path, head: str, artifact: Path) -> None:
 
         destination.write_bytes(content)
 
-        info(f"변경 파일 반영: {path}")
+        print(f"변경 파일 반영: {path}")
 
     git(
         root,

@@ -322,6 +322,7 @@ def verify_solution(
     head: str,
     targets: set[int],
     changed: set[str],
+    pr_number: int,
     reasons: list[str],
 ) -> int | None:
     content = read_regular_file(head, path)
@@ -349,6 +350,11 @@ def verify_solution(
     info(f"Solution 검증: {path}")
 
     failures = []
+
+    pr = issue_number(metadata.get("pr"))
+
+    if pr is None or pr != pr_number:
+        failures.append("pr이 현재 PR 번호와 일치하지 않습니다.")
 
     if not valid_string(metadata.get("title")):
         failures.append("title 누락")
@@ -408,6 +414,7 @@ def verify_solutions(
     head: str,
     targets: set[int],
     changed: set[str],
+    pr_number: int,
     reasons: list[str],
 ) -> None:
     phase("Solution 문서 검증")
@@ -429,6 +436,7 @@ def verify_solutions(
             head,
             targets,
             changed,
+            pr_number,
             reasons,
         )
 
@@ -540,6 +548,7 @@ def main() -> int:
             head,
             targets,
             changed,
+            pr_number,
             reasons,
         )
 

@@ -66,7 +66,7 @@ esac
         plan.parent.mkdir(parents=True)
         plan.write_text('Plan for current issue\n')
         solution = self.root / 'docs/claude-review-docs/solutions/infrastructure/new.md'
-        solution.write_text(f'---\ntitle: current fix\ncategory: infrastructure\ntags: [ci]\nissue: {issue}\napplied_to: [CLAUDE.md]\n---\nSolution\n')
+        solution.write_text(f'---\ntitle: current fix\ncategory: infrastructure\ntags: [ci]\nissue: {issue}\npr: 1\napplied_to: [CLAUDE.md]\n---\nSolution\n')
         (self.root / 'CLAUDE.md').write_text('existing rules\nnew rule\n')
 
     def test_mixed_move_and_valid_new_evidence_passes(self):
