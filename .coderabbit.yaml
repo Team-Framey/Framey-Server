@@ -51,10 +51,15 @@ reviews:
     - '!**/build/**'
     - '!**/generated/**'
     - '!**/*.{png,jpg,jpeg,gif,webp,ico,svg,pdf,jar,zip}'
+    - '!docs/**'
+    - '!framey-env/**'
+    - '!.sonar/**'
+    - '!framey-common/checkstyle/naver-*-formatter.xml'
+    - '!framey-infrastructure/docker/**/*.yaml'
 
-  # 역할 분담: CodeRabbit은 PR 단계에서 변경분의 구현 정확성·보안·주석 위생만 본다.
+  # 역할 분담: CodeRabbit은 PR 단계에서 변경분의 구현 정확성·보안·주석 위생
   # 정적 분석 게이트는 SonarCloud, 기계적 구조 규칙은 ArchUnit·Checkstyle,
-  # 설계 의도·아키텍처 판단은 병합 후 Claude가 맡으므로 여기서 다루지 않는다.
+  # 설계 의도·아키텍처 판단은 병합 후 Claude가 맡으므로 여기서 다루지 않음
   path_instructions:
 
     - path: '**/*.java'
