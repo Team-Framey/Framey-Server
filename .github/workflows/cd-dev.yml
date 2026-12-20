@@ -45,7 +45,8 @@ jobs:
             echo "::warning::CI 결과가 $CI_RESULT 이므로 배포하지 않습니다."
           fi
 
-      - name: SSH 호스트 검증
+      - id: fingerprint
+        name: SSH 호스트 검증
         if: ${{ steps.gate.outputs.proceed == 'true' }}
         env:
           FINGERPRINT: ${{ secrets.DEV_EC2_SSH_FINGERPRINT }}
