@@ -197,7 +197,7 @@ Compose 프로젝트는 둘이며 외부 Docker 네트워크 `framey-dev`를 공
 - 현재 단계에서는 `.github/CODEOWNERS`를 두지 않으며 Ruleset의 "Require review from Code Owners"도 끈다. 팀원 리뷰를 도입할 때 도메인별 오너를 규칙마다 2명 이상으로 정하고 함께 켠다.
 - `DEV_EC2_SSH_FINGERPRINT`는 서버에서 신뢰할 수 있는 경로로 확인한 host key의 `SHA256:...` 값이며 형식이 틀리면 배포 전에 거부한다.
 - HTTPS Basic Auth 파일(`/etc/framey/dev.htpasswd`, `sudo htpasswd -cB`)과 Secrets `DEV_HTTP_USER/PASSWORD`는 **첫 적용 전에 먼저 준비**한다. 누락되면 앱 컨테이너 변경 전에 배포가 중단된다. 이 인증은 DEV 공통 접근 장벽이며 서비스의 사용자 인증을 대신하지 않는다.
-- Dependabot이 Actions·Gradle·Docker 업데이트를 주간 확인한다. digest 고정은 재현성을 위한 것이라 보안 패치는 Dependabot PR로 반영한다.
+- Dependabot이 Actions·Gradle·Docker 업데이트를 월간 확인해 minor/patch만 그룹 PR 하나로 올린다(major, Spring Boot·Spring BOM 계열, `eclipse-temurin` 이미지는 수동 관리, 보안 업데이트는 별도 PR). Dependabot PR은 저장소 Secrets를 받지 못하므로 병합 후 Claude Review는 실행하지 않는다. digest 고정은 재현성을 위한 것이라 보안 패치는 Dependabot PR로 반영한다.
 
 ## 9. 로컬 테스트와 Hooks
 
