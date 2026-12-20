@@ -55,7 +55,8 @@ reviews:
     - '!framey-env/**'
     - '!.sonar/**'
     - '!framey-common/checkstyle/naver-*-formatter.xml'
-    - '!framey-infrastructure/docker/**/*.yaml'
+    - '!framey-infrastructure/tests/**'
+    - '!framey-infrastructure/swagger-dev/**'
 
   # 역할 분담: CodeRabbit은 PR 단계에서 변경분의 구현 정확성·보안·주석 위생
   # 정적 분석 게이트는 SonarCloud, 기계적 구조 규칙은 ArchUnit·Checkstyle,
