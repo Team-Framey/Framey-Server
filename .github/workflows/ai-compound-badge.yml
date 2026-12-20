@@ -1,0 +1,132 @@
+name: Compound Badge
+
+on:
+  pull_request_target:
+    branches: [dev]
+    types: [opened, synchronize, reopened, edited]
+
+concurrency:
+  group: compound-badge-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  verify:
+    name: Compound Engineering 검증
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    if: github.event.pull_request.head.repo.full_name == github.repository
+
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      REPO: ${{ github.repository }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+    steps:
+      - name: Checkout Verifier
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 검증 환경 확인
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          git cat-file -e "$BASE_SHA^{commit}"
+
+          if ! git cat-file -e "$HEAD_SHA^{commit}" 2>/dev/null; then
+            echo "PR HEAD 커밋 조회"
+
+            git \
+              -c "http.extraHeader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+              fetch --no-tags origin "$HEAD_SHA"
+          fi
+
+          git cat-file -e "$HEAD_SHA^{commit}"
+
+          /usr/bin/python3 -I -c 'import yaml'
+
+          echo "✅ 검증 환경 확인 완료"
+
+      - name: 검증 로직 변경 확인
+        run: |
+          set -euo pipefail
+
+          ancestor="$(git merge-base "$BASE_SHA" "$HEAD_SHA")"
+
+          changed="$(git diff --name-only \
+            "$ancestor" "$HEAD_SHA" -- \
+            .github/scripts/ai/compound \
+            .github/workflows/ai-compound-badge.yml \
+            .github/workflows/ai-compound.yml)"
+
+          if [[ -n "$changed" ]]; then
+            echo "::warning::검증 로직 변경 — 사람의 리뷰가 필요합니다."
+            printf '%s\n' "$changed"
+          else
+            echo "검증 로직 변경 없음"
+          fi
+
+      - name: Compound Engineering 기록 검증
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          verifier=".github/scripts/ai/compound/verify-compound.sh"
+
+          if [[ ! -f "$verifier" ]]; then
+            echo "::error::BASE 검증 스크립트가 없습니다."
+            exit 1
+          fi
+
+          bash "$verifier"
+
+      - name: Compound Engineering 배지 갱신
+        if: ${{ !cancelled() && steps.verify.outcome != 'skipped' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ steps.verify.outputs.result || 'fail' }}
+        run: |
+          bash .github/scripts/ai/compound/update-compound-badge.sh
+
+      - name: 최종 검증 결과 확인
+        if: ${{ !cancelled() }}
+        env:
+          RESULT: ${{ steps.verify.outputs.result }}
+          VERIFY_OUTCOME: ${{ steps.verify.outcome }}
+        run: |
+          if [[ "$VERIFY_OUTCOME" != success ]]; then
+            echo "::error::Compound Engineering 검증 실행 실패"
+            exit 1
+          fi
+
+          case "$RESULT" in
+            pass)
+              echo "✅ Compound Engineering 기록 검증 통과"
+              ;;
+
+            not-applicable)
+              echo "Compound Engineering 검증 대상 없음"
+              ;;
+
+            *)
+              echo "::error::Compound Engineering 기록 검증 실패"
+              exit 1
+              ;;
+          esac

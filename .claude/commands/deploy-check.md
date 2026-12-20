@@ -14,7 +14,7 @@ allowed-tools: Read, Grep, Glob, Bash
 - `git status` / `git diff --name-only`로 변경된 파일 목록을 확인한다.
 
 ### 2. 배포 트리거 판별
-`framey-infrastructure/scripts/deploy-dev.sh`의 `case` 파일 규칙으로 판별한다 (워크플로우에는 paths-filter가 없다. 규칙은 위에서 아래 순서로 첫 매칭이 적용된다).
+`framey-infrastructure/scripts/deployment/deploy-dev.sh`의 `case` 파일 규칙으로 판별한다 (워크플로우에는 paths-filter가 없다. 규칙은 위에서 아래 순서로 첫 매칭이 적용된다).
 
 - **`framey-common/checkstyle/**` → 배포 없음** (빌드 검증 전용 설정. 아래 공유 모듈 규칙보다 먼저 매칭됨)
 - **공유 모듈 변경 시 앱 3개(member/collage/archive) 재배포** (swagger/nginx/RabbitMQ 제외):
@@ -27,9 +27,9 @@ allowed-tools: Read, Grep, Glob, Bash
 - **인프라 트리거**:
   - `framey-infrastructure/swagger-dev/**` → swagger-dev
   - `framey-infrastructure/nginx/**` → nginx
-  - `framey-infrastructure/docker/dev/docker-compose.rabbitmq.yml` → RabbitMQ만 (앱 재빌드 없음, 이번에 배포하지 않은 앱의 `/actuator/health` 추가 확인)
-  - `framey-infrastructure/docker/dev/**`(rabbitmq compose 제외), `framey-infrastructure/scripts/**`, `framey-infrastructure/systemd/**`, `.github/workflows/dev-deploy.yaml` → 앱 3개 + swagger + nginx (RabbitMQ 제외)
-  - `.github/*`, `.claude/*`, `docs/**`(가이드·Compound 기록·이미지 포함), `CLAUDE.md`, `README.md`, `.githooks/*`, `docker/local/*` → 배포 없음
+  - `framey-infrastructure/docker/dev/docker-compose-rabbitmq.yml` → RabbitMQ만 (앱 재빌드 없음, 이번에 배포하지 않은 앱의 `/actuator/health` 추가 확인)
+  - `framey-infrastructure/docker/dev/**`(rabbitmq compose 제외), `.github/workflows/cd-dev.yml` → 앱 3개 + swagger + nginx (RabbitMQ 제외)
+  - `.github/*`, `.claude/*`, `docs/**`(가이드·Compound 기록·이미지 포함), `CLAUDE.md`, `README.md`, `.githooks/*`, `docker/local/*`, `framey-infrastructure/scripts/**`, `framey-infrastructure/systemd/**`, `framey-infrastructure/tests/**` → 배포 없음 (호스트 스크립트·systemd·테스트는 이미지에 영향이 없어 재빌드하지 않는다)
   - 어떤 규칙에도 매칭되지 않는 파일 → WARNING만 출력, 배포 대상 아님
 
 ### 3. 결과 보고
