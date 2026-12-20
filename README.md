@@ -109,9 +109,10 @@ member-service ──▶ framey-common/framey-messaging
 
 | Workflow | Trigger | Description |
 | --- | --- | --- |
-| CI | PR → dev | Build, Test, Checkstyle, ArchUnit, SonarCloud |
-| CD (Dev) | Push → dev | 변경된 서비스의 선택적 빌드 및 배포 |
-| Architecture Review | PR Merge | 아키텍처 사후 검증 및 개선 Issue 생성 |
+| `ci.yml` | PR → dev/main | 애플리케이션 검증(Checkstyle, 테스트, ArchUnit, SonarCloud), Docker 이미지 빌드, 인프라 회귀 테스트를 `CI Required`로 집계 |
+| `cd-dev.yml` | Push → dev | `compile`(CI 재사용) 통과 후 `deploy`: 변경된 서비스만 SSH 배포, 결과를 Discord로 알림 |
+| `ai-architecture-review.yml` | PR Merge → dev | 병합 커밋 기준 아키텍처 사후 검증 및 개선 Issue 생성 |
+| `ai-compound.yml` / `ai-compound-badge.yml` | `@claude compound` / PR | 문제 해결 기록 생성 및 검증, 통과 시 배지 표시 |
 
 #### Dev Deployment Flow
 
@@ -152,6 +153,7 @@ HTTPS 및 OpenAPI 검증
 * [Development Environment Setup Guide](https://github.com/Team-Framey/Framey-Server/wiki/%EA%B0%9C%EB%B0%9C-%ED%99%98%EA%B2%BD-%EC%84%B8%ED%8C%85-%EA%B0%80%EC%9D%B4%EB%93%9C%EB%9D%BC%EC%9D%B8)
 * [Git & Code Convention](https://github.com/Team-Framey/Framey-Server/wiki/Git-Convention-&-Code-Quality)
 * [Framey Server AI Tool](https://github.com/Team-Framey/Framey-Server/wiki/Framey-Server-AI-Tool)
+* [DEV 인프라·CI·배포 운영](docs/guide-docs/infrastructure-docs/DEV인프라구성.md)
 * [Claude Project Instructions](CLAUDE.md)
 * [Compound Engineering Guidelines](COMPOUND_ENGINEERING.md)
 * [Compound Plans](docs/claude-review-docs/plans/)
