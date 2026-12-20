@@ -103,7 +103,7 @@ jobs:
 
       - name: 알림 스크립트 확보
         if: ${{ always() }}
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           sparse-checkout: .github/scripts/cd
           persist-credentials: false
