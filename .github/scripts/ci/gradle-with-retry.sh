@@ -9,11 +9,12 @@ abort() {
     exit 1
 }
 
-ROOT_DIR="$(git rev-parse --show-toplevel)" \
-    || abort "Git 저장소 경로를 확인할 수 없습니다."
+# Docker 빌드 컨텍스트에는 .git이 없으므로 git 대신 스크립트 위치로 루트를 구한다.
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)" \
+    || abort "프로젝트 루트 경로를 확인할 수 없습니다."
 
 cd "$ROOT_DIR" \
-    || abort "Git 저장소로 이동할 수 없습니다."
+    || abort "프로젝트 루트로 이동할 수 없습니다."
 
 readonly MAX_ATTEMPTS=3
 readonly BASE_DELAY=20
