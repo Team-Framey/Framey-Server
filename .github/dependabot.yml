@@ -5,17 +5,26 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     target-branch: dev
-    # 검사 일정
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       time: "09:00"
       timezone: Asia/Seoul
 
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 3
+
+    commit-message:
+      prefix: "chore"
+      include: scope
+
+    ignore:
+      # 메이저 버전 업그레이드는 호환성 검토 후 수동 반영
+      - dependency-name: "*"
+        update-types:
+          - version-update:semver-major
 
     groups:
       github-actions:
+        applies-to: version-updates
         patterns:
           - '*'
         update-types:
@@ -28,12 +37,42 @@ updates:
     target-branch: dev
 
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       time: "09:00"
       timezone: Asia/Seoul
 
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 3
+
+    commit-message:
+      prefix: "chore"
+      include: scope
+
+    ignore:
+      # 메이저 버전 업그레이드는 수동 반영
+      - dependency-name: "*"
+        update-types:
+          - version-update:semver-major
+      # Spring(Boot·Framework·BOM·dependency-management)과 Java 관련은 버전 고정, 수동 관리
+      - dependency-name: "org.springframework.boot"
+      - dependency-name: "org.springframework.boot:*"
+      - dependency-name: "org.springframework"
+      - dependency-name: "org.springframework:*"
+      - dependency-name: "org.springframework.*"
+      - dependency-name: "io.spring.*"
+      - dependency-name: "io.spring.dependency-management"
+      # Java toolchain 관련 플러그인
+      - dependency-name: "org.gradle.toolchains.foojay-resolver-convention"
+      # Gradle wrapper는 수동 관리
+      - dependency-name: "gradle-wrapper"
+
+    groups:
+      gradle-dependencies:
+        applies-to: version-updates
+        patterns:
+          - '*'
+        update-types:
+          - minor
+          - patch
 
   # Docker 이미지 의존성 관리
   - package-ecosystem: docker
@@ -49,15 +88,29 @@ updates:
     target-branch: dev
 
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       time: "09:00"
       timezone: Asia/Seoul
 
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 3
+
+    commit-message:
+      prefix: "chore"
+      include: scope
+
+    ignore:
+      # Java(eclipse-temurin) 베이스 이미지는 Gradle toolchain과 함께 버전 고정
+      - dependency-name: "eclipse-temurin"
+      - dependency-name: "openjdk"
+      - dependency-name: "*"
+        update-types:
+          - version-update:semver-major
 
     groups:
       docker-images:
+        applies-to: version-updates
         patterns:
           - '*'
-        group-by: dependency-name
+        update-types:
+          - minor
+          - patch
