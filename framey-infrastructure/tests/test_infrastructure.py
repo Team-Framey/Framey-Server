@@ -2,6 +2,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -79,7 +80,9 @@ class GradleRetryTest(unittest.TestCase):
     def execute(self, mode):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            subprocess.run(['git', 'init', '-q', str(root)], check=True)  # 스크립트가 저장소 루트로 이동한다
+            script = root / '.github/scripts/ci/gradle-with-retry.sh'  # 스크립트 위치 기준으로 루트를 계산한다
+            script.parent.mkdir(parents=True)
+            shutil.copy(ROOT / '.github/scripts/ci/gradle-with-retry.sh', script)
             (root / 'gradlew').write_text('''#!/bin/bash
 count=$(cat count 2>/dev/null || echo 0)
 count=$((count + 1))
@@ -99,7 +102,7 @@ exit 7
             (root / 'gradlew').chmod(0o700)
             (root / 'sleep').write_text('#!/bin/bash\nexit 0\n')
             (root / 'sleep').chmod(0o700)
-            result = subprocess.run(['bash', str(ROOT / '.github/scripts/ci/gradle-with-retry.sh'), 'build'],
+            result = subprocess.run(['bash', str(script), 'build'],
                                     cwd=root, capture_output=True, text=True,
                                     env=dict(os.environ, PATH=f'{root}:{os.environ["PATH"]}', MODE=mode))
             return result.returncode, int((root / 'count').read_text())

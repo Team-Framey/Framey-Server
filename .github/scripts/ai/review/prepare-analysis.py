@@ -69,8 +69,8 @@ ALWAYS_SECTIONS = (
 INFRA_SECTIONS = ("CI/CD",)
 
 INFRA_PATH_RE = re.compile(
-    r"^(\.github/|framey-infrastructure/|\.githooks/|"
-    r"\.dockerignore$|.*Dockerfile$|.*docker-compose.*\.ya?ml$)"
+    r"^(?:\.github/|framey-infrastructure/|\.githooks/)"
+    r"|^(?:\.dockerignore|.*Dockerfile|.*docker-compose.*\.ya?ml)$"
 )
 
 SKILL_PATH_HINTS = {

@@ -24,7 +24,7 @@ CR_MARKER = re.compile(
 )
 
 CR_HEADING = re.compile(
-    r"^#{1,6}\s+.*coderabbit",
+    r"^#{1,6}\s.*coderabbit",
     re.IGNORECASE,
 )
 
