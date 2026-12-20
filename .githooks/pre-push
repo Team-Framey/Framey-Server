@@ -1,89 +1,257 @@
-#!/bin/bash
-#set -euo pipefail
-#ROOT_DIR="$(git rev-parse --show-toplevel)"
-#cd "$ROOT_DIR"
+#!/usr/bin/env bash
 
-echo "FRAMEY pre-push 실행"
+set -euo pipefail
+SECONDS=0
+
+fail() {
+    echo "$* (${SECONDS}초)" >&2
+    exit 1
+}
+
+abort() {
+    echo "$* (${SECONDS}초)" >&2
+    exit 1
+}
+
+ROOT_DIR="$(git rev-parse --show-toplevel)" \
+    || abort "Git 저장소 경로를 확인할 수 없습니다."
+
+cd "$ROOT_DIR" \
+    || abort "Git 저장소로 이동할 수 없습니다."
+
+echo "Pre-push 검증 시작"
+
+echo "[1] Push 대상 확인"
 
 FULL_CHECK=false
 CHECK_COUNT=0
-while read -r local_ref local_sha remote_ref remote_sha; do
+HEAD_SHA=""
 
-  # 브랜치 삭제는 검사 생략
-  if [[ "$local_sha" =~ ^0+$ ]]; then
-    continue
-  fi
-  case "$remote_ref" in
-    refs/heads/main)
-      echo "⚠️ main push 감지"
-      FULL_CHECK=true
-      ;;
-    refs/heads/dev)
-      echo "⚠️ dev push 감지"
-      FULL_CHECK=true
-      ;;
-    refs/heads/*)
-      branch="${remote_ref#refs/heads/}"
-      echo " feature/기타 브랜치 push: $branch"
-      ;;
+echo "Push 대상 Ref 확인 중..."
 
-    *)
-      echo "‼️ 브랜치 이외의 Ref — 별도 검사 생략"
-      continue
-      ;;
-  esac
+while IFS=' ' read -r local_ref local_sha remote_ref remote_sha; do
 
-  CHECK_COUNT=$((CHECK_COUNT + 1))
+    if [[ "$local_sha" =~ ^0+$ ]]; then
+        echo "Ref 삭제 감지 — 검사 생략: $remote_ref"
+        continue
+    fi
+
+    case "$remote_ref" in
+        refs/heads/main | refs/heads/dev)
+            echo "주요 브랜치 Push: ${remote_ref#refs/heads/}"
+            FULL_CHECK=true
+            ;;
+
+        refs/heads/*)
+            echo "일반 브랜치 Push: ${remote_ref#refs/heads/}"
+            ;;
+
+        *)
+            echo "브랜치 이외의 Ref — 검사 생략: $remote_ref"
+            continue
+            ;;
+    esac
+
+    CHECK_COUNT=$((CHECK_COUNT + 1))
+
+    if [[ -z "$HEAD_SHA" ]]; then
+        HEAD_SHA="$(git rev-parse HEAD)" \
+            || abort "현재 HEAD를 확인할 수 없습니다."
+    fi
+
+    if [[ "$local_sha" != "$HEAD_SHA" ]]; then
+        abort "Push 대상 커밋이 현재 HEAD와 다릅니다: $remote_ref"
+    fi
 
 done
 
-# 검사 대상이 없으면(삭제 push만 등) 검증 없이 통과
-if [ "$CHECK_COUNT" -eq 0 ]; then
-  echo "➡️ 검사 대상 ref 없음 — 검증 생략"
-  exit 0
+if [[ "$CHECK_COUNT" -eq 0 ]]; then
+    echo "검사 대상 Ref 없음 — 검증 생략"
+    exit 0
 fi
 
-ROOT_DIR="$(git rev-parse --show-toplevel)"
-cd "$ROOT_DIR" || exit 1
+echo "Push 대상 Ref 확인 완료 (${CHECK_COUNT}개)"
 
-# @SpringBootTest 는 실제 PostgreSQL / RabbitMQ 설정이 필요 — 로컬 테스트 인프라 준비
-export TEST_DB_NAME="${TEST_DB_NAME:-framey_test}"
-export TEST_DB_USER="${TEST_DB_USER:-test}"
-export TEST_DB_PASSWORD="${TEST_DB_PASSWORD:-test12345}"
-export TEST_RABBITMQ_USER="${TEST_RABBITMQ_USER:-test}"
-export TEST_RABBITMQ_PASSWORD="${TEST_RABBITMQ_PASSWORD:-test12345}"
+echo "[2] Working Tree 상태 확인"
 
-if [ -z "${TEST_DB_URL:-}" ]; then
-  export TEST_DB_URL="jdbc:postgresql://localhost:5434/${TEST_DB_NAME}"
+WORKTREE_STATUS="$(git status --porcelain --untracked-files=all)" \
+    || abort "Working Tree 상태를 확인할 수 없습니다."
 
-  COMPOSE_FILE="framey-infrastructure/docker/local/docker-compose.test.yaml"
-
-  if ! command -v docker > /dev/null 2>&1 || ! docker info > /dev/null 2>&1; then
-    echo "⛔️ Docker 가 실행 중이 아닙니다. 테스트 DB 기동을 위해 Docker 를 실행해주세요."
-    exit 1
-  fi
-
-  echo "🐘🐇 테스트 DB(localhost:5434) / RabbitMQ(localhost:5673) 기동"
-  docker compose -f "$COMPOSE_FILE" up -d --wait postgres rabbitmq || {
-    echo "⛔️ 테스트 인프라 기동 실패 — Push 중단"
-    exit 1
-  }
+if [[ -n "$WORKTREE_STATUS" ]]; then
+    echo "커밋되지 않은 변경 사항이 존재합니다." >&2
+    echo "변경 사항을 커밋하거나 stash한 후 다시 Push해주세요." >&2
+    abort "실제 Push 대상과 검사 코드가 일치하지 않습니다."
 fi
 
-if [ "$FULL_CHECK" = true ]; then
-  echo "🚀 전체 Clean Check 실행"
+echo "Working Tree 상태 확인 완료"
 
-  ./gradlew clean check --no-daemon || {
-    echo "✗ 전체 검증 실패 — Push 중단"
-    exit 1
-  }
+echo "Gradle Wrapper 실행 권한 확인 중..."
+
+[[ -x ./gradlew ]] \
+    || abort "Gradle Wrapper를 실행할 수 없습니다."
+
+echo "Gradle Wrapper 실행 권한 확인 완료"
+
+echo "[3] 테스트 인프라 모드 결정"
+
+INFRA_MODE="${TEST_INFRA_MODE:-local}"
+
+echo "테스트 인프라 모드: $INFRA_MODE"
+
+case "$INFRA_MODE" in
+    external)
+        echo "외부 테스트 인프라 환경변수 확인 중..."
+
+        for name in \
+            TEST_DB_URL \
+            TEST_DB_USER \
+            TEST_DB_PASSWORD \
+            TEST_RABBITMQ_HOST \
+            TEST_RABBITMQ_PORT \
+            TEST_RABBITMQ_USER \
+            TEST_RABBITMQ_PASSWORD
+        do
+            if [[ -z "${!name:-}" ]]; then
+                abort "외부 테스트 인프라 필수 환경변수 누락: $name"
+            fi
+
+            export "$name"
+        done
+
+        echo "✅ 외부 테스트 인프라 환경변수 확인 완료"
+        ;;
+
+    local)
+        ;;
+
+    *)
+        abort "TEST_INFRA_MODE는 local 또는 external이어야 합니다."
+        ;;
+esac
+
+echo "[4] 테스트 인프라 준비"
+
+if [[ "$INFRA_MODE" == local ]]; then
+
+    export TEST_DB_NAME="${TEST_DB_NAME:-framey_test}"
+    export TEST_DB_USER="${TEST_DB_USER:-test}"
+    export TEST_DB_PASSWORD="${TEST_DB_PASSWORD:-test12345}"
+
+    export TEST_RABBITMQ_HOST="${TEST_RABBITMQ_HOST:-127.0.0.1}"
+    export TEST_RABBITMQ_PORT="${TEST_RABBITMQ_PORT:-5673}"
+    export TEST_RABBITMQ_USER="${TEST_RABBITMQ_USER:-test}"
+    export TEST_RABBITMQ_PASSWORD="${TEST_RABBITMQ_PASSWORD:-test12345}"
+
+    EXPECTED_DB_URL="jdbc:postgresql://127.0.0.1:5434/${TEST_DB_NAME}"
+
+    echo "로컬 테스트 인프라 연결 설정 확인 중..."
+
+    if [[ -n "${TEST_DB_URL:-}" && "$TEST_DB_URL" != "$EXPECTED_DB_URL" ]]; then
+        abort "local 모드의 TEST_DB_URL이 테스트 Compose와 다릅니다."
+    fi
+
+    export TEST_DB_URL="$EXPECTED_DB_URL"
+
+    if [[ "$TEST_RABBITMQ_HOST" != 127.0.0.1 || "$TEST_RABBITMQ_PORT" != 5673 ]]; then
+        abort "local 모드에서는 127.0.0.1:5673 RabbitMQ를 사용해야 합니다."
+    fi
+
+        echo "✅ 로컬 테스트 인프라 연결 설정 확인 완료"
+    COMPOSE_FILE="framey-infrastructure/docker/test/docker-compose-test.yml"
+
+    [[ -f "$COMPOSE_FILE" ]] \
+        || abort "테스트 Compose 파일을 찾을 수 없습니다: $COMPOSE_FILE"
+
+    echo "Docker 실행 환경 확인 중..."
+
+    command -v docker >/dev/null 2>&1 \
+        || abort "Docker가 설치되어 있지 않습니다."
+
+    docker info >/dev/null 2>&1 \
+        || abort "Docker Engine에 연결할 수 없습니다. Docker를 실행해주세요."
+
+    docker compose version >/dev/null 2>&1 \
+        || abort "Docker Compose를 사용할 수 없습니다."
+
+        echo "✅ Docker 실행 환경 확인 완료"
+    echo "테스트 PostgreSQL 및 RabbitMQ 기동 중..."
+
+    if ! docker compose -f "$COMPOSE_FILE" \
+        up -d --wait --wait-timeout 120 postgres rabbitmq </dev/null; then
+
+        docker compose -f "$COMPOSE_FILE" ps || true
+        docker compose -f "$COMPOSE_FILE" logs --tail=50 postgres rabbitmq || true
+
+        abort "테스트 인프라 기동 실패 — Push 중단"
+    fi
+
+    echo "PostgreSQL 인증 확인 중..."
+
+    docker compose -f "$COMPOSE_FILE" exec -T postgres \
+        sh -c '
+            PGPASSWORD="$POSTGRES_PASSWORD" \
+                psql -h 127.0.0.1 \
+                -U "$POSTGRES_USER" \
+                -d "$POSTGRES_DB" \
+                -c "SELECT 1" >/dev/null
+        ' </dev/null \
+        || abort "PostgreSQL 인증 실패 — 테스트 Volume 설정을 확인해주세요."
+
+        echo "✅ PostgreSQL 인증 확인 완료"
+    echo "RabbitMQ 인증 확인 중..."
+
+    docker compose -f "$COMPOSE_FILE" exec -T rabbitmq \
+        sh -c '
+            rabbitmqctl authenticate_user \
+                "$RABBITMQ_DEFAULT_USER" \
+                "$RABBITMQ_DEFAULT_PASS" >/dev/null
+        ' </dev/null \
+        || abort "RabbitMQ 인증 실패 — 테스트 Volume 설정을 확인해주세요."
+
+        echo "✅ RabbitMQ 인증 확인 완료"
+        echo "✅ 로컬 테스트 인프라 준비 완료"
 else
-  echo "➡️ Check 실행"
-  ./gradlew check --no-daemon || {
-    echo "⛔️ 검증 실패 — Push 중단"
-    exit 1
-  }
-
+    echo "외부 테스트 인프라 사용 — 로컬 인프라 기동 생략"
 fi
-echo "✅ pre-push 통과"
+
+echo "[5] Gradle 검증 Task 결정"
+
+if [[ "$FULL_CHECK" == true ]]; then
+    echo "main/dev 브랜치 — Clean Check 실행"
+    TASKS=(clean check)
+else
+    echo "일반 브랜치 — Check 실행"
+    TASKS=(check)
+fi
+
+echo "Gradle 검증 대상 Task:"
+printf '   %s\n' "${TASKS[@]}"
+
+echo "[6] Gradle 검증 실행"
+
+echo "프로젝트 검증 중..."
+
+if ! ./gradlew "${TASKS[@]}" </dev/null; then
+    echo "Gradle 출력 및 각 모듈의 build/reports를 확인해주세요." >&2
+    fail "Gradle 검증 실패 — Push 중단"
+fi
+
+echo "최종 Push 대상 확인 중..."
+
+CURRENT_HEAD="$(git rev-parse HEAD)" \
+    || abort "현재 HEAD를 확인할 수 없습니다."
+
+[[ "$CURRENT_HEAD" == "$HEAD_SHA" ]] \
+    || abort "검증 도중 HEAD가 변경되었습니다."
+
+WORKTREE_STATUS="$(git status --porcelain --untracked-files=all)" \
+    || abort "Working Tree 상태를 확인할 수 없습니다."
+
+[[ -z "$WORKTREE_STATUS" ]] \
+    || abort "검증 도중 Working Tree가 변경되었습니다."
+
+echo "Push 대상 확인 완료"
+
+echo "Pre-push 검증 통과 (${SECONDS}초)"
+
 exit 0
