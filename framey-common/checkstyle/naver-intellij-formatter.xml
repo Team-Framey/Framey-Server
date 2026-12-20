@@ -1,62 +1,119 @@
-<code_scheme name="Naver-coding-convention-v1.2">
-  <option name="CLASS_COUNT_TO_USE_IMPORT_ON_DEMAND" value="99" />
-  <option name="NAMES_COUNT_TO_USE_IMPORT_ON_DEMAND" value="1" />
-  <option name="IMPORT_LAYOUT_TABLE">
-    <value>
-      <emptyLine />
-      <package name="" withSubpackages="true" static="true" />
-      <emptyLine />
-      <package name="java" withSubpackages="true" static="false" />
-      <emptyLine />
-      <package name="javax" withSubpackages="true" static="false" />
-      <emptyLine />
-      <package name="org" withSubpackages="true" static="false" />
-      <emptyLine />
-      <package name="net" withSubpackages="true" static="false" />
-      <emptyLine />
-      <package name="com" withSubpackages="true" static="false" />
-      <emptyLine />
-      <package name="" withSubpackages="true" static="false" />
-      <emptyLine />
-      <package name="com.nhncorp" withSubpackages="true" static="false" />
-      <emptyLine />
-      <package name="com.navercorp" withSubpackages="true" static="false" />
-      <emptyLine />
-      <package name="com.naver" withSubpackages="true" static="false" />
-      <emptyLine />
-    </value>
-  </option>
-  <option name="RIGHT_MARGIN" value="120" />
-  <option name="ENABLE_JAVADOC_FORMATTING" value="false" />
-  <option name="JD_KEEP_EMPTY_LINES" value="false" />
-  <option name="FORMATTER_TAGS_ENABLED" value="true" />
-  <XML>
-    <option name="XML_LEGACY_SETTINGS_IMPORTED" value="true" />
-  </XML>
+<code_scheme name="Framey coding convention" version="173">
+
+  <option name="RIGHT_MARGIN" value="120"/>
+  <option name="ENABLE_JAVADOC_FORMATTING" value="false"/>
+  <option name="FORMATTER_TAGS_ENABLED" value="true"/>
+  <option name="FORMATTER_OFF_TAG" value="@formatter:off"/>
+  <option name="FORMATTER_ON_TAG" value="@formatter:on"/>
+  <option name="LINE_SEPARATOR" value="&#10;"/>
+
+  <JavaCodeStyleSettings>
+
+    <option name="USE_FQ_CLASS_NAMES" value="false"/>
+    <option name="USE_SINGLE_CLASS_IMPORTS" value="true"/>
+    <option name="CLASS_COUNT_TO_USE_IMPORT_ON_DEMAND" value="999"/>
+    <option name="NAMES_COUNT_TO_USE_IMPORT_ON_DEMAND" value="999"/>
+
+    <option name="PACKAGES_TO_USE_IMPORT_ON_DEMAND">
+      <value/>
+    </option>
+
+    <option name="IMPORT_LAYOUT_TABLE">
+      <value>
+        <package name="" withSubpackages="true" static="true"/>
+        <emptyLine/>
+        <package name="java" withSubpackages="true" static="false"/>
+        <package name="javax" withSubpackages="true" static="false"/>
+        <package name="jakarta" withSubpackages="true" static="false"/>
+        <emptyLine/>
+        <package name="org" withSubpackages="true" static="false"/>
+        <package name="net" withSubpackages="true" static="false"/>
+        <package name="com" withSubpackages="true" static="false"/>
+        <emptyLine/>
+        <package name="" withSubpackages="true" static="false"/>
+        <emptyLine/>
+        <package name="framey" withSubpackages="true" static="false"/>
+      </value>
+    </option>
+
+  </JavaCodeStyleSettings>
+
   <codeStyleSettings language="JAVA">
-    <option name="LINE_COMMENT_AT_FIRST_COLUMN" value="false" />
-    <option name="LINE_COMMENT_ADD_SPACE" value="true" />
-    <option name="KEEP_FIRST_COLUMN_COMMENT" value="false" />
-    <option name="KEEP_CONTROL_STATEMENT_IN_ONE_LINE" value="false" />
-    <option name="KEEP_BLANK_LINES_IN_DECLARATIONS" value="1" />
-    <option name="KEEP_BLANK_LINES_IN_CODE" value="1" />
-    <option name="KEEP_BLANK_LINES_BEFORE_RBRACE" value="1" />
-    <option name="ALIGN_MULTILINE_PARAMETERS" value="false" />
-    <option name="SPACE_AFTER_TYPE_CAST" value="false" />
-    <option name="SPACE_BEFORE_ARRAY_INITIALIZER_LBRACE" value="true" />
-    <option name="CALL_PARAMETERS_WRAP" value="1" />
-    <option name="METHOD_PARAMETERS_WRAP" value="1" />
-    <option name="EXTENDS_LIST_WRAP" value="1" />
-    <option name="METHOD_CALL_CHAIN_WRAP" value="5" />
-    <option name="THROWS_LIST_WRAP" value="5" />
-    <option name="EXTENDS_KEYWORD_WRAP" value="1" />
-    <option name="BINARY_OPERATION_WRAP" value="1" />
-    <option name="BINARY_OPERATION_SIGN_ON_NEXT_LINE" value="true" />
-    <option name="TERNARY_OPERATION_WRAP" value="1" />
-    <option name="ARRAY_INITIALIZER_WRAP" value="1" />
+
+    <option name="RIGHT_MARGIN" value="120"/>
+
+    <!-- Blank Lines -->
+
+    <option name="KEEP_BLANK_LINES_IN_DECLARATIONS" value="1"/>
+    <option name="KEEP_BLANK_LINES_IN_CODE" value="1"/>
+    <option name="KEEP_BLANK_LINES_BEFORE_RBRACE" value="1"/>
+    <option name="BLANK_LINES_AFTER_PACKAGE" value="1"/>
+    <option name="BLANK_LINES_BEFORE_IMPORTS" value="1"/>
+    <option name="BLANK_LINES_AFTER_IMPORTS" value="1"/>
+    <option name="BLANK_LINES_AROUND_METHOD" value="1"/>
+
+    <!-- Braces -->
+
+    <option name="BRACE_STYLE" value="1"/>
+    <option name="CLASS_BRACE_STYLE" value="1"/>
+    <option name="METHOD_BRACE_STYLE" value="1"/>
+    <option name="LAMBDA_BRACE_STYLE" value="1"/>
+
+    <option name="ELSE_ON_NEW_LINE" value="false"/>
+    <option name="CATCH_ON_NEW_LINE" value="false"/>
+    <option name="FINALLY_ON_NEW_LINE" value="false"/>
+    <option name="WHILE_ON_NEW_LINE" value="false"/>
+
+    <option name="KEEP_CONTROL_STATEMENT_IN_ONE_LINE" value="false"/>
+    <option name="KEEP_SIMPLE_BLOCKS_IN_ONE_LINE" value="false"/>
+    <option name="KEEP_SIMPLE_METHODS_IN_ONE_LINE" value="false"/>
+    <option name="KEEP_SIMPLE_CLASSES_IN_ONE_LINE" value="false"/>
+
+    <!-- Wrapping -->
+
+    <option name="KEEP_LINE_BREAKS" value="true"/>
+    <option name="ALIGN_MULTILINE_PARAMETERS" value="false"/>
+    <option name="ALIGN_MULTILINE_PARAMETERS_IN_CALLS" value="false"/>
+    <option name="ALIGN_MULTILINE_BINARY_OPERATION" value="false"/>
+    <option name="ALIGN_MULTILINE_CHAINED_METHODS" value="false"/>
+
+    <option name="CALL_PARAMETERS_WRAP" value="1"/>
+    <option name="METHOD_PARAMETERS_WRAP" value="1"/>
+    <option name="EXTENDS_LIST_WRAP" value="1"/>
+    <option name="METHOD_CALL_CHAIN_WRAP" value="1"/>
+    <option name="THROWS_LIST_WRAP" value="1"/>
+    <option name="EXTENDS_KEYWORD_WRAP" value="1"/>
+    <option name="BINARY_OPERATION_WRAP" value="1"/>
+    <option name="TERNARY_OPERATION_WRAP" value="1"/>
+    <option name="ARRAY_INITIALIZER_WRAP" value="1"/>
+    <option name="BINARY_OPERATION_SIGN_ON_NEXT_LINE" value="true"/>
+
+    <!-- Whitespace -->
+
+    <option name="SPACE_AFTER_TYPE_CAST" value="false"/>
+    <option name="SPACE_BEFORE_ARRAY_INITIALIZER_LBRACE" value="true"/>
+    <option name="SPACE_BEFORE_METHOD_PARENTHESES" value="false"/>
+    <option name="SPACE_BEFORE_METHOD_CALL_PARENTHESES" value="false"/>
+    <option name="SPACE_BEFORE_IF_PARENTHESES" value="true"/>
+    <option name="SPACE_BEFORE_FOR_PARENTHESES" value="true"/>
+    <option name="SPACE_BEFORE_WHILE_PARENTHESES" value="true"/>
+    <option name="SPACE_BEFORE_SWITCH_PARENTHESES" value="true"/>
+    <option name="SPACE_BEFORE_CATCH_PARENTHESES" value="true"/>
+
+    <!-- Comments -->
+
+    <option name="LINE_COMMENT_AT_FIRST_COLUMN" value="false"/>
+    <option name="LINE_COMMENT_ADD_SPACE" value="true"/>
+    <option name="KEEP_FIRST_COLUMN_COMMENT" value="false"/>
+
     <indentOptions>
-      <option name="CONTINUATION_INDENT_SIZE" value="4" />
-      <option name="USE_TAB_CHARACTER" value="true" />
+      <option name="INDENT_SIZE" value="4"/>
+      <option name="TAB_SIZE" value="4"/>
+      <option name="CONTINUATION_INDENT_SIZE" value="4"/>
+      <option name="USE_TAB_CHARACTER" value="false"/>
+      <option name="SMART_TABS" value="false"/>
     </indentOptions>
+
   </codeStyleSettings>
+
 </code_scheme>

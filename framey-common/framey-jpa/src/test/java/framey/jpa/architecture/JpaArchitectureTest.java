@@ -11,7 +11,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 class JpaArchitectureTest {
 
     @ArchTest
-    static final ArchRule jpaIsIndependent = noClasses()
+    static final ArchRule JPA_IS_INDEPENDENT = noClasses()
             .that().resideInAPackage("framey.jpa..")
             .should().dependOnClassesThat().resideInAnyPackage(
                     "framey.member..",

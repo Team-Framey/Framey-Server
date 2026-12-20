@@ -114,8 +114,6 @@ subprojects {
 	tasks.withType(Test).configureEach {
 		useJUnitPlatform()
 		finalizedBy tasks.named('jacocoTestReport')
-
-		// 테스트 인프라 접속 기본값 (docker-compose.test.yaml). 외부 env가 있으면 그 값이 우선한다.
 		environment 'TEST_DB_URL',
 				System.getenv('TEST_DB_URL') ?: 'jdbc:postgresql://localhost:5434/framey_test'
 		environment 'TEST_DB_USER', System.getenv('TEST_DB_USER') ?: 'test'
@@ -197,5 +195,6 @@ sonar {
 				rootProject.layout.buildDirectory.file(
                         'reports/jacoco/testCodeCoverageReport/testCodeCoverageReport.xml'
                 ).get().asFile.absolutePath
+		property 'sonar.exclusions', '.github/**,framey-infrastructure/**,.githooks/**'
 	}
 }

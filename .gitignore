@@ -38,7 +38,8 @@ bin/
 .env.*
 !.env.example
 ### env 폴더 추적 제외 ###
-framey-env/
+framey-env/*
+!framey-env/*.env.example
 
 ### OS ###
 .DS_Store
@@ -56,3 +57,9 @@ logs/
 .claude/settings.local.json
 .mcp.json
 .sonar
+
+__pycache__/
+*.py[cod]
+
+### dispatcher가 롤백용으로 임시 생성하는 이전 Compose ###
+framey-infrastructure/docker/dev/.docker-compose-previous.yml

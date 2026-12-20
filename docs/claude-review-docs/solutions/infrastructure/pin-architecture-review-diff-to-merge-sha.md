@@ -18,7 +18,7 @@ Claude 아키텍처 분석에서 체크아웃된 소스와 분석에 쓴 diff가
 
 ## 원인
 
-`.github/workflows/claude-architecture-review.yaml`의 `PR Changes` 단계가 입력을 두 가지 방식으로 가져왔다.
+`.github/workflows/ai-architecture-review.yml`의 `PR Changes` 단계가 입력을 두 가지 방식으로 가져왔다.
 
 - 소스: `actions/checkout`의 `ref: ${{ env.MERGE_SHA }}`로 병합 커밋에 고정
 - diff와 변경 파일: `gh pr diff "$PR_NUMBER"`, `gh api "repos/$REPO/pulls/$PR_NUMBER/files"`

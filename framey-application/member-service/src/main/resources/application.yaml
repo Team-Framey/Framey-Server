@@ -2,6 +2,9 @@ spring:
   application:
     name: member-service
 
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+
   profiles:
     default: local
 
@@ -68,6 +71,7 @@ framey:
         max-batches: 10
 
 server:
+  shutdown: graceful
   port: 8081
 
 springdoc:

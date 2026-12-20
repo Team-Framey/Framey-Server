@@ -6,7 +6,7 @@
 
 ## 문제
 
-`.github/workflows/claude-architecture-review.yaml`은 `merge_commit_sha`(`MERGE_SHA`)를 체크아웃하지만,
+`.github/workflows/ai-architecture-review.yml`은 `merge_commit_sha`(`MERGE_SHA`)를 체크아웃하지만,
 분석 입력인 diff와 변경 파일 목록은 `gh pr diff "$PR_NUMBER"`와 `gh api repos/$REPO/pulls/$PR_NUMBER/files`로 가져왔다.
 두 API는 호출 시점의 PR head 기준이므로, 체크아웃 이후 새 push가 도착하면 소스는 H0(병합 커밋), diff는 H1을 설명하게 된다.
 
@@ -21,7 +21,7 @@ Issue의 두 가지 방법을 함께 적용해 입력 전체를 같은 SHA 범�
 
 ## 변경 범위
 
-- `.github/workflows/claude-architecture-review.yaml`의 `PR Changes` 단계
+- `.github/workflows/ai-architecture-review.yml`의 `PR Changes` 단계
 - 재발 방지 규칙을 `CLAUDE.md`의 "Claude Architecture Review" 섹션에 반영
 
 ## 확인 필요

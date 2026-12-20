@@ -1,34 +1,62 @@
-# 빌드 산출물
-build/
-out/
-**/build/
-**/out/
-!**/src/**/out/
+# Build
+**/build
+**/out
+!**/src/**/out
 
 # Gradle
-.gradle/
+**/.gradle
 
 # IDE
-.idea/
-*.iml
+**/.idea
+**/*.iml
 
 # Git
 .git
 .gitignore
+.gitattributes
 
 # OS
-.DS_Store
+**/.DS_Store
 
-# 환경변수 파일 제외
+# Environment
 framey-env/
+**/.env
+**/.env.*
+**/*.env
 
-# Spring Boot 로컬 설정 제외
+# Spring Boot Local
 **/application-local.yml
 **/application-local.yaml
 
-# 빌드에 불필요한 파일
-*.pem
-*.md
+# Credentials
+**/*.pem
+**/*.key
+**/*.p12
+**/*.jks
+**/*.pfx
+
+# Documentation
+**/*.md
 docs/
-.claude/settings.local.json
+
+# Logs
+**/logs
+**/*.log
+
+# Python
+**/__pycache__
+**/*.py[cod]
+
+# Infrastructure
+framey-infrastructure/
+
+# Development Tools
+.githooks/
+.claude/
 .mcp.json
+
+# GitHub
+.github/workflows/
+.github/scripts/ai/
+.github/scripts/cd/
+.github/scripts/repository/

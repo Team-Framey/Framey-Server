@@ -1,0 +1,61 @@
+name: framey-test
+
+services:
+  postgres:
+    image: postgres:16-alpine@sha256:32d89e53fae4fdd5b1dfc4d5b3bab30ddc63bc11828467ac89f80e4fcb9ae585
+    container_name: framey-test-postgres
+
+    ports:
+      - "127.0.0.1:5434:5432"
+
+    environment:
+      POSTGRES_DB: ${TEST_DB_NAME:?TEST_DB_NAME is required}
+      POSTGRES_USER: ${TEST_DB_USER:?TEST_DB_USER is required}
+      POSTGRES_PASSWORD: ${TEST_DB_PASSWORD:?TEST_DB_PASSWORD is required}
+
+    volumes:
+      - framey-test-postgres-data:/var/lib/postgresql/data
+
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "PGPASSWORD=\"$${POSTGRES_PASSWORD}\" psql -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\" -c 'SELECT 1' >/dev/null"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine@sha256:606d8c0d6b3c18d1da9afc53bc7cdb2a8d5486df91b5a9830e9e07626c9ae281
+    container_name: framey-test-rabbitmq
+    hostname: rabbitmq
+
+    ports:
+      - "127.0.0.1:5673:5672"
+      - "127.0.0.1:15673:15672"
+
+    environment:
+      RABBITMQ_DEFAULT_USER: ${TEST_RABBITMQ_USER:?TEST_RABBITMQ_USER is required}
+      RABBITMQ_DEFAULT_PASS: ${TEST_RABBITMQ_PASSWORD:?TEST_RABBITMQ_PASSWORD is required}
+
+    volumes:
+      - framey-test-rabbitmq-data:/var/lib/rabbitmq
+
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "rabbitmq-diagnostics",
+          "-q",
+          "check_running"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+volumes:
+  framey-test-postgres-data:
+  framey-test-rabbitmq-data:

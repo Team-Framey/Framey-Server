@@ -2,6 +2,9 @@ spring:
   application:
     name: collage-service
 
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+
   profiles:
     default: local
 
@@ -25,6 +28,7 @@ spring:
         default_batch_fetch_size: 100
 
 server:
+  shutdown: graceful
   port: 8082
 
 springdoc:

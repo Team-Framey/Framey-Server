@@ -15,7 +15,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 class MessagingArchitectureTest {
 
     @ArchTest
-    static final ArchRule messagingIsIndependentOfServices = noClasses()
+    static final ArchRule MESSAGING_IS_INDEPENDENT_OF_SERVICES = noClasses()
             .that().resideInAPackage("framey.messaging..")
             .should().dependOnClassesThat().resideInAnyPackage(
                     "framey.member..",
@@ -27,7 +27,7 @@ class MessagingArchitectureTest {
             .because("Messaging은 개별 서비스에 독립적인 공통 모듈이다.");
 
     @ArchTest
-    static final ArchRule applicationDoesNotDependOnOuterLayers = noClasses()
+    static final ArchRule APPLICATION_DOES_NOT_DEPEND_ON_OUTER_LAYERS = noClasses()
             .that().resideInAPackage("framey.messaging.application..")
             .should().dependOnClassesThat().resideInAnyPackage(
                     "framey.messaging.infrastructure..",
@@ -36,7 +36,7 @@ class MessagingArchitectureTest {
             .because("Application은 Port를 통해 외부 구현체에 접근한다.");
 
     @ArchTest
-    static final ArchRule domainDoesNotDependOnOuterLayers = noClasses()
+    static final ArchRule DOMAIN_DOES_NOT_DEPEND_ON_OUTER_LAYERS = noClasses()
             .that().resideInAPackage("framey.messaging.domain..")
             .should().dependOnClassesThat().resideInAnyPackage(
                     "framey.messaging.application..",
@@ -46,7 +46,7 @@ class MessagingArchitectureTest {
             .because("Domain은 외부 계층에 의존하지 않는다.");
 
     @ArchTest
-    static final ArchRule coreDoesNotDependOnRabbitMq = noClasses()
+    static final ArchRule CORE_DOES_NOT_DEPEND_ON_RABBIT_MQ = noClasses()
             .that().resideInAnyPackage(
                     "framey.messaging.domain..",
                     "framey.messaging.application.."
@@ -58,14 +58,14 @@ class MessagingArchitectureTest {
             .because("메시지 브로커에 대한 의존성은 Infrastructure에서 관리한다.");
 
     @ArchTest
-    static final ArchRule scheduledMethodsBelongToSchedulers = methods()
+    static final ArchRule SCHEDULED_METHODS_BELONG_TO_SCHEDULERS = methods()
             .that().areAnnotatedWith("org.springframework.scheduling.annotation.Scheduled")
             .or().areAnnotatedWith("org.springframework.scheduling.annotation.Schedules")
             .should().beDeclaredInClassesThat().resideInAPackage("..infrastructure.scheduler..")
             .allowEmptyShould(true);
 
     @ArchTest
-    static final ArchRule applicationDoesNotDependOnPersistenceOrMessagingTechnology = noClasses()
+    static final ArchRule APPLICATION_DOES_NOT_DEPEND_ON_PERSISTENCE_OR_MESSAGING_TECHNOLOGY = noClasses()
             .that().resideInAPackage("..application..")
             .should().dependOnClassesThat().resideInAnyPackage(
                     "jakarta.persistence..",

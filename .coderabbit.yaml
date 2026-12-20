@@ -1,109 +1,130 @@
 language: ko-KR
-early_access: true
+early_access: false
 enable_free_tier: true
 
 reviews:
   profile: chill
-  request_changes_workflow: true
+  request_changes_workflow: false
 
-  # PR 전체 변경 사항 요약
   high_level_summary: true
   high_level_summary_in_walkthrough: false
-
-  #PR 본문에 요약 삽입
   high_level_summary_placeholder: '@coderabbitai 요약'
 
-  #PR 요약 내용 — 핵심만 간결하게, 상세 설명은 생략
   high_level_summary_instructions: |
-    PR의 변경 사항을 분석하여 한국어로 "핵심만" 요약해주세요.
-    아래 3개 섹션 형식만 사용하고, 그 외 섹션·배경 설명·구현 세부사항은 작성하지 않습니다.
+    PR의 실제 변경 사항을 근거로 한국어로 핵심만 요약해주세요.
+    아래 섹션만 사용하며 변경 사항이 없는 섹션은 생략합니다.
 
     ### New Features
-    - 새롭게 추가된 기능/API 중 핵심만 (최대 3개)
+    - 새롭게 추가된 기능 또는 API (최대 3개)
 
     ### Bug Fixes / Changes
-    - 버그 수정, 기존 로직 변경, 성능 개선 중 핵심만 (최대 3개)
+    - 버그 수정, 기존 동작 변경, 성능 개선 (최대 3개)
 
     ### Tests
-    - 추가되거나 수정된 테스트 중 핵심만 (최대 2개)
+    - 추가되거나 수정된 테스트 (최대 2개)
 
     작성 규칙:
-      - 실제 코드 변경 사항을 근거로 작성합니다.
-      - 변경 사항이 없는 섹션은 통째로 생략합니다.
-      - 각 항목은 한 줄, 한 문장으로만 작성합니다 (부연 설명·쉼표로 여러 내용 나열 금지).
-      - 섹션당 bullet 개수 제한을 넘기지 않습니다 — 넘치면 가장 핵심적인 변경만 선택합니다.
-      - 구현 세부 사항(클래스/메서드명, 코드 레벨 설명)은 쓰지 않고 기능·동작의 변화만 설명합니다.
-      - Redis, SSE, RabbitMQ 등 핵심 기술만 필요한 경우에 한해 언급합니다.
-      - 확인되지 않은 기능이나 테스트는 작성하지 않습니다.
-      - 인사말, 배경 설명, 마무리 문장은 작성하지 않습니다.
+    - 각 항목은 한 줄, 한 문장으로 작성합니다.
+    - 구현 세부사항보다 기능과 동작의 변화를 설명합니다.
+    - 확인되지 않은 변경 사항이나 테스트 결과는 작성하지 않습니다.
+    - 단순 파일 이동, 포맷팅 변경은 핵심 변경이 아닌 경우 생략합니다.
+    - 인사말, 배경 설명, 마무리 문장은 작성하지 않습니다.
 
   poem: false
   review_status: true
   collapse_walkthrough: true
   sequence_diagrams: false
   changed_files_summary: false
-
-  #pr 닫히면 리뷰 중단
   abort_on_close: true
 
-  #자동 리뷰 활성화
   auto_review:
     enabled: true
-    auto_incremental_review: true #변경부분만
+    auto_incremental_review: true
     base_branches:
       - dev
       - main
 
-  # CodeRabbit 역할: PR 단계 코드/설정 파일 정확성 1차 점검.
-  # 설계 의도·아키텍처 판단(Claude), 버그/취약점 게이트(SonarCloud)는 담당하지 않음
+  path_filters:
+    - '!.claude/reports/**'
+    - '!**/*.lock'
+    - '!gradle/wrapper/**'
+    - '!**/build/**'
+    - '!**/generated/**'
+    - '!**/*.{png,jpg,jpeg,gif,webp,ico,svg,pdf,jar,zip}'
+    - '!docs/**'
+    - '!framey-env/**'
+    - '!.sonar/**'
+    - '!framey-common/checkstyle/naver-*-formatter.xml'
+    - '!framey-infrastructure/tests/**'
+    - '!framey-infrastructure/swagger-dev/**'
+
+  # 역할 분담: CodeRabbit은 PR 단계에서 변경분의 구현 정확성·보안·주석 위생
+  # 정적 분석 게이트는 SonarCloud, 기계적 구조 규칙은 ArchUnit·Checkstyle,
+  # 설계 의도·아키텍처 판단은 병합 후 Claude가 맡으므로 여기서 다루지 않음
+  path_instructions:
+
+    - path: '**/*.java'
+      instructions: |
+        구현 정확성만 검토한다.
+        - 명백한 런타임 오류, 잘못된 조건, null 처리 누락
+        - 예외 처리·리소스 정리 누락, 데이터 유실, 중복 처리, 동시성·멱등성 문제
+        - 인증·인가 누락, 민감정보 노출
+        - 변경된 동작에 대한 핵심 테스트 누락
+        - 코드를 되풀이하는 주석과 변경 이력 주석, 담당자·Issue 없는 TODO/FIXME (이유·제약을 설명하는 주석은 유지)
+        스타일은 Checkstyle, 미사용 선언은 SonarCloud, 설계 방향은 Claude의 몫이므로 지적하지 않는다.
+        근거가 있는 문제만 지적하고 개인 선호를 필수 수정으로 요구하지 않는다.
+
+    - path: '**/*.sql'
+      instructions: |
+        Flyway 마이그레이션의 데이터 안전성을 검토한다.
+        - 기존 데이터 유실, 제약 추가 시 기존 데이터 영향, 대량 변경·잠금
+        - 이미 적용된 마이그레이션 파일의 수정 여부
+
+    - path: '.github/workflows/**'
+      instructions: |
+        GitHub Actions 실행 정확성과 보안을 검토한다.
+        - permissions 최소 권한, 시크릿 노출, 외부 입력의 셸 보간
+        - 외부 액션의 커밋 SHA 고정, PR 코드와 신뢰 코드의 분리
+        - job 간 outputs 전달, 실패 처리, 배포·검증 우회 가능성
+
+    - path: '{.github/scripts/**,.githooks/**,framey-infrastructure/scripts/**}'
+      instructions: |
+        자동화 스크립트의 실행 정확성을 검토한다.
+        - 종료 코드와 실패 전파, 외부 입력 검증, 임시 파일 정리
+        - 동시 실행·재시도, stdout 데이터와 stderr 로그 분리, 시크릿 노출
+        - Git Hook은 macOS 기본 Bash 3.2 호환성과 공백 경로 처리
+
+    - path: 'framey-infrastructure/{docker,nginx,swagger-dev}/**'
+      instructions: |
+        인프라 설정의 정확성을 검토한다.
+        - Compose 의존성·포트·볼륨, Health Check, 외부 공개 범위, 시크릿 노출
+
+    - path: '{CLAUDE.md,COMPOUND_ENGINEERING.md,.claude/**}'
+      instructions: |
+        AI 지침 문서의 사실 정확성만 확인한다.
+        - 문서가 가리키는 경로·명령어가 실제 저장소와 일치하는지, 규칙 간 모순이 없는지
+        설계 방향 자체는 재판단하지 않는다.
+
   tools:
-    # 스크립트/빌드 산출물 코드 정확성
+
     shellcheck:
-      enabled: true               # .githooks, deploy 스크립트 등 shell 문법/오류
-    hadolint:
-      enabled: true               # member-service 등 Dockerfile
-
-    #  설정 파일 구조·보안 검사
-    yamllint:
-      enabled: true               # application-*.yaml, workflows
-    checkov:
-      enabled: true               # docker-compose, nginx, workflows 검사
-    gitleaks:
-      enabled: true               # 시크릿 하드코딩 탐지 — env 설정
-
-    # 문서 포맷 (내용 품질/문법은 범위 밖)
-    markdownlint:
       enabled: true
 
-    # 기존 CI 결과 통합 표시 (중복 실행 아님)
+    hadolint:
+      enabled: true
+
+    gitleaks:
+      enabled: true
+
     github-checks:
       enabled: true
       timeout_ms: 90000
 
-    # 프로젝트 전용 패턴 룰 — rule_dirs 정의 전까지는 essential_rules만 적용
-    ast-grep:
-      packages: []
-      rule_dirs: []
-      util_dirs: []
-      essential_rules: true
-
-    # 자연어 문법 검사는 코드 정확성 범위 밖이자 한국어 PR에서 오탐이 많아 비활성화
-    languagetool:
+    yamllint:
       enabled: false
 
-    #무관한 언어
-    detekt:
-      enabled: false
-    ruff:
-      enabled: false
-    swiftlint:
-      enabled: false
-    phpstan:
-      enabled: false
-    golangci-lint:
-      enabled: false
-    biome:
+    checkov:
       enabled: false
 
-chat:
-  auto_reply: true
+    markdownlint:
+      enabled: false

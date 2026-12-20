@@ -26,7 +26,7 @@ PR #8은 Claude 아키텍처 리뷰 워크플로우의 문제를 수정하고, G
    - 분석 결과 검증 로직 강화 (스키마 검증, 파일 변경 검사)
    - Artifact 처리 개선
 
-3. **.github/scripts/publish-issues.sh** (53줄 추가, 148줄 삭제)
+3. **.github/scripts/review/publish-issues.sh** (53줄 추가, 148줄 삭제)
    - Issue 제목 정규화 추가 (60자 이내, 줄바꿈 제거, 중복 접두사 제거)
    - Severity 라벨 자동 생성 로직 제거
    - SHA 기반 occurrence 처리로 재실행 중복 방지
@@ -44,7 +44,7 @@ PR #8은 Claude 아키텍처 리뷰 워크플로우의 문제를 수정하고, G
 6. **.github/pull_request_template.md**
    - 경로 수정: `docs/plans`, `docs/solutions` → `docs/claude-review-docs/plans`, `docs/claude-review-docs/solutions`
 
-7. **.github/scripts/update-compound-badge.sh**, **.github/scripts/verify-compound.sh**
+7. **.github/scripts/compound/update-compound-badge.sh**, **.github/scripts/compound/verify-compound.sh**
    - 메시지 개선 및 한국어화
 
 ## 영향 범위

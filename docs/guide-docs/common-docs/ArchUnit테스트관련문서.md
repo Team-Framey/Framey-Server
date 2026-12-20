@@ -52,7 +52,7 @@ Spring 트랜잭션 추상화(`@Transactional`, `TransactionOperations`)는 허�
 - 분석 범위는 서비스의 `framey.member`, `framey.collage`, `framey.archive` 또는 공통 모듈의 `framey.messaging`, `framey.jpa`로 한정한다.
 - `@AnalyzeClasses`에 `ImportOption.DoNotIncludeTests.class`를 지정해 테스트 fixture·mock 의존이 운영 규칙 검사에 섞이지 않게 한다.
 - 패키지 패턴은 실제 구조를 따른다. 소스 루트는 `{모듈}/src/main/java`이며 서비스 테스트는 `src/test/java/framey/{domain}/architecture`에 둔다.
-- `@ArchTest static final ArchRule`로 규칙을 등록한다. 클래스 선택은 `noClasses()`/`classes()`, 메서드 어노테이션 규칙은 `methods()`를 사용한다.
+- `@ArchTest static final ArchRule`로 규칙을 등록하며 필드 이름은 Checkstyle `ConstantName`에 따라 UPPER_SNAKE로 쓴다. 클래스 선택은 `noClasses()`/`classes()`, 메서드 어노테이션 규칙은 `methods()`를 사용한다.
 - 아직 대상 클래스가 없어도 되는 패키지는 `.allowEmptyShould(true)`를 지정한다. 실제 대상이 누락된 것을 감추는 용도로 쓰지 않는다.
 - JUnit 테스트 메서드에는 한국어 `@DisplayName`을 작성한다. 필드형 `@ArchTest`에는 JUnit `@DisplayName`을 붙일 수 없으므로 의미 있는 필드명과 `because`/`as`로 설명한다.
 - 새 규칙은 정상 코드에서 통과하는지뿐 아니라 위반 사례가 실제로 실패하는지도 확인하는 것을 권장한다.
@@ -63,7 +63,7 @@ Spring 트랜잭션 추상화(`@Transactional`, `TransactionOperations`)는 허�
 
 ```java
 @ArchTest
-static final ArchRule scheduledMethodsBelongToSchedulers = methods()
+static final ArchRule SCHEDULED_METHODS_BELONG_TO_SCHEDULERS = methods()
         .that().areAnnotatedWith("org.springframework.scheduling.annotation.Scheduled")
         .or().areAnnotatedWith("org.springframework.scheduling.annotation.Schedules")
         .should().beDeclaredInClassesThat().resideInAPackage("..infrastructure.scheduler..")
@@ -87,7 +87,7 @@ ArchUnit 자체는 Spring 컨텍스트나 DB·RabbitMQ를 사용하지 않는다
 
 ## CI와 다른 품질 도구
 
-PR CI(`.github/workflows/pr-ci.yaml`)의 `./gradlew clean build --no-daemon`이 일반 테스트·통합 테스트·ArchUnit·Checkstyle을 실행한다. 규칙 위반은 테스트 실패이며 CI를 차단한다. 문서에 규칙을 쓰는 것만으로 자동 검증되지는 않으므로 실제 `@ArchTest`도 함께 유지해야 한다.
+PR CI(`.github/workflows/ci.yml`)의 `./gradlew clean build --no-daemon`이 일반 테스트·통합 테스트·ArchUnit·Checkstyle을 실행한다. 규칙 위반은 테스트 실패이며 CI를 차단한다. 문서에 규칙을 쓰는 것만으로 자동 검증되지는 않으므로 실제 `@ArchTest`도 함께 유지해야 한다.
 
 | 도구 | 역할 |
 |---|---|
