@@ -1,0 +1,50 @@
+name: framey-dev-rabbitmq
+
+x-rabbitmq-limits: &rabbitmq-limits
+  mem_limit: ${DEV_RABBITMQ_MEMORY_LIMIT:-512m}
+  pids_limit: 512
+
+services:
+  rabbitmq:
+    image: rabbitmq:3-management-alpine@sha256:606d8c0d6b3c18d1da9afc53bc7cdb2a8d5486df91b5a9830e9e07626c9ae281
+    container_name: framey-dev-rabbitmq
+    hostname: rabbitmq
+    restart: unless-stopped
+    <<: *rabbitmq-limits
+    stop_grace_period: 60s
+    security_opt:
+      - no-new-privileges:true
+
+    logging:
+      driver: local
+      options:
+        max-size: '10m'
+        max-file: '5'
+
+    environment:
+      RABBITMQ_DEFAULT_USER: ${DEV_RABBITMQ_USER:?DEV_RABBITMQ_USER is required}
+      RABBITMQ_DEFAULT_PASS: ${DEV_RABBITMQ_PASSWORD:?DEV_RABBITMQ_PASSWORD is required}
+
+    volumes:
+      - framey-rabbitmq-data:/var/lib/rabbitmq
+
+    ports:
+      - "127.0.0.1:15672:15672"
+
+    networks:
+      - framey-dev
+
+    healthcheck:
+      test: [ "CMD-SHELL", "rabbitmq-diagnostics -q check_running && rabbitmq-diagnostics -q check_port_connectivity" ]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  framey-rabbitmq-data:
+
+networks:
+  framey-dev:
+    external: true
+    name: framey-dev

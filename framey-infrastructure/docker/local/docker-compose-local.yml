@@ -2,11 +2,11 @@ name: framey-local
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:32d89e53fae4fdd5b1dfc4d5b3bab30ddc63bc11828467ac89f80e4fcb9ae585
     container_name: framey-local-postgres
 
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
 
     environment:
       POSTGRES_DB: ${LOCAL_DB_NAME}
@@ -28,12 +28,12 @@ services:
       start_period: 10s
 
   rabbitmq:
-    image: rabbitmq:3-management-alpine
+    image: rabbitmq:3-management-alpine@sha256:606d8c0d6b3c18d1da9afc53bc7cdb2a8d5486df91b5a9830e9e07626c9ae281
     container_name: framey-local-rabbitmq
     hostname: rabbitmq
     ports:
-      - "5672:5672"
-      - "15672:15672"
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
 
     environment:
       RABBITMQ_DEFAULT_USER: ${LOCAL_RABBITMQ_USER}
