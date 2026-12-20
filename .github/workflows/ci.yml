@@ -1,0 +1,226 @@
+name: CI on Pull Request
+
+on:
+  workflow_call:
+    secrets:
+      SONAR_TOKEN:
+        required: true
+
+  pull_request:
+    branches: [dev, main]
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: pr-ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: 애플리케이션 검증
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+      pull-requests: write
+      checks: write
+
+    env:
+      TEST_DB_URL: jdbc:postgresql://127.0.0.1:5432/framey_test
+      TEST_DB_USER: test
+      TEST_DB_PASSWORD: test12345
+
+      TEST_RABBITMQ_HOST: 127.0.0.1
+      TEST_RABBITMQ_PORT: '5673'
+      TEST_RABBITMQ_USER: test
+      TEST_RABBITMQ_PASSWORD: test12345
+
+    services:
+      postgres:
+        image: postgres:16-alpine@sha256:32d89e53fae4fdd5b1dfc4d5b3bab30ddc63bc11828467ac89f80e4fcb9ae585
+
+        env:
+          POSTGRES_DB: framey_test
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test12345
+
+        ports:
+          - 5432:5432
+
+        options: >-
+          --health-cmd "PGPASSWORD=test12345 psql -h 127.0.0.1 -U test -d framey_test -c 'SELECT 1' >/dev/null"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+          --health-start-period 10s
+
+      rabbitmq:
+        image: rabbitmq:3-management-alpine@sha256:606d8c0d6b3c18d1da9afc53bc7cdb2a8d5486df91b5a9830e9e07626c9ae281
+
+        env:
+          RABBITMQ_DEFAULT_USER: test
+          RABBITMQ_DEFAULT_PASS: test12345
+
+        ports:
+          - 5673:5672
+
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q check_running"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+          --health-start-period 20s
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          cache-read-only: >-
+            ${{
+              github.event_name == 'pull_request' &&
+              (
+                github.event.pull_request.head.repo.full_name != github.repository ||
+                github.actor == 'dependabot[bot]'
+              )
+            }}
+
+      - name: 프로젝트 빌드 및 테스트
+        run: |
+          bash .github/scripts/ci/gradle-with-retry.sh \
+            build testCodeCoverageReport
+
+      - name: SonarCloud 코드 품질 검증
+        if: >-
+          ${{
+            github.event_name != 'pull_request' ||
+            (
+              github.event.pull_request.head.repo.full_name == github.repository &&
+              github.actor != 'dependabot[bot]'
+            )
+          }}
+
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: https://sonarcloud.io
+          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
+          SONAR_ORGANIZATION: team-framey
+
+        run: |
+          : "${SONAR_TOKEN:?SONAR_TOKEN is required}"
+          : "${SONAR_PROJECT_KEY:?SONAR_PROJECT_KEY is required}"
+
+          echo "코드 품질 및 테스트 커버리지 분석 시작"
+
+          bash .github/scripts/ci/gradle-with-retry.sh sonar \
+            -Dsonar.qualitygate.wait=true
+
+          echo "✅ SonarCloud Quality Gate 통과"
+
+      - name: 테스트 결과 게시
+        if: >-
+          ${{
+            !cancelled() &&
+            github.event_name == 'pull_request' &&
+            github.event.pull_request.head.repo.full_name == github.repository &&
+            github.actor != 'dependabot[bot]'
+          }}
+
+        uses: EnricoMi/publish-unit-test-result-action@da5b7be67623cd59bbbd1a0ce4f022050a55605f
+        with:
+          files: '**/build/test-results/**/*.xml'
+          check_name: Test Results
+          comment_title: 테스트 결과
+          comment_mode: always
+
+  docker-build:
+    name: Docker 이미지 빌드 (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [member, collage, archive]
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Docker Buildx 환경 구성
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
+
+      - name: Docker 이미지 빌드 검증
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
+        with:
+          context: .
+          file: framey-application/${{ matrix.service }}-service/Dockerfile
+          push: false
+          tags: framey-${{ matrix.service }}:ci
+          cache-from: type=gha,scope=ci-${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=ci-${{ matrix.service }},ignore-error=true
+
+  infrastructure:
+    name: 인프라 검증
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: 인프라 회귀 테스트
+        run: python3 -B .github/scripts/ci/run-infrastructure-tests.py
+
+      - name: Shell 스크립트 문법 검증
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        run: bash .github/scripts/ci/check-shell-syntax.sh
+
+  required:
+    name: CI Required
+    if: ${{ always() }}
+    needs: [build, docker-build, infrastructure]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: 전체 CI 검증 결과 확인
+        env:
+          BUILD_RESULT: ${{ needs.build.result }}
+          DOCKER_RESULT: ${{ needs.docker-build.result }}
+          INFRA_RESULT: ${{ needs.infrastructure.result }}
+
+        run: |
+          echo "전체 CI 검증 결과"
+          echo ""
+          echo "애플리케이션 검증: $BUILD_RESULT"
+          echo "Docker 이미지 빌드: $DOCKER_RESULT"
+          echo "인프라 검증: $INFRA_RESULT"
+          echo ""
+
+          if [[ "$BUILD_RESULT" != success ||
+                "$DOCKER_RESULT" != success ||
+                "$INFRA_RESULT" != success ]]; then
+            echo "::error::필수 CI 검증을 통과하지 못했습니다."
+            exit 1
+          fi
+
+          echo "✅ FRAMEY CI 검증 통과"

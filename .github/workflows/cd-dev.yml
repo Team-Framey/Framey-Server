@@ -1,0 +1,123 @@
+name: Deploy to Development Server
+
+on:
+  push:
+    branches: [dev]
+    paths-ignore:
+      - '.claude/reports/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dev-deploy
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: compile
+    uses: ./.github/workflows/ci.yml
+
+    permissions:
+      contents: read
+      pull-requests: write
+      checks: write
+
+    secrets: inherit
+
+  deploy:
+    name: deploy
+    needs: ci
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+
+    steps:
+      - id: gate
+        name: CI 결과 확인
+        env:
+          CI_RESULT: ${{ needs.ci.result }}
+        run: |
+          if [[ "$CI_RESULT" == success ]]; then
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "proceed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::CI 결과가 $CI_RESULT 이므로 배포하지 않습니다."
+          fi
+
+      - name: SSH 호스트 검증
+        if: ${{ steps.gate.outputs.proceed == 'true' }}
+        env:
+          FINGERPRINT: ${{ secrets.DEV_EC2_SSH_FINGERPRINT }}
+        run: |
+          echo "SSH Host Fingerprint 검증"
+
+          if [[ ! "$FINGERPRINT" =~ ^SHA256:[A-Za-z0-9+/]{43}$ ]]; then
+            echo "::error::DEV_EC2_SSH_FINGERPRINT must be a SHA256 SSH host fingerprint"
+            exit 1
+          fi
+
+          echo "✅ SSH Host Fingerprint 검증 완료"
+
+      - id: ssh
+        name: DEV 서버 배포
+        if: ${{ steps.gate.outputs.proceed == 'true' }}
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+
+        env:
+          DEPLOY_SHA: ${{ github.sha }}
+
+          DEV_HTTP_USER: ${{ secrets.DEV_HTTP_USER }}
+          DEV_HTTP_PASSWORD: ${{ secrets.DEV_HTTP_PASSWORD }}
+
+          DEV_DB_URL: ${{ secrets.DEV_DB_URL }}
+          DEV_DB_USER: ${{ secrets.DEV_DB_USER }}
+          DEV_DB_PASSWORD: ${{ secrets.DEV_DB_PASSWORD }}
+
+          DEV_RABBITMQ_HOST: ${{ vars.DEV_RABBITMQ_HOST }}
+          DEV_RABBITMQ_PORT: ${{ vars.DEV_RABBITMQ_PORT }}
+          DEV_RABBITMQ_USER: ${{ secrets.DEV_RABBITMQ_USER }}
+          DEV_RABBITMQ_PASSWORD: ${{ secrets.DEV_RABBITMQ_PASSWORD }}
+
+        with:
+          host: ${{ secrets.DEV_EC2_HOST }}
+          username: ${{ secrets.DEV_EC2_USER }}
+          key: ${{ secrets.DEV_EC2_SSH_KEY }}
+          fingerprint: ${{ secrets.DEV_EC2_SSH_FINGERPRINT }}
+
+          envs: DEPLOY_SHA,DEV_HTTP_USER,DEV_HTTP_PASSWORD,DEV_DB_URL,DEV_DB_USER,DEV_DB_PASSWORD,DEV_RABBITMQ_HOST,DEV_RABBITMQ_PORT,DEV_RABBITMQ_USER,DEV_RABBITMQ_PASSWORD
+
+          timeout: 30s
+          command_timeout: 60m
+
+          script: |
+            set -euo pipefail
+
+            echo "FRAMEY DEV 환경 배포 시작"
+            echo "배포 대상 커밋: ${DEPLOY_SHA}"
+
+            /opt/framey/bin/deploy-dispatch.sh "${DEPLOY_SHA}"
+
+            echo "✅ FRAMEY DEV 환경 배포 완료"
+
+      - name: 알림 스크립트 확보
+        if: ${{ always() }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          sparse-checkout: .github/scripts/cd
+          persist-credentials: false
+
+      - name: 배포 결과 알림
+        if: ${{ always() }}
+        continue-on-error: true
+        env:
+          CI_RESULT: ${{ needs.ci.result }}
+          DEPLOY_RESULT: ${{ steps.ssh.outcome }}
+          DISCORD_DEPLOY_WEBHOOK_URL: ${{ secrets.DISCORD_DEPLOY_WEBHOOK_URL }}
+        run: python3 .github/scripts/cd/notify-deploy.py
+
+      - name: 배포 차단 확인
+        if: ${{ steps.gate.outputs.proceed != 'true' }}
+        run: |
+          echo "::error::CI 검증을 통과하지 못해 배포하지 않았습니다."
+          exit 1
