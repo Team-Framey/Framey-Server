@@ -1,0 +1,63 @@
+version: 2
+
+updates:
+  # GitHub Actions 의존성 관리
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    # 검사 일정
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Seoul
+
+    open-pull-requests-limit: 5
+
+    groups:
+      github-actions:
+        patterns:
+          - '*'
+        update-types:
+          - minor
+          - patch
+
+  # Gradle 의존성 관리
+  - package-ecosystem: gradle
+    directory: /
+    target-branch: dev
+
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Seoul
+
+    open-pull-requests-limit: 5
+
+  # Docker 이미지 의존성 관리
+  - package-ecosystem: docker
+    directories:
+      - /framey-application/member-service
+      - /framey-application/collage-service
+      - /framey-application/archive-service
+      - /framey-infrastructure/swagger-dev
+      - /framey-infrastructure/docker/dev
+      - /framey-infrastructure/docker/local
+      - /framey-infrastructure/docker/test
+
+    target-branch: dev
+
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Seoul
+
+    open-pull-requests-limit: 5
+
+    groups:
+      docker-images:
+        patterns:
+          - '*'
+        group-by: dependency-name
