@@ -195,9 +195,6 @@ sonar {
 				rootProject.layout.buildDirectory.file(
                         'reports/jacoco/testCodeCoverageReport/testCodeCoverageReport.xml'
                 ).get().asFile.absolutePath
-
-		// CI·배포 자동화 스크립트(Python/Shell)는 JaCoCo 커버리지 대상이 아니며
-		// framey-infrastructure/tests 회귀 테스트로 검증하므로 Sonar 분석에서 제외한다.
 		property 'sonar.exclusions', '.github/**,framey-infrastructure/**,.githooks/**'
 	}
 }
