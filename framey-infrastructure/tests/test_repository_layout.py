@@ -16,9 +16,7 @@ EXPECTED_WORKFLOWS = {
 KEBAB = re.compile(r'^[a-z0-9]+(-[a-z0-9]+)*$')
 SNAKE = re.compile(r'^[a-z0-9]+(_[a-z0-9]+)*$')
 CONVENTION_ROOTS = ('.github', 'framey-infrastructure')
-# GitHub·도구가 이름을 고정한 파일은 컨벤션 검사에서 제외한다.
 FIXED_NAME_FILES = {'.github/pull_request_template.md', '.github/dependabot.yml'}
-# 파일명 변경 이전 커밋에서 이전 Compose를 찾는 호환 경로는 dispatcher에만 허용한다.
 LEGACY_REFERENCES = {'framey-infrastructure/docker/dev/docker-compose.dev.yaml'}
 PATH_PATTERN = re.compile(
     r'(?:\.github/(?:scripts|workflows)|framey-infrastructure/(?:scripts|nginx|systemd|swagger-dev|docker))'

@@ -80,7 +80,7 @@ class GradleRetryTest(unittest.TestCase):
     def execute(self, mode):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            script = root / '.github/scripts/ci/gradle-with-retry.sh'  # 스크립트 위치 기준으로 루트를 계산한다
+            script = root / '.github/scripts/ci/gradle-with-retry.sh'
             script.parent.mkdir(parents=True)
             shutil.copy(ROOT / '.github/scripts/ci/gradle-with-retry.sh', script)
             (root / 'gradlew').write_text('''#!/bin/bash

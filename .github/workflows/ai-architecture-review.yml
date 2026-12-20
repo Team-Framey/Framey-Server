@@ -10,7 +10,6 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # 문서·이미지만 바뀐 PR은 분석할 코드가 없으므로 AI 호출 비용을 쓰지 않는다.
   gate:
     name: Gate
     if: github.event.pull_request.merged == true
@@ -36,7 +35,6 @@ jobs:
         run: |
           set -euo pipefail
 
-          # prepare-analysis.py의 DOC_ONLY_PATTERNS와 같은 기준이다 (테스트가 일치를 검증한다).
           docs_regex='^(docs/.*|.*\.md|\.claude/reports/.*|.*\.(png|jpg|jpeg|gif|webp|svg))$'
 
           files=$(gh api "repos/$REPO/pulls/$PR_NUMBER/files" --paginate --jq '.[].filename')
@@ -74,7 +72,6 @@ jobs:
       MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
       REPO: ${{ github.repository }}
       SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
-      # 모델과 한도는 Repository Variable로 조정한다 (미설정이면 기본값)
       CLAUDE_MODEL: ${{ vars.CLAUDE_REVIEW_MODEL || 'claude-haiku-4-5' }}
       CLAUDE_MAX_TURNS: ${{ vars.CLAUDE_REVIEW_MAX_TURNS || '40' }}
       DIFF_MAX_BYTES: ${{ vars.CLAUDE_REVIEW_DIFF_MAX_BYTES || '200000' }}
@@ -116,7 +113,6 @@ jobs:
             exit 1
           fi
 
-          # 병합 직전의 base 브랜치 커밋. 분석 지침과 분석 스크립트의 신뢰 기준이다.
           ANALYSIS_BASE_SHA=$(git rev-parse "${MERGE_SHA}^1")
 
           echo "ANALYSIS_BASE_SHA=$ANALYSIS_BASE_SHA" >> "$GITHUB_ENV"
@@ -125,7 +121,6 @@ jobs:
           echo "신뢰 기준 SHA: $ANALYSIS_BASE_SHA"
           echo "분석 대상 SHA: $MERGE_SHA"
 
-      # 분석 스크립트와 지침은 PR이 바꿀 수 있는 병합 커밋이 아니라 base 커밋에서 가져온다.
       - name: Select Tools
         run: |
           set -euo pipefail
@@ -173,7 +168,6 @@ jobs:
           echo "변경 파일: $(jq 'length' .analysis/pr-files.json)개"
           echo "diff: $(jq -r '"포함 \(.included|length)개, 제외 \(.excluded|length)개, 잘림 \(.truncatedFiles|length)개, 한도 초과 생략 \(.omittedByLimit|length)개"' .analysis/diff-meta.json)"
 
-      # 지침은 base 커밋 기준이며 변경 파일에 관련 있는 부분만 담아 토큰을 줄인다.
       - name: Guidelines
         run: |
           set -euo pipefail
@@ -365,7 +359,6 @@ jobs:
 
           echo "기존 리뷰 이슈: $(jq 'length' .analysis/open-issues.json)개"
 
-      # PR head에서 실제로 실행된 CI 결과. 통과한 검증은 중복 지적하지 않고 실패는 근거로 쓴다.
       - name: CI Results
         env:
           GH_TOKEN: ${{ github.token }}
@@ -433,7 +426,6 @@ jobs:
             --max-turns ${{ env.CLAUDE_MAX_TURNS }}
             --allowedTools "Read,Grep,Glob,Write(.analysis/**),Edit(.analysis/**)"
 
-      # 존재하지 않는 파일이나 맞지 않는 라인을 가리키는 Issue는 게시하지 않는다.
       - name: Verify Evidence
         run: |
           set -euo pipefail

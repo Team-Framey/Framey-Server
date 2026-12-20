@@ -114,8 +114,6 @@ subprojects {
 	tasks.withType(Test).configureEach {
 		useJUnitPlatform()
 		finalizedBy tasks.named('jacocoTestReport')
-
-		// 테스트 인프라 접속 기본값 (docker/test/docker-compose-test.yml). 외부 env가 있으면 그 값이 우선한다.
 		environment 'TEST_DB_URL',
 				System.getenv('TEST_DB_URL') ?: 'jdbc:postgresql://localhost:5434/framey_test'
 		environment 'TEST_DB_USER', System.getenv('TEST_DB_USER') ?: 'test'
@@ -197,5 +195,9 @@ sonar {
 				rootProject.layout.buildDirectory.file(
                         'reports/jacoco/testCodeCoverageReport/testCodeCoverageReport.xml'
                 ).get().asFile.absolutePath
+
+		// CI·배포 자동화 스크립트(Python/Shell)는 JaCoCo 커버리지 대상이 아니며
+		// framey-infrastructure/tests 회귀 테스트로 검증하므로 Sonar 분석에서 제외한다.
+		property 'sonar.exclusions', '.github/**,framey-infrastructure/**,.githooks/**'
 	}
 }

@@ -23,7 +23,6 @@ class CompoundWorkflowTest(unittest.TestCase):
         (self.root / 'CLAUDE.md').write_text('existing rules\n')
         self.commit()
         self.base = self.git('rev-parse', 'HEAD')
-        # gh 스텁은 저장소 밖에 둔다. 저장소 안에 두면 커밋되어 변경 파일로 집계.
         self.stubs = tempfile.TemporaryDirectory()
         self.addCleanup(self.stubs.cleanup)
         self.binary = Path(self.stubs.name)
@@ -110,7 +109,6 @@ esac
         self.assertIn('신규 또는 수정된 Plan 기록이 없습니다', log)
 
     def test_identical_file_moved_from_outside_docs_counts_as_new_document(self):
-        # 문서 영역 밖의 파일을 내용 그대로 plans로 옮기면 git은 R100이지만 사실상 새 문서다.
         scratch = self.root / 'scratch/plan.md'
         scratch.parent.mkdir()
         scratch.write_text('plan content\n' * 30)
@@ -131,7 +129,6 @@ esac
         self.assertIn('문서 위치 이동 제외', log)
 
     def test_verifier_does_not_execute_helpers_from_the_pr_checkout(self):
-        # PR이 같은 위치에 compound-changes.py를 심어도 base의 스크립트 옆 파일
         planted = self.root / '.github/scripts/ai/compound'
         planted.mkdir(parents=True)
         (planted / 'compound-changes.py').write_text('print("docs/claude-review-docs/plans/forged.md")\n')

@@ -35,7 +35,7 @@ class ScriptKindTest(unittest.TestCase):
             first = path.read_text(encoding='utf-8').splitlines()[0]
             expected = 'bash' if path.suffix == '.sh' else 'python3'
             if path.name == 'deployment-lock.sh':
-                continue  # source 전용 라이브러리
+                continue
             self.assertTrue(first.startswith('#!') and expected in first, f'{path.relative_to(ROOT)}: {first}')
 
 class DeploymentLockTest(unittest.TestCase):
@@ -62,7 +62,6 @@ sys.exit(subprocess.run([sys.executable, {str(SCRIPTS / 'lib/deployment_lock.py'
         self.assertEqual(0, self.check('fd = os.open(lock, os.O_RDWR); os.dup2(fd, 9); fcntl.flock(9, fcntl.LOCK_EX)'))
 
     def test_inherited_but_not_held_lock_is_not_trusted(self):
-        # 환경변수·fd 선언만으로는 재사용하지 못한다. 실제로 점유하지 않은 Lock은 새로 획득해야 한다.
         self.assertEqual(1, self.check('fd = os.open(lock, os.O_RDWR); os.dup2(fd, 9)'))
 
     def test_missing_fd_is_not_trusted(self):
@@ -171,7 +170,6 @@ class PruneRollbacksTest(unittest.TestCase):
             self.snapshot(age)
         failed = self.prune('--keep', '2', FAIL_RM='nginx')
         self.assertEqual(1, failed.returncode)
-        # 디렉터리가 일부 삭제된 상태로 롤백 대상에 남지 않는다: 점으로 시작하는 tombstone이다.
         self.assertNotIn(doomed, self.names())
         self.assertIn('.pruning-' + doomed, self.names())
         retry = self.prune('--keep', '2')
@@ -281,7 +279,6 @@ class NginxTraceIdContractTest(unittest.TestCase):
         self.assertEqual(app, nginx)
 
     def test_generated_trace_id_is_within_the_accepted_format(self):
-        # Nginx 대체값($request_id)은 32자리 hex라 앱 허용 길이(1~64) 안이다.
         self.assertRegex(self.nginx, r'default\s+\$request_id;')
 
 class DispatcherPreviousStateTest(unittest.TestCase):
