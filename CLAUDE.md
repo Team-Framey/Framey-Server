@@ -60,7 +60,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `framey-common` — Gradle 모듈이 아닌 상위 폴더(자체 `build.gradle`/소스 없음). Checkstyle 규칙(`framey-common/checkstyle`)과 하위 모듈 `framey-web`, `framey-jpa`, `framey-messaging`을 담는다.
 - `framey-common/framey-web` (`:framey-common:framey-web`) — 공통 응답(`ApiResponse`, `SuccessCode`, `ErrorCode`), 예외(`BusinessException`, `InvalidStateException`, `ServiceUnavailableException`, `InternalException`, `AuthenticationRequiredException`, `CommonErrorCode`), Web/Validation/Swagger/`CommonExceptionHandler`. 패키지 `framey.web.*`.
 - `framey-common/framey-jpa` (`:framey-common:framey-jpa`) — JPA 공통. 기반 엔티티 `BaseEntity`(`createdAt`) ← `BaseAuditEntity`(+`updatedAt`) ← `DeletableBaseAuditEntity`(+`deletedAt`, `markDeleted(now)`/`clearDeletedAt()`)와 `JpaAuditingAutoConfiguration`(JPA Auditing 활성화, `Clock` 기반 `DateTimeProvider`, `AutoConfiguration.imports`로 등록). 패키지 `framey.jpa`.
-- `framey-common/framey-messaging` (`:framey-common:framey-messaging`) — RabbitMQ 공통(Transactional Outbox). `framey-jpa`만 `api`로 의존하고 `framey-web`(웹 계층)에는 의존하지 않는다. 패키지 `framey.messaging.*`, 계층 구조는 아래 "Messaging Module Layout" 참조. 빈은 컴포넌트 스캔이 아니라 `MessagingAutoConfiguration`의 `@Import`/`@Bean`으로 등록한다. 엔티티·Repository 스캔은 `@AutoConfigurationPackage(basePackages = "framey.messaging")`로 등록하며 `@EnableJpaRepositories`를 쓰지 않는다 — 쓰면 `DataJpaRepositoriesAutoConfiguration`이 물러나 서비스 자체 Repository가 스캔되지 않는다(`ServiceRepositoryScanIntegrationTest`가 검증). (adapter/serializer/publisher는 `@ConditionalOnMissingBean`). outbox 테이블(`outbox_event`)은 이를 사용하는 서비스가 자체 Flyway 마이그레이션으로 생성한다 (member: `V2__create_outbox_event.sql`).
+- `framey-common/framey-messaging` (`:framey-common:framey-messaging`) — RabbitMQ 공통(Transactional Outbox). `framey-jpa`만 `api`로 의존하고 `framey-web`(웹 계층)에는 의존하지 않는다. 패키지 `framey.messaging.*`, 계층 구조는 `inter-service-communication` skill의 "Messaging Module Layout" 참조. 빈은 컴포넌트 스캔이 아니라 `MessagingAutoConfiguration`의 `@Import`/`@Bean`으로 등록한다. 엔티티·Repository 스캔은 `@AutoConfigurationPackage(basePackages = "framey.messaging")`로 등록하며 `@EnableJpaRepositories`를 쓰지 않는다 — 쓰면 `DataJpaRepositoriesAutoConfiguration`이 물러나 서비스 자체 Repository가 스캔되지 않는다(`ServiceRepositoryScanIntegrationTest`가 검증). (adapter/serializer/publisher는 `@ConditionalOnMissingBean`). outbox 테이블(`outbox_event`)은 이를 사용하는 서비스가 자체 Flyway 마이그레이션으로 생성한다 (member: `V2__create_outbox_event.sql`).
 - `framey-monitoring` — 모니터링·Actuator 공통 설정과 로깅/traceId(`TraceIdFilter`, `@LogActivity`, `logback-spring.xml`). 패키지 `framey.monitoring.*`, 상세는 아래 "Logging & Tracing" 참조.
 - `framey-application/{member,collage,archive}-service` — 각각 독립 실행 가능한 Spring Boot 앱. `framey-common:framey-web`, `framey-common:framey-jpa`를 `api`, `framey-monitoring`을 `implementation`으로 의존. 이벤트를 발행하는 서비스(현재 member)는 `framey-common:framey-messaging`을 `implementation`으로 추가 의존.
 - `framey-infrastructure` — Docker Compose(`docker/{dev,local,test}/docker-compose-*.yml`), nginx, swagger-dev 등 배포 인프라. Gradle 모듈 아님.
@@ -121,18 +121,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### Inter-service Communication
 
-- **통신 수단 선택 기준**:
-  - 같은 서비스(프로세스) 내부 도메인 간 통신(예: member 안의 도메인끼리) → Spring `ApplicationEvent`(`ApplicationEventPublisher` + `@TransactionalEventListener`). RabbitMQ·HTTP를 쓰지 않는다.
-  - 서비스 간 비동기 통신(예: member ↔ collage ↔ archive) → RabbitMQ (`framey-messaging` Outbox 경유).
-  - 외부 시스템(소셜 로그인 플랫폼 등) 및 동기 호출이 필요한 서비스 간 통신 → HTTP.
-- 내부 Spring Event는 서비스 내부 계약이다 — 다른 서비스로 전달되지 않으며, 다른 서비스가 알아야 하는 사실이면 RabbitMQ 이벤트를 별도로 발행한다. 내부 이벤트 클래스를 RabbitMQ Payload로 재사용하지 않는다.
-- 내부 이벤트 리스너에서 DB를 변경하는 후처리는 `AFTER_COMMIT`이 아닌 같은 트랜잭션(`BEFORE_COMMIT` 또는 기본 `@EventListener`)에서 처리할지 먼저 정한다. `AFTER_COMMIT` 리스너의 DB 쓰기는 새 트랜잭션(`REQUIRES_NEW`)이 필요하다.
-- `framey-messaging`의 `OutboxRecordedEvent`는 messaging 내부용이다 — 서비스 코드가 구독하지 않는다.
-- 서비스 간 직접적인 코드 의존을 금지한다.
-- 다른 서비스의 Entity, Repository, Service를 직접 참조하지 않는다.
-- 서비스 간 통신은 정의된 통신 계약을 통해 수행한다.
-- 외부 시스템 및 동기 서비스 간 통신은 HTTP를 사용한다.
-- 서비스 간 비동기 이벤트 전달은 RabbitMQ를 사용한다.
+- **통신 수단**: 같은 서비스 내부 도메인 간 → Spring `ApplicationEvent`. 서비스 간 비동기 → RabbitMQ(`framey-messaging` Outbox). 외부 시스템·동기 호출 → HTTP.
+- 내부 Spring Event는 서비스 내부 계약이다 — 다른 서비스가 알아야 하는 사실은 별도 RabbitMQ 이벤트로 발행하고, 내부 이벤트 클래스를 Payload로 재사용하지 않는다.
+- 다른 서비스의 Entity, Repository, Service를 직접 참조하지 않는다 — 통신은 정의된 계약(Port/Adapter)을 통해 수행한다.
+- 상세 규칙(구현 구조, 트랜잭션 경계, 재시도)은 `inter-service-communication` skill을 따른다.
 
 ### Infrastructure Structure
 
@@ -171,20 +163,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 마케팅 수신 동의 같은 알림 관련 필드는 요구사항이 정해지지 않아 아직 없다 — 추가 전에 동의 의미와 기본값을 먼저 정한다.
 
 ### Messaging Module Layout (`framey-common/framey-messaging`)
-- `domain/{constant,model}` — `OutboxStatus`(PENDING/PUBLISHED/FAILED), `OutboxEvent`(JPA Entity: `claim(claimToken, leaseUntil)`/`markPublished`/`markFailed`, 지수 backoff 5s→최대 5분, 20회 실패 시 FAILED).
-- `application/port/out` — 순수 인터페이스(JPA/Rabbit 타입 없음): `OutboxEventRepository`, `JsonPayloadSerializer`, `MessagePublisher`(반환 `application/port/out/dto/PublishResult`). `application/dto/ClaimedOutboxMessage` — 선점 트랜잭션 밖에서 쓰는 발행용 스냅샷(claimToken 포함). `application/event/OutboxRecordedEvent` — 기록 후 커밋 시점에 발행되는 내부 이벤트.
-- `application/service` — `OutboxRecorder`(`record(eventId, routingKey, payload)`, `MANDATORY` 트랜잭션, 내부에서 직렬화 후 저장), `OutboxPublisher`(아래 3단계), `OutboxRelay`(재시도 시각이 된 PENDING을 `batchSize`만큼 재발행), `OutboxCleaner`(보관 기간이 지난 PUBLISHED를 배치 단위로 삭제, FAILED는 보존). 배치 크기·보관 기간·lease 같은 운영 값은 `MessagingProperties`에서 읽어 인자로 넘긴다(Relay 100건, 정리 7일·500건·최대 10배치, lease 30초).
-- `infrastructure/{persistence,rabbit,serializer,scheduler,event,logging}` — `persistence`(JPA Repository + Adapter, JPQL/SQL 문자열은 `persistence/query/OutboxEventQueries`), `rabbit/{publisher,factory,constant}`(`RabbitMessagePublisher`, 메시지 생성 `RabbitEventMessageFactory`, exchange·헤더 상수 `RabbitMessagingConstants`), `JacksonJsonPayloadSerializer`, `OutboxRelayScheduler`·`OutboxCleanupScheduler`(`@Scheduled`는 여기에만 둔다), `OutboxAfterCommitListener`(커밋 후 즉시 발행), `logging`(`MdcTaskDecorator`, `BackgroundTraceId`).
-- `config/` — `MessagingAutoConfiguration`이 `config/outbox/{Persistence,Transaction,Executor,Scheduling}Configuration`, `config/rabbit/RabbitMessagingConfiguration`을 `@Import`한다. 설정값은 `config/properties/MessagingProperties`(`framey.messaging.*`)로 모은다. 전용 빈(`outboxTransactionTemplate`(REQUIRES_NEW), `outboxTaskExecutor`, `outboxTaskScheduler`)은 `defaultCandidate = false`라 `@Qualifier`로만 주입된다.
-- **`framey.messaging.*` 설정**: `rabbit.confirm-timeout`(5s), `executor.{core-pool-size,max-pool-size,queue-capacity,await-termination}`(2/4/100/30s), `outbox.publish-lease`(30s), `outbox.scheduling.enabled`(true), `outbox.relay.{initial-delay,fixed-delay,batch-size}`(10s/5s/100), `outbox.cleanup.{initial-delay,fixed-delay,retention,batch-size,max-batches}`(60s/1h/7d/500/10). 기본값은 코드에 있고 member `application.yaml`에 같은 값을 명시했다. 스케줄러의 delay는 `@Scheduled` placeholder(`framey.messaging.outbox.*`)로 읽으므로 키 이름을 바꾸면 스케줄러 애노테이션도 함께 바꾼다.
-- **즉시 발행 스레드풀**: `OutboxExecutorConfiguration`의 전용 `outboxTaskExecutor` 빈(기본 2~4 스레드, 큐 100, `AbortPolicy`, `MdcTaskDecorator`로 요청 traceId 전파)을 `OutboxAfterCommitListener`가 주입받아 사용한다(`@Async`/`@EnableAsync` 미사용, 종료 정리는 Spring 빈 라이프사이클). 풀이 가득 차 `TaskRejectedException`이 나거나 발행 중 오류가 나면 PENDING으로 남아 Relay가 재발행한다.
-- **발행 3단계(`OutboxPublisher`)**: ① 선점 — 짧은 트랜잭션에서 `FOR UPDATE SKIP LOCKED`로 잡고 새 `claimToken`을 기록하며 `nextRetryAt`을 lease(30초)만큼 미룬 뒤 커밋 ② 발행 — 트랜잭션 없이 브로커 전송 + confirm 대기(최대 5초) ③ 결과 반영 — 짧은 트랜잭션에서 **같은 `claimToken`인 행만** 잠가 PUBLISHED 또는 실패를 기록(lease가 지나 다른 인스턴스가 다시 선점했으면 반영하지 않음). confirm을 기다리는 동안 DB 락·커넥션을 잡지 않는다. 발행 도중 죽으면 lease 만료 후 Relay가 다시 발행한다(at-least-once). 트랜잭션은 `outboxTransactionTemplate`(`REQUIRES_NEW`), 스레드풀은 `outboxTaskExecutor` 빈을 쓴다 — 둘 다 `@Bean(defaultCandidate = false)`라 서비스의 기본 `TransactionOperations`·`Executor` 주입이나 Boot 기본 `transactionTemplate`/`applicationTaskExecutor` 자동 구성에 영향을 주지 않는다(member 통합 테스트가 검증). 이 빈들을 `defaultCandidate = false` 없이 노출하지 않는다.
-- 발행 실패는 예외가 아니라 `PublishResult.failed(error)`로 표현한다. Rabbit 발행은 `publisher-confirm-type: correlated` + `publisher-returns: true` + `template.mandatory: true`(발행 서비스 yaml 필수 — 빠지면 컴파일 에러 없이 모든 발행이 실패) 전제이며, 시도마다 새 UUID를 Correlation ID로 쓴 `CorrelationData`(메시지 ID는 eventId) future를 `copy().orTimeout(...)`해 confirm/return을 판정한다 (`CorrelationData.Confirm`은 `ack()`/`reason()` 사용).
-- **예외**: messaging의 오류는 모두 서버 쪽 결함이므로 `BusinessException`(400)을 쓰지 않는다 — 불변식 위반은 `IllegalStateException`, 직렬화 실패는 Jackson 예외를 그대로 전파해 500이 되게 한다.
-- **`try-catch`는 꼭 필요한 곳에만 둔다**: `rabbitTemplate.send`(`AmqpException`→`PublishResult`), `OutboxPublisher`의 발행 호출(선점 후 예외가 그대로 나가면 실패 횟수가 쌓이지 않아 lease 만료마다 무한 재시도되므로 모든 예외를 실패로 기록), `OutboxRelay` 루프(한 건의 예기치 못한 예외가 배치 전체를 막지 않게 격리), `OutboxRelayScheduler.relay`·`OutboxCleanupScheduler.cleanUp`(RuntimeException을 BackgroundTraceId 범위 안에서 기록하여 traceId를 유지하고, 범위가 닫힌 후 Spring 스케줄러가 같은 예외를 중복 기록하지 않게 한다). 직렬화에는 두지 않고, 커밋 후 리스너는 `TaskRejectedException`(스레드풀 포화)을 잡아 로그만 남기고(AFTER_COMMIT 예외가 호출자에게 전파되지 않게), 실행 중 오류는 `CompletableFuture.exceptionally`로 로그만 남긴다.
-- **FAILED 알림**: 최대 재시도를 넘기면 `[OUTBOX_FAILED]` 접두어로 ERROR 로그를 남긴다 — 운영 경보는 이 로그 기준으로 건다. FAILED는 자동 재시도·삭제하지 않는다.
-- **스케줄러 토글**: `framey.messaging.outbox.scheduling.enabled`는 설정이 없어도 기본 true(`@ConditionalOnProperty(matchIfMissing = true)`)다. 명시적으로 `false`면 `@EnableScheduling`, `outboxTaskScheduler`, Relay·정리 스케줄러 빈을 모두 등록하지 않는다 (member `application-test.yaml`에서 사용, 테스트는 `relay(batchSize)`/`cleanUp(...)`을 직접 호출).
-- 패키지명 `out`은 루트 `.gitignore`의 `out/`에 걸리지 않도록 `!**/src/**/out/` 예외를 둔다.
+- `domain`/`application`/`infrastructure`/`config` 계층으로 나뉘며 빈은 `MessagingAutoConfiguration`의 `@Import`/`@Bean`으로 등록한다. 계층별 상세 구성, 발행 3단계(선점→발행→결과 반영), 설정 키·스레드풀·예외 정책은 `inter-service-communication` skill의 "Messaging Module Layout"을 따른다.
 
 ### Error Handling
 - 비즈니스 오류(클라이언트 요청에 기인)는 `BusinessException` + 도메인별 `ErrorCode` enum 사용.
