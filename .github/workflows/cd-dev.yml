@@ -112,7 +112,7 @@ jobs:
         continue-on-error: true
         env:
           CI_RESULT: ${{ needs.ci.result }}
-          DEPLOY_RESULT: ${{ steps.ssh.outcome }}
+          DEPLOY_RESULT: ${{ steps.fingerprint.outcome == 'failure' && 'failure' || steps.ssh.outcome }}
           DISCORD_DEPLOY_WEBHOOK_URL: ${{ secrets.DISCORD_DEPLOY_WEBHOOK_URL }}
         run: python3 .github/scripts/cd/notify-deploy.py
 

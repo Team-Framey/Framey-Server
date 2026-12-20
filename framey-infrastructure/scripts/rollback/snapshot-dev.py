@@ -252,6 +252,20 @@ def snapshot_service(
     service["pull_policy"] = "never"
     service["environment"] = extract_environment(inspected)
 
+    host_config = inspected.get("HostConfig") or {}
+
+    memory = host_config.get("Memory") or 0
+    if memory:
+        service["mem_limit"] = memory
+    else:
+        service.pop("mem_limit", None)
+
+    nano_cpus = host_config.get("NanoCpus") or 0
+    if nano_cpus:
+        service["cpus"] = nano_cpus / 1e9
+    else:
+        service.pop("cpus", None)
+
     if name == "nginx":
         backup_nginx_config(
             service["container_name"],
