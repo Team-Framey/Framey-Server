@@ -9,6 +9,7 @@ dependencies {
     implementation project(':framey-common:framey-messaging')
     implementation project(":framey-monitoring")
     implementation 'org.springframework.boot:spring-boot-starter-amqp'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
     //postgresql
     implementation 'org.springframework.boot:spring-boot-starter-flyway'
     runtimeOnly 'org.flywaydb:flyway-database-postgresql'

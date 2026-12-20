@@ -8,8 +8,8 @@ spring:
 
   # 로컬 RabbitMQ 연결
   rabbitmq:
-    host: localhost
-    port: 5672
+    host: ${LOCAL_RABBITMQ_HOST:localhost}
+    port: ${LOCAL_RABBITMQ_PORT:5672}
     username: ${LOCAL_RABBITMQ_USER}
     password: ${LOCAL_RABBITMQ_PASSWORD}
 
