@@ -1,0 +1,60 @@
+name: Dependabot PR 제목 정리
+
+on:
+  pull_request_target:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  title:
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 한국어 PR 제목 적용
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PYTHON'
+          import json
+          import os
+          import re
+          import subprocess
+
+          with open(os.environ['GITHUB_EVENT_PATH']) as event_file:
+              pr = json.load(event_file)['pull_request']
+          title = pr['title']
+          if title.startswith('[NO-ISSUE] ') and not re.search(r'\b[Bb]ump\b', title):
+              raise SystemExit(0)
+          subject = re.sub(r'^.*?\b[Bb]ump\s+', '', title, count=1)
+          single = re.fullmatch(r'(.+?) from (\S+) to (\S+)(?: in .+)?', subject)
+          if single:
+              dependency, previous, version = single.groups()
+              summary = f'{dependency} {previous} → {version} 업데이트'
+          else:
+              group = re.search(r'the ([\w-]+) group', subject)
+              names = {
+                  'github-actions': 'GitHub Actions 의존성',
+                  'gradle-dependencies': 'Gradle 의존성',
+                  'docker-images': 'Docker 이미지',
+              }
+              if not group or group.group(1) not in names:
+                  raise SystemExit('지원하지 않는 Dependabot 제목 형식: 제목 유지')
+              count = re.search(r'with (\d+) updates?', subject)
+              summary = names[group.group(1)]
+              if count:
+                  summary += f' {count.group(1)}개'
+              summary += ' 업데이트'
+          new_title = '[NO-ISSUE] ' + summary
+          if title != new_title:
+              subprocess.run(
+                  ['gh', 'api', '--method', 'PATCH',
+                   f"repos/{os.environ['GH_REPO']}/pulls/{pr['number']}",
+                   '-f', f'title={new_title}'], check=True,
+                  stdout=subprocess.DEVNULL,
+              )
+          PYTHON

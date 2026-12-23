@@ -13,8 +13,10 @@ updates:
     open-pull-requests-limit: 3
 
     commit-message:
-      prefix: "chore"
-      include: scope
+      prefix: "[NO-ISSUE]"
+
+    pull-request-branch-name:
+      prefix: "fix/NO-ISSUE"
 
     ignore:
       # 메이저 버전 업그레이드는 호환성 검토 후 수동 반영
@@ -44,8 +46,10 @@ updates:
     open-pull-requests-limit: 3
 
     commit-message:
-      prefix: "chore"
-      include: scope
+      prefix: "[NO-ISSUE]"
+
+    pull-request-branch-name:
+      prefix: "fix/NO-ISSUE"
 
     ignore:
       # 메이저 버전 업그레이드는 수동 반영
@@ -95,8 +99,10 @@ updates:
     open-pull-requests-limit: 3
 
     commit-message:
-      prefix: "chore"
-      include: scope
+      prefix: "[NO-ISSUE]"
+
+    pull-request-branch-name:
+      prefix: "fix/NO-ISSUE"
 
     ignore:
       # Java(eclipse-temurin) 베이스 이미지는 Gradle toolchain과 함께 버전 고정
