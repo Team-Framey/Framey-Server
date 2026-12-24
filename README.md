@@ -42,6 +42,7 @@ server/
 ├── COMPOUND_ENGINEERING.md
 │
 ├── framey-common/
+│   ├── framey-exception    # 오류 코드, 오류 종류, 업무 예외
 │   ├── framey-web          # 공통 응답, 예외 처리, Swagger
 │   ├── framey-jpa          # JPA 공통 기반
 │   └── framey-messaging    # RabbitMQ, Transactional Outbox
@@ -73,6 +74,7 @@ member-service ──▶ framey-common/framey-messaging
 * 각 서비스는 독립적으로 실행 및 배포합니다.
 * 서비스 간 직접적인 모듈 의존성을 허용하지 않습니다.
 * 공통 기능은 공유 모듈을 통해 제공합니다.
+* `framey-web`은 웹 기술에 의존하지 않는 `framey-exception` 위에서 HTTP 응답을 만듭니다.
 * 메시징 모듈은 `framey-web` 및 개별 서비스에 의존하지 않습니다.
 
 #### Service Communication

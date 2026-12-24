@@ -4,4 +4,6 @@ public interface ErrorCode {
     String getValue();
 
     String getMessage();
+
+    ErrorType getType();
 }

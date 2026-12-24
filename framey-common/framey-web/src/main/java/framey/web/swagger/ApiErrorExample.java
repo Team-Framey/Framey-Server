@@ -6,7 +6,7 @@ import lombok.Getter;
 
 @Getter
 @Builder
-public class ExampleHolder {
+public class ApiErrorExample {
 
     private Example holder;
     private String name;

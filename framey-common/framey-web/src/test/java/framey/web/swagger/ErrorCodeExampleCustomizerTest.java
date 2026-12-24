@@ -1,11 +1,18 @@
 package framey.web.swagger;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.web.method.HandlerMethod;
+
 import framey.web.exception.CommonErrorCode;
-import framey.web.exception.AuthenticationRequiredException;
-import framey.web.exception.InternalException;
-import framey.web.exception.InvalidStateException;
-import framey.web.exception.ServiceUnavailableException;
 import framey.web.response.ErrorCode;
+import framey.web.response.ErrorType;
 import framey.web.swagger.annotation.ApiErrorCodeExample;
 import framey.web.swagger.annotation.PublicApi;
 import io.swagger.v3.oas.models.Operation;
@@ -15,14 +22,8 @@ import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.responses.ApiResponses;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.springframework.web.method.HandlerMethod;
-
-import java.util.List;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 
 class ErrorCodeExampleCustomizerTest {
 
@@ -48,7 +49,7 @@ class ErrorCodeExampleCustomizerTest {
     @DisplayName("공통 오류의 HTTP 상태별로 예제를 묶고 오류 응답 값을 생성한다")
     void groupsCommonErrors() throws Exception {
         final Operation operation = customize(new Operation(), new Controller(), "common");
-        assertThat(operation.getResponses()).containsOnlyKeys("400", "401", "404", "405", "500", "503");
+        assertThat(operation.getResponses()).containsOnlyKeys("400", "401", "404", "405", "429", "500", "503");
         for (CommonErrorCode code : CommonErrorCode.values()) {
             final String status = switch (code) {
                 case NOT_FOUND -> "404";
@@ -56,6 +57,7 @@ class ErrorCodeExampleCustomizerTest {
                 case AUTHENTICATION_REQUIRED -> "401";
                 case INTERNAL_SERVER_ERROR -> "500";
                 case SERVICE_UNAVAILABLE -> "503";
+                case TOO_MANY_REQUESTS -> "429";
                 default -> "400";
             };
             final Object value = operation.getResponses().get(status).getContent().get("application/json")
@@ -82,7 +84,7 @@ class ErrorCodeExampleCustomizerTest {
     }
 
     @Test
-    @DisplayName("기존 응답에 JSON 콘텐츠가 없으면 추가하고 도메인 오류는 400으로 문서화한다")
+    @DisplayName("기존 응답에 JSON 콘텐츠가 없으면 추가한다")
     void addsMissingContent() throws Exception {
         for (Content content : new Content[]{null, new Content().addMediaType("text/plain", new MediaType())}) {
             final ApiResponse response = new ApiResponse().content(content);
@@ -101,30 +103,21 @@ class ErrorCodeExampleCustomizerTest {
                 .hasMessageContaining("enum", NonEnumError.class.getName());
     }
 
-    @DisplayName("반복 선언된 예외 타입별로 응답을 묶고 내부 오류 코드는 숨긴다")
+    @DisplayName("도메인 오류 코드를 종류별 상태로 묶고 내부 오류 코드는 숨긴다")
     @Test
-    void groupsRepeatedAnnotationsByExceptionAndHidesInternalCode() throws Exception {
-        final Operation operation = customize(new Operation(), new Controller(), "typed");
-        assertThat(operation.getResponses()).containsOnlyKeys("400", "409", "500", "503", "401");
-        for (String status : List.of("400", "409", "503")) {
-            assertThat(operation.getResponses().get(status).getContent().get("application/json").getExamples())
-                    .containsOnlyKeys("BAD_TEST-001");
-        }
+    void groupsDomainErrorsByTypeAndHidesInternalCode() throws Exception {
+        final Operation operation = customize(new Operation(), new Controller(), "domain");
+        assertThat(operation.getResponses()).containsOnlyKeys("400", "409", "500", "503", "401", "403");
+        final Map<String, DomainError> expected = Map.of("400", DomainError.BAD, "401", DomainError.LOGIN,
+                "403", DomainError.DENIED, "409", DomainError.CONFLICT, "503", DomainError.DOWN);
+        expected.forEach((status, code) ->
+                assertThat(operation.getResponses().get(status).getContent().get("application/json").getExamples())
+                        .containsOnlyKeys(code.name() + "_" + code.getValue()));
         final var internal = operation.getResponses().get("500").getContent().get("application/json").getExamples();
         assertThat(internal).containsOnlyKeys("INTERNAL_SERVER_ERROR_CM-003");
         final var body = (framey.web.response.ApiResponse<?>) internal.get("INTERNAL_SERVER_ERROR_CM-003").getValue();
         assertThat(body.getCode()).isEqualTo("CM-003");
         assertThat(body.getMessage()).isEqualTo(CommonErrorCode.INTERNAL_SERVER_ERROR.getMessage());
-        assertThat(operation.getResponses().get("401").getContent().get("application/json").getExamples())
-                .containsOnlyKeys("AUTHENTICATION_REQUIRED_CM-006");
-    }
-
-    @DisplayName("지원하지 않는 예외 타입의 문서화는 거부한다")
-    @Test
-    void rejectsUnsupportedExceptionType() {
-        assertThatThrownBy(() -> customize(new Operation(), new Controller(), "unsupported"))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("지원하지 않는 예외 타입");
     }
 
     @DisplayName("API 문서 인터페이스에 선언된 오류 응답 정보를 읽는다")
@@ -178,20 +171,8 @@ class ErrorCodeExampleCustomizerTest {
         public void domain() {
         }
 
-        @ApiErrorCodeExample(DomainError.class)
-        @ApiErrorCodeExample(value = DomainError.class, exception = InvalidStateException.class)
-        @ApiErrorCodeExample(value = DomainError.class, exception = InternalException.class)
-        @ApiErrorCodeExample(value = DomainError.class, exception = ServiceUnavailableException.class)
-        @ApiErrorCodeExample(value = DomainError.class, exception = AuthenticationRequiredException.class)
-        public void typed() {
-        }
-
-        @ApiErrorCodeExample(value = DomainError.class, exception = IllegalArgumentException.class)
-        public void unsupported() {
-        }
-
-        @ApiErrorCodeExample(value = CommonErrorCode.class, exception = InternalException.class)
-        @ApiErrorCodeExample(value = DomainError.class, exception = InternalException.class)
+        @ApiErrorCodeExample(value = CommonErrorCode.class, include = "INTERNAL_SERVER_ERROR")
+        @ApiErrorCodeExample(value = DomainError.class, include = {"BROKEN", "BROKEN_TOO"})
         public void multipleInternal() {
         }
 
@@ -201,7 +182,7 @@ class ErrorCodeExampleCustomizerTest {
     }
 
     interface ApiDocs {
-        @ApiErrorCodeExample(value = DomainError.class, exception = InvalidStateException.class)
+        @ApiErrorCodeExample(value = DomainError.class, include = "CONFLICT")
         void conflict();
     }
 
@@ -217,13 +198,19 @@ class ErrorCodeExampleCustomizerTest {
         }
     }
 
+    @Getter
+    @RequiredArgsConstructor
     enum DomainError implements ErrorCode {
-        BAD;
+        BAD("TEST-001", ErrorType.BAD_REQUEST),
+        LOGIN("TEST-002", ErrorType.UNAUTHORIZED),
+        DENIED("TEST-003", ErrorType.FORBIDDEN),
+        CONFLICT("TEST-004", ErrorType.CONFLICT),
+        BROKEN("TEST-005", ErrorType.INTERNAL_SERVER_ERROR),
+        BROKEN_TOO("TEST-006", ErrorType.INTERNAL_SERVER_ERROR),
+        DOWN("TEST-007", ErrorType.SERVICE_UNAVAILABLE);
 
-        @Override
-        public String getValue() {
-            return "TEST-001";
-        }
+        private final String value;
+        private final ErrorType type;
 
         @Override
         public String getMessage() {
@@ -240,6 +227,11 @@ class ErrorCodeExampleCustomizerTest {
         @Override
         public String getMessage() {
             return "invalid implementation";
+        }
+
+        @Override
+        public ErrorType getType() {
+            return ErrorType.BAD_REQUEST;
         }
     }
 }

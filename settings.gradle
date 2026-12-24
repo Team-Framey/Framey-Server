@@ -1,8 +1,11 @@
 rootProject.name = 'server'
 
+include ':framey-common:framey-exception'
 include ':framey-common:framey-web'
 include ':framey-common:framey-jpa'
 include ':framey-common:framey-messaging'
+include ':framey-common:framey-redis'
+include ':framey-common:framey-security'
 include ':framey-monitoring'
 include ':framey-application:member-service'
 include ':framey-application:collage-service'

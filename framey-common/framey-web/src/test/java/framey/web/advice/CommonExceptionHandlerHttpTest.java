@@ -1,8 +1,8 @@
 package framey.web.advice;
 
-import framey.web.exception.AuthenticationRequiredException;
+import framey.web.exception.BusinessException;
 import framey.web.exception.CommonErrorCode;
-import framey.web.exception.InternalException;
+import framey.web.exception.TooManyRequestsException;
 import jakarta.validation.constraints.Min;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -121,6 +121,15 @@ class CommonExceptionHandlerHttpTest {
                 .andExpect(jsonPath("$.code").value("CM-001"));
     }
 
+    @DisplayName("요청 횟수를 넘으면 429와 Retry-After 헤더로 응답한다")
+    @Test
+    void tooManyRequestsReturns429AndRetryAfter() throws Exception {
+        mvc.perform(get("/too-many"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "7"))
+                .andExpect(jsonPath("$.code").value("CM-008"));
+    }
+
     @RestController
     static class Controller {
 
@@ -144,8 +153,7 @@ class CommonExceptionHandlerHttpTest {
 
         @GetMapping("/internal")
         public void internal() {
-            throw new InternalException(CommonErrorCode.INVALID_REQUEST,
-                    new IllegalStateException("private database password"));
+            throw new IllegalStateException("private database password");
         }
 
         @GetMapping(value = "/json", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -153,9 +161,14 @@ class CommonExceptionHandlerHttpTest {
             return new Payload(1L);
         }
 
+        @GetMapping("/too-many")
+        public void tooMany() {
+            throw new TooManyRequestsException(CommonErrorCode.TOO_MANY_REQUESTS, 7);
+        }
+
         @GetMapping("/probe")
         public void probe() {
-            throw new AuthenticationRequiredException();
+            throw new BusinessException(CommonErrorCode.AUTHENTICATION_REQUIRED);
         }
     }
 
