@@ -27,3 +27,8 @@ framey:
       public-key: ${TEST_JWT_PUBLIC_KEY}
     session-check:
       base-url: http://localhost:8081
+  # 테스트는 실제 S3에 연결하지 않는다. 서명·클라이언트 생성에 필요한 값만 둔다
+  archive:
+    s3:
+      bucket: framey-archive-test
+      region: ap-northeast-2

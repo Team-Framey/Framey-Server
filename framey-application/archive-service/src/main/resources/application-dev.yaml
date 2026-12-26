@@ -43,3 +43,7 @@ framey:
       public-key: ${DEV_JWT_PUBLIC_KEY}
     session-check:
       base-url: http://member-dev:8081
+  archive:
+    s3:
+      bucket: ${DEV_S3_BUCKET}
+      region: ${DEV_S3_REGION}

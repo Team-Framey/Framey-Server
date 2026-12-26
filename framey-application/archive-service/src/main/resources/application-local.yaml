@@ -33,3 +33,7 @@ framey:
       public-key: ${LOCAL_JWT_PUBLIC_KEY}
     session-check:
       base-url: http://localhost:8081
+  archive:
+    s3:
+      bucket: ${LOCAL_S3_BUCKET}
+      region: ${LOCAL_S3_REGION}
