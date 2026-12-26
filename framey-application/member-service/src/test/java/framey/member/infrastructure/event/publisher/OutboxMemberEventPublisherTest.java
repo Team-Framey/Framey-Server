@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 import org.junit.jupiter.api.DisplayName;
@@ -27,11 +28,12 @@ class OutboxMemberEventPublisherTest {
 
     private static final Long MEMBER_ID = 10L;
     private static final String ROUTING_KEY = "member.created";
+    private static final Instant NOW = Instant.parse("2026-01-01T00:00:00Z");
 
     private final OutboxRecorder outboxRecorder = mock(OutboxRecorder.class);
 
     private final OutboxMemberEventPublisher publisher =
-            new OutboxMemberEventPublisher(outboxRecorder, Clock.systemUTC());
+            new OutboxMemberEventPublisher(outboxRecorder, Clock.fixed(NOW, ZoneOffset.UTC));
 
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
 
@@ -50,7 +52,7 @@ class OutboxMemberEventPublisherTest {
 
         assertThat(payload.schemaVersion()).isEqualTo(1);
         assertThat(payload.memberId()).isEqualTo(MEMBER_ID);
-        assertThat(payload.occurredAt()).isNotNull();
+        assertThat(payload.occurredAt()).isEqualTo(NOW);
     }
 
     @Test
