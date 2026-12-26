@@ -42,4 +42,6 @@ public interface CollageArchiveRepository {
     int insertIfAbsent(CollageArchive archive, Instant createdAt);
 
     void delete(CollageArchive archive);
+
+    int deleteAllByMemberId(Long memberId);
 }

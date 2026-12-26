@@ -7,10 +7,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import framey.archive.application.dto.ArchiveImageKeys;
+import framey.archive.application.dto.PurgeMemberArchivesCommand;
+import framey.archive.application.dto.PurgeResult;
 import framey.archive.application.dto.RecordArchiveCommand;
 import framey.archive.application.dto.RecordResult;
 import framey.archive.application.dto.SaveOutcome;
 import framey.archive.application.port.out.CollageArchiveRepository;
+import framey.archive.application.port.out.ProcessedEventRepository;
 import framey.archive.domain.exception.ArchiveErrorCode;
 import framey.archive.domain.model.CollageArchive;
 import framey.web.exception.BusinessException;
@@ -28,6 +31,7 @@ import lombok.RequiredArgsConstructor;
 public class ArchiveRecorder {
 
     private final CollageArchiveRepository repository;
+    private final ProcessedEventRepository processedEvents;
     private final Clock clock;
 
     @Transactional
@@ -61,6 +65,17 @@ public class ArchiveRecorder {
                 .orElseThrow(() -> new BusinessException(ArchiveErrorCode.ARCHIVE_NOT_FOUND));
         repository.delete(archive);
         return new ArchiveImageKeys(archive.getImageKey(), archive.getThumbnailKey());
+    }
+
+    /**
+     * 처리 기록과 회원 항목 전체 삭제를 한 트랜잭션에서 한다. 이미 처리한 이벤트면 건너뛴다.
+     */
+    @Transactional
+    public PurgeResult purge(final PurgeMemberArchivesCommand command) {
+        if (!processedEvents.markProcessed(command.eventId(), command.eventType(), clock.instant())) {
+            return new PurgeResult(true, 0);
+        }
+        return new PurgeResult(false, repository.deleteAllByMemberId(command.memberId()));
     }
 
     private Optional<CollageArchive> lockSaved(final RecordArchiveCommand command) {

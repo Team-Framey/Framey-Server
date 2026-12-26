@@ -68,4 +68,9 @@ public class JpaCollageArchiveRepository implements CollageArchiveRepository {
     public void delete(final CollageArchive archive) {
         jpaRepository.delete(archive);
     }
+
+    @Override
+    public int deleteAllByMemberId(final Long memberId) {
+        return jpaRepository.deleteAllByMemberId(memberId);
+    }
 }

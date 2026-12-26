@@ -44,6 +44,10 @@ public interface CollageArchiveJpaRepository extends JpaRepository<CollageArchiv
 
     boolean existsByMemberIdAndWorkId(Long memberId, UUID workId);
 
+    @Modifying
+    @Query("delete from CollageArchive a where a.memberId = :memberId")
+    int deleteAllByMemberId(@Param("memberId") Long memberId);
+
     @Query(value = CollageArchiveQueries.SMALLEST_EMPTY_SLOT, nativeQuery = true)
     Integer findSmallestEmptySlot(@Param("memberId") Long memberId);
 
