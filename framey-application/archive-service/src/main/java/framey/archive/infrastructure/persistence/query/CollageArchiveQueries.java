@@ -21,4 +21,22 @@ public final class CollageArchiveQueries {
               and (a.savedAt < :savedAt or (a.savedAt = :savedAt and a.archiveId < :archiveId))
             order by a.savedAt desc, a.archiveId desc
             """;
+
+    public static final String SMALLEST_EMPTY_SLOT = """
+            SELECT min(slot.n)
+            FROM generate_series(1, 100) AS slot(n)
+            WHERE NOT EXISTS (
+                SELECT 1 FROM collage_archive a WHERE a.member_id = :memberId AND a.slot_no = slot.n
+            )
+            """;
+
+    // 대상 없는 ON CONFLICT는 (회원, 작업)과 (회원, 칸) 유니크 제약 모두에 적용된다
+    public static final String INSERT_IF_ABSENT = """
+            INSERT INTO collage_archive
+                (member_id, work_id, slot_no, version, theme_id, theme_name, image_key, thumbnail_key,
+                 saved_at, created_at)
+            VALUES (:memberId, :workId, :slotNo, 0, :themeId, :themeName, :imageKey, :thumbnailKey,
+                    :savedAt, :createdAt)
+            ON CONFLICT DO NOTHING
+            """;
 }
