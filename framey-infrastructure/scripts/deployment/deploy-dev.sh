@@ -34,8 +34,11 @@ source "$SCRIPT_ROOT/lib/https-auth.sh"
 readonly COMPOSE="framey-infrastructure/docker/dev/docker-compose-dev.yml"
 readonly RABBITMQ_COMPOSE="framey-infrastructure/docker/dev/docker-compose-rabbitmq.yml"
 
+readonly REDIS_COMPOSE="framey-infrastructure/docker/dev/docker-compose-redis.yml"
+
 readonly NETWORK="framey-dev"
 readonly RABBITMQ_CONTAINER="framey-dev-rabbitmq"
+readonly REDIS_CONTAINER="framey-dev-redis"
 readonly BASE_URL="https://dev-swagger.framey.kr"
 
 readonly HEALTH_ATTEMPTS=40
@@ -55,6 +58,7 @@ ARCHIVE=false
 SWAGGER=false
 NGINX=false
 RABBITMQ=false
+REDIS=false
 
 FULL=false
 BASE=''
@@ -168,6 +172,10 @@ compose() {
 
 rabbitmq_compose() {
     docker compose -f "$RABBITMQ_COMPOSE" "$@"
+}
+
+redis_compose() {
+    docker compose -f "$REDIS_COMPOSE" "$@"
 }
 
 running() {
@@ -313,6 +321,59 @@ check_rabbitmq_credentials() {
     FAILED_CONTAINER=''
 }
 
+check_redis_health() {
+    local attempt
+    local status
+
+    FAILED_CONTAINER="$REDIS_CONTAINER"
+
+    log "Redis 헬스체크 시작"
+
+    for ((attempt = 1; attempt <= HEALTH_ATTEMPTS; attempt++)); do
+        status=$(docker inspect \
+            -f '{{.State.Health.Status}}' \
+            "$REDIS_CONTAINER" 2>/dev/null || echo missing)
+
+        if [[ "$status" == healthy ]]; then
+            log "Redis 정상"
+
+            FAILED_CONTAINER=''
+
+            return 0
+        fi
+
+        if ((attempt == 1 || attempt % 5 == 0)); then
+            log "Redis 대기: status=$status, attempt=$attempt/$HEALTH_ATTEMPTS"
+        fi
+
+        if ((attempt < HEALTH_ATTEMPTS)); then
+            sleep "$HEALTH_INTERVAL"
+        fi
+    done
+
+    error "Redis 헬스체크 실패"
+
+    return 1
+}
+
+check_redis_credentials() {
+    FAILED_CONTAINER="$REDIS_CONTAINER"
+
+    log "Redis 계정 검증"
+
+    if ! docker exec -e "REDISCLI_AUTH=$DEV_REDIS_PASSWORD" "$REDIS_CONTAINER" \
+        sh -c 'redis-cli ping | grep -q PONG' >/dev/null 2>&1; then
+
+        error "Redis 인증 실패: DEV_REDIS_PASSWORD 를 확인하세요."
+
+        return 1
+    fi
+
+    log "Redis 계정 검증 완료"
+
+    FAILED_CONTAINER=''
+}
+
 snapshot_is_complete() {
     [[ -n "$SNAPSHOT" && -f "$SNAPSHOT/manifest.json" ]] || return 1
 
@@ -391,7 +452,7 @@ failed() {
             warn "수동 롤백 스냅샷: ${SNAPSHOT:-없음}"
         fi
 
-        warn "RabbitMQ와 DB 스키마는 롤백 대상이 아닙니다."
+        warn "RabbitMQ, Redis와 DB 스키마는 롤백 대상이 아닙니다."
     fi
 
     exit "$code"
@@ -506,6 +567,7 @@ select_all_services() {
     SWAGGER=true
     NGINX=true
     RABBITMQ=true
+    REDIS=true
 }
 
 determine_full_deployment() {
@@ -608,6 +670,10 @@ detect_changed_services() {
                 RABBITMQ=true
                 ;;
 
+            framey-infrastructure/docker/dev/docker-compose-redis.yml)
+                REDIS=true
+                ;;
+
             framey-infrastructure/docker/dev/*|\
             .github/workflows/cd-dev.yml)
                 MEMBER=true
@@ -686,6 +752,7 @@ collect_services() {
     log "전체 배포: $FULL"
     log "Services: ${SERVICES[*]:-none}"
     log "RabbitMQ: $RABBITMQ"
+    log "Redis: $REDIS"
 }
 
 require_environment() {
@@ -713,11 +780,20 @@ validate_environment() {
         rabbitmq_compose config --quiet
     fi
 
+    if [[ "$REDIS" == true ]] || ((${#SERVICES[@]})); then
+        require_environment DEV_REDIS_PASSWORD
+
+        redis_compose config --quiet
+    fi
+
     if ((${#SERVICES[@]})); then
         require_environment \
             DEV_DB_URL \
             DEV_DB_USER \
-            DEV_DB_PASSWORD
+            DEV_DB_PASSWORD \
+            DEV_INTERNAL_API_SECRET \
+            DEV_JWT_PUBLIC_KEY \
+            DEV_JWT_PRIVATE_KEY
 
         validate_https_credentials
 
@@ -730,7 +806,7 @@ validate_environment() {
         compose config --quiet
     fi
 
-    if [[ "$RABBITMQ" == true ]] || ((${#SERVICES[@]})); then
+    if [[ "$RABBITMQ" == true || "$REDIS" == true ]] || ((${#SERVICES[@]})); then
         if ! docker network inspect "$NETWORK" >/dev/null 2>&1; then
             log "Docker Network 생성: $NETWORK"
 
@@ -799,6 +875,29 @@ deploy_rabbitmq() {
 
     check_rabbitmq_health
     check_rabbitmq_credentials
+}
+
+deploy_redis() {
+    if [[ "$REDIS" == false ]] && ((${#SERVICES[@]} == 0)); then
+        return
+    fi
+
+    phase "Redis 검증"
+
+    FAILED_CONTAINER="$REDIS_CONTAINER"
+
+    if [[ "$REDIS" == true ]] ||
+       ! running "$REDIS_CONTAINER"; then
+
+        mark_deployment_dirty
+
+        run_logged redis-start redis_compose up -d
+    else
+        log "Redis is already running."
+    fi
+
+    check_redis_health
+    check_redis_credentials
 }
 
 deploy_applications() {
@@ -1108,6 +1207,18 @@ verify_rabbitmq_dependencies() {
     fi
 }
 
+verify_redis_dependencies() {
+    if [[ "$REDIS" != true ]]; then
+        return
+    fi
+
+    phase "Redis 연동 검증"
+
+    if [[ "$MEMBER" == false ]]; then
+        check_app_health member
+    fi
+}
+
 verify_runtime() {
     if [[ "$MEMBER" != true ]]; then
         return
@@ -1191,7 +1302,7 @@ main() {
     detect_changed_services
     collect_services
 
-    if [[ "$RABBITMQ" == false ]] && ((${#SERVICES[@]} == 0)); then
+    if [[ "$RABBITMQ" == false && "$REDIS" == false ]] && ((${#SERVICES[@]} == 0)); then
         log "컨테이너 배포가 필요한 변경 사항이 없습니다."
 
         record_success
@@ -1203,11 +1314,13 @@ main() {
     create_snapshot
 
     deploy_rabbitmq
+    deploy_redis
     deploy_applications
     deploy_nginx
 
     verify_external_services
     verify_rabbitmq_dependencies
+    verify_redis_dependencies
     verify_runtime
 
     record_success

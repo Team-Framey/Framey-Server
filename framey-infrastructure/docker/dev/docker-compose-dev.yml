@@ -35,6 +35,9 @@ x-app-environment: &app-environment
   DEV_RABBITMQ_USER: ${DEV_RABBITMQ_USER:?DEV_RABBITMQ_USER is required}
   DEV_RABBITMQ_PASSWORD: ${DEV_RABBITMQ_PASSWORD:?DEV_RABBITMQ_PASSWORD is required}
 
+  DEV_INTERNAL_API_SECRET: ${DEV_INTERNAL_API_SECRET:?DEV_INTERNAL_API_SECRET is required}
+  DEV_JWT_PUBLIC_KEY: ${DEV_JWT_PUBLIC_KEY:?DEV_JWT_PUBLIC_KEY is required}
+
 x-healthcheck: &healthcheck
   interval: 15s
   timeout: 5s
@@ -54,6 +57,10 @@ services:
     environment:
       <<: *app-environment
       SERVER_PORT: 8081
+      DEV_JWT_PRIVATE_KEY: ${DEV_JWT_PRIVATE_KEY:?DEV_JWT_PRIVATE_KEY is required}
+      DEV_REDIS_HOST: ${DEV_REDIS_HOST:-redis}
+      DEV_REDIS_PORT: ${DEV_REDIS_PORT:-6379}
+      DEV_REDIS_PASSWORD: ${DEV_REDIS_PASSWORD:?DEV_REDIS_PASSWORD is required}
 
     healthcheck:
       <<: *healthcheck

@@ -76,7 +76,8 @@ include ':framey-application:collage-service'
     def test_external_does_not_start_local_docker(self):
         result = self.hook('pre-push', TEST_INFRA_MODE='external', TEST_DB_URL='jdbc:test',
                            TEST_DB_USER='test', TEST_DB_PASSWORD='test', TEST_RABBITMQ_HOST='external',
-                           TEST_RABBITMQ_PORT='5672', TEST_RABBITMQ_USER='test', TEST_RABBITMQ_PASSWORD='test')
+                           TEST_RABBITMQ_PORT='5672', TEST_RABBITMQ_USER='test', TEST_RABBITMQ_PASSWORD='test',
+                           TEST_REDIS_HOST='external', TEST_REDIS_PORT='6379', TEST_REDIS_PASSWORD='test')
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertFalse((self.root / 'docker-calls').exists())
         self.assertEqual('check', (self.root / 'gradle-calls').read_text().strip())
@@ -85,7 +86,7 @@ include ':framey-application:collage-service'
         result = self.hook('pre-push')
         self.assertEqual(0, result.returncode, result.stderr)
         calls = (self.root / 'docker-calls').read_text()
-        self.assertIn('up -d --wait --wait-timeout 120 postgres rabbitmq', calls)
+        self.assertIn('up -d --wait --wait-timeout 120 postgres rabbitmq redis', calls)
 
     def test_precommit_handles_spaces_in_main_java_path(self):
         self.write_settings()

@@ -121,7 +121,9 @@ print('{"openapi":"3.1.0","paths":{},"servers":[{"url":"/"}]}')
                                        PATH=f'{self.binary}:{os.environ["PATH"]}', DEV_HTTP_USER='tester', DEV_HTTP_PASSWORD='fixture', DEV_AUTH_FILE=str(self.root / 'dev.htpasswd'),
                                        DEV_DB_URL='test', DEV_DB_USER='test',
                                        DEV_DB_PASSWORD='secret', DEV_RABBITMQ_HOST='rabbitmq', DEV_RABBITMQ_PORT='5672',
-                                       DEV_RABBITMQ_USER='test', DEV_RABBITMQ_PASSWORD='secret', AUTO_ROLLBACK='false') | extra,
+                                       DEV_RABBITMQ_USER='test', DEV_RABBITMQ_PASSWORD='secret',
+                                       DEV_REDIS_PASSWORD='secret', DEV_INTERNAL_API_SECRET='test-internal',
+                                       DEV_JWT_PUBLIC_KEY='public', DEV_JWT_PRIVATE_KEY='private', AUTO_ROLLBACK='false') | extra,
                               capture_output=True, text=True)
 
     def deploy_over_previous(self, **extra):
@@ -135,6 +137,11 @@ print('{"openapi":"3.1.0","paths":{},"servers":[{"url":"/"}]}')
 
     def output(self, result):
         return result.stdout + result.stderr
+
+    def test_missing_internal_api_secret_stops_deployment(self):
+        result = self.deploy(DEV_INTERNAL_API_SECRET='')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('DEV_INTERNAL_API_SECRET', self.output(result))
 
     def test_success_records_sha_only_after_all_verification(self):
         result = self.deploy()

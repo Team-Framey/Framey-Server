@@ -12,6 +12,7 @@ EXPECTED_SCRIPT_DIRECTORIES = {
 }
 EXPECTED_WORKFLOWS = {
     'ci.yml', 'cd-dev.yml', 'ai-architecture-review.yml', 'ai-compound.yml', 'ai-compound-badge.yml',
+    'repository-dependabot.yml',
 }
 KEBAB = re.compile(r'^[a-z0-9]+(-[a-z0-9]+)*$')
 SNAKE = re.compile(r'^[a-z0-9]+(_[a-z0-9]+)*$')

@@ -42,6 +42,10 @@ jobs:
       TEST_RABBITMQ_USER: test
       TEST_RABBITMQ_PASSWORD: test12345
 
+      TEST_REDIS_HOST: 127.0.0.1
+      TEST_REDIS_PORT: '6380'
+      TEST_REDIS_PASSWORD: test12345
+
     services:
       postgres:
         image: postgres:16-alpine@sha256:32d89e53fae4fdd5b1dfc4d5b3bab30ddc63bc11828467ac89f80e4fcb9ae585
@@ -78,6 +82,18 @@ jobs:
           --health-retries 5
           --health-start-period 20s
 
+      redis:
+        image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+
+        ports:
+          - 6380:6379
+
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -88,6 +104,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+
+      - name: 테스트 Redis 비밀번호 설정
+        run: |
+          docker exec "${{ job.services.redis.id }}" \
+            redis-cli --no-auth-warning config set requirepass "$TEST_REDIS_PASSWORD"
 
       - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1
         with:
