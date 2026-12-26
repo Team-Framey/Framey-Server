@@ -63,3 +63,6 @@ __pycache__/
 
 ### dispatcher가 롤백용으로 임시 생성하는 이전 Compose ###
 framey-infrastructure/docker/dev/.docker-compose-previous.yml
+
+### 로컬 작업 계획 ###
+docs/plans/
