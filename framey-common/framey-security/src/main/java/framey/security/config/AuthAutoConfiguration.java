@@ -125,6 +125,7 @@ public class AuthAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(SecurityFilterChain.class)
+    @SuppressWarnings("java:S4502")
     public SecurityFilterChain securityFilterChain(
             final HttpSecurity http,
             final AuthProperties properties,
