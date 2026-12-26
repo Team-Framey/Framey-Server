@@ -43,6 +43,11 @@ public class JpaCollageArchiveRepository implements CollageArchiveRepository {
     }
 
     @Override
+    public Optional<CollageArchive> findByIdAndMemberIdForUpdate(final Long archiveId, final Long memberId) {
+        return jpaRepository.findByIdForUpdate(archiveId, memberId);
+    }
+
+    @Override
     public boolean existsByMemberIdAndWorkId(final Long memberId, final UUID workId) {
         return jpaRepository.existsByMemberIdAndWorkId(memberId, workId);
     }
@@ -57,5 +62,10 @@ public class JpaCollageArchiveRepository implements CollageArchiveRepository {
         return jpaRepository.insertIfAbsent(archive.getMemberId(), archive.getWorkId(), archive.getSlotNo(),
                 archive.getThemeId(), archive.getThemeName(), archive.getImageKey(), archive.getThumbnailKey(),
                 archive.getSavedAt(), createdAt);
+    }
+
+    @Override
+    public void delete(final CollageArchive archive) {
+        jpaRepository.delete(archive);
     }
 }

@@ -52,6 +52,17 @@ public class ArchiveRecorder {
         throw new BusinessException(ArchiveErrorCode.ARCHIVE_SAVE_CONFLICT);
     }
 
+    /**
+     * 지운 항목의 파일 키를 돌려준다. 파일은 커밋 뒤 호출하는 쪽에서 지운다.
+     */
+    @Transactional
+    public ArchiveImageKeys delete(final Long memberId, final Long archiveId) {
+        final CollageArchive archive = repository.findByIdAndMemberIdForUpdate(archiveId, memberId)
+                .orElseThrow(() -> new BusinessException(ArchiveErrorCode.ARCHIVE_NOT_FOUND));
+        repository.delete(archive);
+        return new ArchiveImageKeys(archive.getImageKey(), archive.getThumbnailKey());
+    }
+
     private Optional<CollageArchive> lockSaved(final RecordArchiveCommand command) {
         return repository.findByMemberIdAndWorkIdForUpdate(command.memberId(), command.workId());
     }

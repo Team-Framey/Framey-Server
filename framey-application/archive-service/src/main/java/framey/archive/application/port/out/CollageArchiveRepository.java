@@ -24,6 +24,11 @@ public interface CollageArchiveRepository {
      */
     Optional<CollageArchive> findByMemberIdAndWorkIdForUpdate(Long memberId, UUID workId);
 
+    /**
+     * 행 잠금(FOR UPDATE)으로 조회한다. 삭제와 교체는 이 잠금으로 순서가 정해진다.
+     */
+    Optional<CollageArchive> findByIdAndMemberIdForUpdate(Long archiveId, Long memberId);
+
     boolean existsByMemberIdAndWorkId(Long memberId, UUID workId);
 
     /**
@@ -35,4 +40,6 @@ public interface CollageArchiveRepository {
      * (회원, 작업)이나 (회원, 칸)이 이미 있으면 저장하지 않고 0을 돌려준다. 예외를 내지 않으므로 같은 트랜잭션을 계속 쓸 수 있다.
      */
     int insertIfAbsent(CollageArchive archive, Instant createdAt);
+
+    void delete(CollageArchive archive);
 }

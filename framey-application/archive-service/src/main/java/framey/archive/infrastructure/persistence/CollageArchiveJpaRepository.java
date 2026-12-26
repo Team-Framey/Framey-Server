@@ -38,6 +38,10 @@ public interface CollageArchiveJpaRepository extends JpaRepository<CollageArchiv
     @Query("select a from CollageArchive a where a.memberId = :memberId and a.workId = :workId")
     Optional<CollageArchive> findForUpdate(@Param("memberId") Long memberId, @Param("workId") UUID workId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from CollageArchive a where a.archiveId = :archiveId and a.memberId = :memberId")
+    Optional<CollageArchive> findByIdForUpdate(@Param("archiveId") Long archiveId, @Param("memberId") Long memberId);
+
     boolean existsByMemberIdAndWorkId(Long memberId, UUID workId);
 
     @Query(value = CollageArchiveQueries.SMALLEST_EMPTY_SLOT, nativeQuery = true)

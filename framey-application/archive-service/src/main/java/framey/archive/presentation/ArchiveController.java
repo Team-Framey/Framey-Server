@@ -1,5 +1,6 @@
 package framey.archive.presentation;
 
+import static framey.web.response.ApiResponse.success;
 import static framey.web.response.ApiResponse.successWithData;
 
 import java.util.UUID;
@@ -8,6 +9,7 @@ import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import framey.archive.application.dto.GetArchivePageCommand;
 import framey.archive.application.dto.SaveArchiveResult;
 import framey.archive.application.dto.SaveOutcome;
+import framey.archive.application.service.ArchiveDeleteService;
 import framey.archive.application.service.ArchiveQueryService;
 import framey.archive.application.service.ArchiveSaveService;
 import framey.archive.application.service.ArchiveUploadService;
@@ -42,6 +45,7 @@ public class ArchiveController implements ArchiveApiDocs {
     private final ArchiveQueryService queryService;
     private final ArchiveUploadService uploadService;
     private final ArchiveSaveService saveService;
+    private final ArchiveDeleteService deleteService;
 
     @Override
     @GetMapping
@@ -87,5 +91,15 @@ public class ArchiveController implements ArchiveApiDocs {
             return ResponseEntity.status(HttpStatus.CREATED).body(successWithData(SuccessCode.CREATED, response));
         }
         return ResponseEntity.ok(successWithData(SuccessCode.OK, response));
+    }
+
+    @Override
+    @DeleteMapping("/{archiveId}")
+    public ResponseEntity<ApiResponse<Void>> deleteArchive(
+            @AuthUser final Long memberId,
+            @PathVariable("archiveId") final Long archiveId
+    ) {
+        deleteService.delete(memberId, archiveId);
+        return ResponseEntity.ok(success(SuccessCode.DELETED));
     }
 }

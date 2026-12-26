@@ -64,4 +64,15 @@ public interface ArchiveApiDocs {
             @Parameter(description = "작업 ID", required = true) UUID workId,
             SaveArchiveRequest request
     );
+
+    @Operation(summary = "보관함 삭제", description = """
+            항목을 지우고 그 칸을 다시 쓸 수 있게 한다. 복구는 없다. 없거나 이미 지웠거나 다른 회원의 항목이면 404다.""")
+    @ApiErrorCodeExample(value = ArchiveErrorCode.class, include = "ARCHIVE_NOT_FOUND")
+    @ApiErrorCodeExample(value = CommonErrorCode.class,
+            include = {"INVALID_REQUEST_PARAMETER", "AUTHENTICATION_REQUIRED", "SERVICE_UNAVAILABLE"})
+    @ApiErrorCodeExample(value = AuthErrorCode.class, include = "MEMBER_REQUIRED")
+    ResponseEntity<ApiResponse<Void>> deleteArchive(
+            Long memberId,
+            @Parameter(description = "보관함 항목 ID", example = "1", required = true) Long archiveId
+    );
 }
