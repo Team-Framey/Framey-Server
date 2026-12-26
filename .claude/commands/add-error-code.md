@@ -25,7 +25,7 @@ $ARGUMENTS에 지정된 도메인의 ErrorCode를 추가한다.
 - 위치: `framey-application/{service}/src/main/java/framey/{domain}/domain/exception/` (예: member → `.../framey/member/domain/exception/MemberErrorCode.java`) — 기존 패키지 구조와 다르면 실제 구조를 따른다.
 - `framey.web.response.ErrorCode` 인터페이스 구현
 - 코드 형식: `{서비스 Prefix}-###` (예: `MEMBER-001`, `COLLAGE-001`, `ARCHIVE-001`) — 001부터 순차 부여
-- 한국어 메시지와 오류의 종류(`ErrorType`)를 지정한다 — 예: `SOCIAL_ACCOUNT_EXISTS("MEMBER-016", "이미 가입한 계정입니다", ErrorType.CONFLICT)`. 종류가 HTTP 상태를 정하며, 던질 때는 `new BusinessException(코드)`만 쓴다
+- 한국어 메시지와 오류의 종류(`ErrorType`)를 지정한다 — 예(형식 설명용 이름): `SOCIAL_ACCOUNT_EXISTS("MEMBER-016", "이미 가입한 계정입니다", ErrorType.CONFLICT)`. 종류가 HTTP 상태를 정하며, 던질 때는 `new BusinessException(코드)`만 쓴다
 - 서버 내부 결함은 `IllegalStateException`으로 던지고 응답은 `CM-003`으로 가려진다. 메시지용 코드가 필요하면 종류는 `INTERNAL_SERVER_ERROR`로 둔다
 - `@Getter` + `@RequiredArgsConstructor` 패턴 사용
 

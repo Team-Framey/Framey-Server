@@ -19,7 +19,7 @@ description: Review FRAMEY entities and domain models for DDD principles, packag
 - Java 소스 루트: `framey-application/{service}/src/main/java`
 - 패키지 루트: `framey.{domain}`
 - 모든 서비스(member, collage, archive)는 동일한 패키지 컨벤션을 따른다. 
-- Entity는 `domain/model` 아래에 둔다. member는 `account`, `session`, `terms`, collage는 `frame`을 둔다. collage의 `Theme`과 archive의 보관함 모델은 `domain/model`에 바로 둔다.
+- Entity는 `domain/model` 아래에 둔다. member는 `account`, `session`, `terms` 하위 패키지를 두고, collage의 `Theme`·`FrameTemplate`·`PhotoSlot`과 archive의 `CollageArchive`는 `domain/model`에 바로 둔다.
 - 여러 컬럼을 record(`@Embeddable`)로 묶지 않고 Entity 필드로 둔다. `@Column`은 컬럼명이 필드명의 snake_case와 다르거나 `updatable = false`처럼 동작이 달라질 때만 붙인다.
 - 도메인 값 객체가 필요하면 record로 `vo`, 업무 enum은 `constant`에 두고 생성 입력용 `spec`은 만들지 않는다. 길이·개수 제한은 상수 클래스로 빼지 않고 숫자로 적는다. 서비스별 오류 코드는 `domain.exception`에 둔다.
 - 새 Entity는 `framey-application/{service}/src/main/java/framey/{domain}/domain/model/` 하위에 배치 — 작업 전 `find framey-application/{service}/src/main/java -type d`로 실제 구조를 확인한다

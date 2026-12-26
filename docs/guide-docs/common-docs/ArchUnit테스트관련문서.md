@@ -2,7 +2,7 @@
 
 > 작성일: 2026.11.13 <br>
 > 작성자: [@young0311](https://github.com/young0311) <br>
-> 현행화: 2026.12.15 — 팀 공통 규칙 및 현재 테스트 배치 기준
+> 현행화: 2026.12.27 — 팀 공통 규칙 및 현재 테스트 배치 기준
 
 ## 역할과 운영 정책
 
@@ -20,6 +20,9 @@ ArchUnit은 운영 클래스의 패키지 의존·어노테이션·계층 접근
 | collage | `framey-application/collage-service/src/test/java/framey/collage/architecture/TeamArchitectureRulesTest.java` | 서비스 공통 6개 규칙 |
 | archive | `framey-application/archive-service/src/test/java/framey/archive/architecture/TeamArchitectureRulesTest.java` | 서비스 공통 6개 규칙 |
 | member 고유 | 같은 architecture 패키지의 `MemberLayerArchitectureTest.java` | Port/Adapter·도메인 계층 의존 |
+| collage·archive 고유 | 각 서비스 architecture 패키지의 `CollageLayerArchitectureTest.java`·`ArchiveLayerArchitectureTest.java` | 도메인 계층 의존 |
+| 예외 계약 | `framey-common/framey-exception/src/test/java/framey/web/architecture/ExceptionArchitectureTest.java` | 프레임워크 비의존 |
+| 인증 공통 | `framey-common/framey-security/src/test/java/framey/security/architecture/SecurityArchitectureTest.java` | 서비스 비의존 |
 | JPA 공통 | `framey-common/framey-jpa/src/test/java/framey/jpa/architecture/JpaArchitectureTest.java` | 공통 JPA 모듈 독립성 |
 | Messaging 공통 | `framey-common/framey-messaging/src/test/java/framey/messaging/architecture/MessagingArchitectureTest.java` | 공통 모듈·계층 독립성, 브로커 격리, 스케줄러·application 규칙 |
 
@@ -45,11 +48,14 @@ Spring 트랜잭션 추상화(`@Transactional`, `TransactionOperations`)는 허�
 - `JpaArchitectureTest`: `framey.jpa`는 서비스 패키지 및 `framey.web`, `framey.monitoring`에 의존하지 않는다.
 - `MessagingArchitectureTest`: messaging은 서비스 패키지 및 `framey.web`, `framey.monitoring`에 의존하지 않는다. application은 infrastructure/config에, domain은 바깥 계층에 의존하지 않는다. domain/application에서 Spring AMQP·RabbitMQ Client를 참조하지 않는다. 위 공통 규칙 5·6도 적용한다.
 - `MemberLayerArchitectureTest`: application/domain의 의존 방향, 출력 Port가 인터페이스임, Adapter와 이벤트 Publisher의 출력 Port 구현 등을 검증한다. 다른 서비스에 member 전용 규칙을 무조건 복사하지 않는다.
+- `CollageLayerArchitectureTest`·`ArchiveLayerArchitectureTest`: domain은 바깥 계층과 HTTP 상태·웹 기술에 의존하지 않고, 값 객체(`vo`)는 영속 엔티티에 의존하지 않는다.
+- `ExceptionArchitectureTest`: `framey-exception`은 Spring·Jakarta에 의존하지 않는다.
+- `SecurityArchitectureTest`: `framey.security`는 서비스 패키지에 의존하지 않는다.
 - messaging의 Application Service는 자동 구성에서 빈으로 등록한다. 모든 Service 이름의 클래스에 `@Service`가 있어야 한다는 일괄 규칙을 추가하지 않는다.
 
 ## 작성 기준
 
-- 분석 범위는 서비스의 `framey.member`, `framey.collage`, `framey.archive` 또는 공통 모듈의 `framey.messaging`, `framey.jpa`로 한정한다.
+- 분석 범위는 서비스의 `framey.member`, `framey.collage`, `framey.archive` 또는 공통 모듈의 `framey.messaging`, `framey.jpa`, `framey.web`, `framey.security`로 한정한다.
 - `@AnalyzeClasses`에 `ImportOption.DoNotIncludeTests.class`를 지정해 테스트 fixture·mock 의존이 운영 규칙 검사에 섞이지 않게 한다.
 - 패키지 패턴은 실제 구조를 따른다. 소스 루트는 `{모듈}/src/main/java`이며 서비스 테스트는 `src/test/java/framey/{domain}/architecture`에 둔다.
 - `@ArchTest static final ArchRule`로 규칙을 등록하며 필드 이름은 Checkstyle `ConstantName`에 따라 UPPER_SNAKE로 쓴다. 클래스 선택은 `noClasses()`/`classes()`, 메서드 어노테이션 규칙은 `methods()`를 사용한다.
@@ -82,12 +88,14 @@ ArchUnit 자체는 Spring 컨텍스트나 DB·RabbitMQ를 사용하지 않는다
 ./gradlew :framey-application:archive-service:test --tests 'framey.archive.architecture.*'
 ./gradlew :framey-common:framey-messaging:test --tests 'framey.messaging.architecture.*'
 ./gradlew :framey-common:framey-jpa:test --tests 'framey.jpa.architecture.*'
+./gradlew :framey-common:framey-exception:test --tests 'framey.web.architecture.*'
+./gradlew :framey-common:framey-security:test --tests 'framey.security.architecture.*'
 ./gradlew test
 ```
 
 ## CI와 다른 품질 도구
 
-PR CI(`.github/workflows/ci.yml`)의 `./gradlew clean build --no-daemon`이 일반 테스트·통합 테스트·ArchUnit·Checkstyle을 실행한다. 규칙 위반은 테스트 실패이며 CI를 차단한다. 문서에 규칙을 쓰는 것만으로 자동 검증되지는 않으므로 실제 `@ArchTest`도 함께 유지해야 한다.
+PR CI(`.github/workflows/ci.yml`)의 `gradle-with-retry.sh build testCodeCoverageReport`가 일반 테스트·통합 테스트·ArchUnit·Checkstyle을 실행한다. 규칙 위반은 테스트 실패이며 CI를 차단한다. 문서에 규칙을 쓰는 것만으로 자동 검증되지는 않으므로 실제 `@ArchTest`도 함께 유지해야 한다.
 
 | 도구 | 역할 |
 |---|---|

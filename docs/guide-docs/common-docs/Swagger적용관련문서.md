@@ -1,7 +1,7 @@
 # Swagger 적용 가이드
 > 작성일: 2026.09.27 <br>
 > 작성자: [@young0311](https://github.com/young0311) <br>
-> 현행화: 2026.12.15 — 실제 서비스 설정·통합 Swagger·공통 예외 문서화 기준 <br>
+> 현행화: 2026.12.27 — 실제 서비스 설정·통합 Swagger·공통 예외 문서화 기준 <br>
 
 ## 1. 구성과 의존성
 
@@ -99,7 +99,7 @@ springdoc 기본 진입점 `/swagger-ui.html`도 사용할 수 있다. `server.p
 
 Swagger 어노테이션(`@Tag`, `@Operation`, `@Parameter`, `@ApiResponse`, `@ApiErrorCodeExample`)은 별도 `{Domain}ApiDocs` 인터페이스에 선언하고 Controller가 구현한다. Controller에는 요청 매핑·검증·Service 위임 등 실행 책임을 둔다. 인터페이스의 메서드명과 파라미터 타입은 구현과 일치해야 한다.
 
-다음은 작성 형식 예시이며 현재 회원 탈퇴 Controller가 구현되어 있다는 의미는 아니다. `MemberErrorCode`는 실제 존재하는 코드를 사용한다.
+다음은 작성 형식 예시이며 현재 회원 탈퇴 Controller가 구현되어 있다는 의미는 아니다. 예시의 `SOCIAL_ACCOUNT_EXISTS`는 형식 설명용 이름이며 현재 `MemberErrorCode`에 없다. 실제 적용할 때는 enum에 있는 상수 이름을 적는다.
 
 ```java
 import framey.member.domain.exception.MemberErrorCode;
