@@ -115,7 +115,7 @@ Compose 프로젝트는 둘이며 외부 Docker 네트워크 `framey-dev`를 공
 
 ### 4-4 실행 순서와 검증
 
-1. `framey-dev` 네트워크 확인, Compose 설정과 필수 환경변수 검증(RabbitMQ 4개, 앱 배포 시 DB 3개), 인증 파일(`/etc/framey/dev.htpasswd`) 확인
+1. `framey-dev` 네트워크 확인, Compose 설정과 필수 환경변수 검증(RabbitMQ 4개, `DEV_REDIS_PASSWORD`, 앱 배포 시 DB 3개와 `DEV_INTERNAL_API_SECRET`·`DEV_JWT_PUBLIC_KEY`·`DEV_JWT_PRIVATE_KEY`), 인증 파일(`/etc/framey/dev.htpasswd`) 확인
 2. 롤백 스냅샷 생성
 3. RabbitMQ 기동·`healthy` 확인·계정 검증(`rabbitmqctl authenticate_user`) — 앱이 뜨기 전에 매번 실행
 4. 앱·Swagger 빌드와 교체 → 앱 `/actuator/health` 최상위 `"UP"` 폴링
@@ -125,7 +125,7 @@ Compose 프로젝트는 둘이며 외부 Docker 네트워크 `framey-dev`를 공
 8. 모두 통과하면 성공 SHA 기록, 오래된 스냅샷·로그·미사용 Docker 리소스 정리 (정리 실패는 배포 결과에 영향 없음)
 
 - Compose `healthcheck`: 앱 `/actuator/health`, Swagger `:8080/`, Nginx `/health`, RabbitMQ `check_running`. Health·OpenAPI 검증은 기동과 접근 가능 여부만 보며 기능 정상 동작을 보장하지 않는다.
-- Nginx: HTTPS 서버 전체(Swagger, `/api-docs/*`, `/api/v1/*`)에 Basic Auth, `/health`와 HTTP ACME 경로는 인증 없음, `server_tokens off`. `X-Trace-Id`는 `^[A-Za-z0-9_-]{1,64}$`만 이어받고 아니면 `$request_id`를 쓰며 응답 헤더는 Nginx가 한 번만 내려준다. 설정 파일은 `default.conf`(HTTPS)와 `bootstrap.conf`(인증서 없는 초기 환경용 HTTP 전용).
+- Nginx: Swagger UI와 `/api-docs/*`에 Basic Auth, `/api/v1/{members,collages,archives}`는 Bearer 토큰을 받기 위해 Basic Auth 없이 앱 인증만 적용, `/health`와 HTTP ACME 경로는 인증 없음, `server_tokens off`. `X-Trace-Id`는 `^[A-Za-z0-9_-]{1,64}$`만 이어받고 아니면 `$request_id`를 쓰며 응답 헤더는 Nginx가 한 번만 내려준다. 설정 파일은 `default.conf`(HTTPS)와 `bootstrap.conf`(인증서 없는 초기 환경용 HTTP 전용).
 - 인증서: 호스트 certbot + systemd timer(하루 2회, deploy-hook으로 nginx reload). 서버 최초 설정: `sudo cp framey-infrastructure/systemd/framey-certbot-renew.{service,timer} /etc/systemd/system/` 후 `sudo systemctl daemon-reload && sudo systemctl enable --now framey-certbot-renew.timer`.
 - 통합 Swagger: `swagger-dev/swagger-config.json`의 `urls`가 Nginx `/api-docs/{member,collage,archive}`(→ 각 서비스 `/v3/api-docs`)를 가리킨다. 서비스를 추가·변경하면 `urls`, Nginx 라우팅, 이름·포트, OpenAPI `servers` URL을 함께 맞춘다.
 

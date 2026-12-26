@@ -20,7 +20,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `./gradlew test` — 전체 테스트 (JUnit 5)
 - `./gradlew :framey-application:member-service:test` — 특정 모듈 테스트
 - `./gradlew :framey-application:member-service:test --tests "ClassName"` — 단일 테스트 클래스
-- `@SpringBootTest`(contextLoads 등)는 실제 PostgreSQL·RabbitMQ가 필요하다 — `application-test.yaml`은 `TEST_DB_URL`/`TEST_DB_USER`/`TEST_DB_PASSWORD`와 `TEST_RABBITMQ_HOST`/`PORT`/`USER`/`PASSWORD`를 기본값 없이 env로만 받는다(yaml에 계정 값을 두지 않는다). **Gradle 실행(`./gradlew test` 등)은 루트 `build.gradle`의 `Test` 태스크가 이 env를 주입**하며, 외부 env가 있으면 그 값이 우선하고 없으면 로컬 테스트 인프라 기본값(`docker/test/docker-compose-test.yml`: DB `localhost:5434/framey_test`, RabbitMQ `localhost:5673`, 계정 `test`/`test12345`)을 쓴다. CI는 서비스 컨테이너 값을 job env로 주입한다. **IDE에서 Gradle을 거치지 않고 직접 실행하면** 주입이 없어 placeholder 해석 실패로 컨텍스트 로딩이 깨지므로 실행 구성에 같은 env를 지정한다. 인프라 컨테이너(5434/5673)는 미리 떠 있어야 한다. 도메인 단위 테스트(MemberTest 등)는 DB·RabbitMQ 없이 동작한다.
+- `@SpringBootTest`(contextLoads 등)는 실제 PostgreSQL·RabbitMQ가 필요하다 — `application-test.yaml`은 `TEST_DB_URL`/`TEST_DB_USER`/`TEST_DB_PASSWORD`와 `TEST_RABBITMQ_HOST`/`PORT`/`USER`/`PASSWORD`, `TEST_REDIS_HOST`/`PORT`/`PASSWORD`, `TEST_JWT_PUBLIC_KEY`/`PRIVATE_KEY`를 기본값 없이 env로만 받는다(JWT 키는 없으면 `build.gradle`이 실행마다 새로 만든다. 테스트 Redis는 `localhost:6380`)(yaml에 계정 값을 두지 않는다). **Gradle 실행(`./gradlew test` 등)은 루트 `build.gradle`의 `Test` 태스크가 이 env를 주입**하며, 외부 env가 있으면 그 값이 우선하고 없으면 로컬 테스트 인프라 기본값(`docker/test/docker-compose-test.yml`: DB `localhost:5434/framey_test`, RabbitMQ `localhost:5673`, 계정 `test`/`test12345`)을 쓴다. CI는 서비스 컨테이너 값을 job env로 주입한다. **IDE에서 Gradle을 거치지 않고 직접 실행하면** 주입이 없어 placeholder 해석 실패로 컨텍스트 로딩이 깨지므로 실행 구성에 같은 env를 지정한다. 인프라 컨테이너(5434/5673)는 미리 떠 있어야 한다. 도메인 단위 테스트(MemberTest 등)는 DB·RabbitMQ 없이 동작한다.
 
 ### Code Style
 - `./gradlew check` — Checkstyle 포함 전체 검증 (naver-checkstyle 규칙, violation 0건 요구)
@@ -30,7 +30,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `docker compose -f framey-infrastructure/docker/local/docker-compose-local.yml --env-file framey-env/database/framey-db-local.env up -d` — 로컬 인프라 기동 (PostgreSQL 16 host 5433→5432, RabbitMQ AMQP 5672 / 관리 UI 15672). compose 옆에 `.env`가 없으므로 `--env-file`을 생략하면 `${LOCAL_*}`가 빈 값으로 치환된다.
 - `docker compose -f framey-infrastructure/docker/test/docker-compose-test.yml --env-file framey-env/database/framey-db-test.env up -d` — 테스트용 인프라 (PostgreSQL 5434, RabbitMQ AMQP 5673 / 관리 UI 15673, 모두 `127.0.0.1` 바인딩 — local과 포트가 겹치지 않는다)
 - `docker compose -f framey-infrastructure/docker/local/docker-compose-local.yml down` — 종료 (`-v`는 볼륨까지 삭제)
-- **env 키**: `LOCAL_RABBITMQ_USER`/`LOCAL_RABBITMQ_PASSWORD`, `TEST_RABBITMQ_USER`/`TEST_RABBITMQ_PASSWORD` (`framey-env/`는 gitignore 대상이라 값은 팀 내부 공유). 앱 local 프로필도 같은 `LOCAL_RABBITMQ_*`를 읽으므로 앱 실행 env 파일(`{service}-local.env`)에도 있어야 한다.
+- **env 키**: `LOCAL_RABBITMQ_USER`/`LOCAL_RABBITMQ_PASSWORD`, `TEST_RABBITMQ_USER`/`TEST_RABBITMQ_PASSWORD`, `LOCAL_REDIS_PASSWORD`, `TEST_REDIS_PASSWORD` — Redis 컨테이너(local 6379, test 6380) 비밀번호가 없으면 compose 전체가 기동하지 않는다 (`framey-env/`는 gitignore 대상이라 값은 팀 내부 공유). 앱 local 프로필도 같은 `LOCAL_RABBITMQ_*`를 읽으므로 앱 실행 env 파일(`{service}-local.env`)에도 있어야 한다.
 - **RabbitMQ 계정 주의**: `RABBITMQ_DEFAULT_USER/PASS`는 볼륨이 비어 있는 **첫 기동에만** 적용된다. env를 나중에 바꾸거나 추가했다면 `down -v` 후 재기동해야 반영된다(`Not_Authorized`/`ACCESS_REFUSED`의 가장 흔한 원인).
 
 ### Git Hooks (`.githooks/`)
@@ -57,10 +57,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ### Module Structure
 - `docs/guide-docs` — 공통 개발·인프라 가이드.
 - `docs/claude-review-docs` — Compound Engineering의 Plan·Solution 기록. `.claude`, `.github`, `.githooks`는 루트에 유지한다.
-- `framey-common` — Gradle 모듈이 아닌 상위 폴더(자체 `build.gradle`/소스 없음). Checkstyle 규칙(`framey-common/checkstyle`)과 하위 모듈 `framey-web`, `framey-jpa`, `framey-messaging`을 담는다.
-- `framey-common/framey-web` (`:framey-common:framey-web`) — 공통 응답(`ApiResponse`, `SuccessCode`, `ErrorCode`), 예외(`BusinessException`, `InvalidStateException`, `ServiceUnavailableException`, `InternalException`, `AuthenticationRequiredException`, `CommonErrorCode`), Web/Validation/Swagger/`CommonExceptionHandler`. 패키지 `framey.web.*`.
+- `framey-common` — Gradle 모듈이 아닌 상위 폴더(자체 `build.gradle`/소스 없음). Checkstyle 규칙(`framey-common/checkstyle`)과 하위 모듈 `framey-exception`, `framey-web`, `framey-jpa`, `framey-messaging`을 담는다.
+- `framey-common/framey-exception` (`:framey-common:framey-exception`) — 웹 기술에 의존하지 않는 예외 계약. `ErrorCode`·`ErrorType`(`framey.web.response`), `BusinessException`·`TooManyRequestsException`(`framey.web.exception`)만 둔다. 패키지는 `framey-web`과 같은 `framey.web.*`를 유지하며, 도메인은 이 모듈의 타입만 예외로 쓴다.
+- `framey-common/framey-web` (`:framey-common:framey-web`) — `framey-exception`을 `api`로 의존한다. 공통 응답(`ApiResponse`, `SuccessCode`), 공통 오류 코드(`CommonErrorCode`), `ErrorType`→HTTP 상태 변환(`ErrorHttpStatus`), Web/Validation/Swagger/`CommonExceptionHandler`. 패키지 `framey.web.*`.
 - `framey-common/framey-jpa` (`:framey-common:framey-jpa`) — JPA 공통. 기반 엔티티 `BaseEntity`(`createdAt`) ← `BaseAuditEntity`(+`updatedAt`) ← `DeletableBaseAuditEntity`(+`deletedAt`, `markDeleted(now)`/`clearDeletedAt()`)와 `JpaAuditingAutoConfiguration`(JPA Auditing 활성화, `Clock` 기반 `DateTimeProvider`, `AutoConfiguration.imports`로 등록). 패키지 `framey.jpa`.
 - `framey-common/framey-messaging` (`:framey-common:framey-messaging`) — RabbitMQ 공통(Transactional Outbox). `framey-jpa`만 `api`로 의존하고 `framey-web`(웹 계층)에는 의존하지 않는다. 패키지 `framey.messaging.*`, 계층 구조는 `inter-service-communication` skill의 "Messaging Module Layout" 참조. 빈은 컴포넌트 스캔이 아니라 `MessagingAutoConfiguration`의 `@Import`/`@Bean`으로 등록한다. 엔티티·Repository 스캔은 `@AutoConfigurationPackage(basePackages = "framey.messaging")`로 등록하며 `@EnableJpaRepositories`를 쓰지 않는다 — 쓰면 `DataJpaRepositoriesAutoConfiguration`이 물러나 서비스 자체 Repository가 스캔되지 않는다(`ServiceRepositoryScanIntegrationTest`가 검증). (adapter/serializer/publisher는 `@ConditionalOnMissingBean`). outbox 테이블(`outbox_event`)은 이를 사용하는 서비스가 자체 Flyway 마이그레이션으로 생성한다 (member: `V2__create_outbox_event.sql`).
+- `framey-common/framey-redis` (`:framey-common:framey-redis`) — Redis 연결 자동 구성. 현재 의존하는 서비스는 없다. 패키지 `framey.redis`.
+- `framey-common/framey-security` (`:framey-common:framey-security`) — 인증 검증·인가·요청 제한. JWT·비회원 토큰 인증 필터(`BearerAuthenticationFilter`)·`@AuthUser`, 세션 확인 Port(`MemberSessionValidator`, `VisitorSessionValidator`), 비회원 허용 경로(`VisitorAccessProperties`), `RateLimiter`를 담는다. `framey-web`만 `api`로 의존한다. 토큰 발급·재발급·폐기와 인증 API는 member-service에 있고, 비회원 세션의 저장(Redis)·발급·수명 정책도 member-service가 소유한다. 다른 서비스는 `framey.auth.session-check.base-url`로 member의 내부 API를 호출해 확인한다 — 회원 `GET /internal/v1/sessions/{sessionId}`, 비회원 `GET /internal/v1/visitor-session`(활성 여부)·`POST /internal/v1/visitor-sessions/verify`(식별자 반환·TTL 연장). 패키지 `framey.security.*`. **현재 member-service의 인증 코드는 제거된 상태다** — member는 `framey-security`·`framey-redis`에 의존하지 않고 인증 API와 내부 API가 없으므로, 다시 구현하기 전까지 collage·archive의 세션 확인은 실패한다.
 - `framey-monitoring` — 모니터링·Actuator 공통 설정과 로깅/traceId(`TraceIdFilter`, `@LogActivity`, `logback-spring.xml`). 패키지 `framey.monitoring.*`, 상세는 아래 "Logging & Tracing" 참조.
 - `framey-application/{member,collage,archive}-service` — 각각 독립 실행 가능한 Spring Boot 앱. `framey-common:framey-web`, `framey-common:framey-jpa`를 `api`, `framey-monitoring`을 `implementation`으로 의존. 이벤트를 발행하는 서비스(현재 member)는 `framey-common:framey-messaging`을 `implementation`으로 추가 의존.
 - `framey-infrastructure` — Docker Compose(`docker/{dev,local,test}/docker-compose-*.yml`), nginx, swagger-dev 등 배포 인프라. Gradle 모듈 아님.
@@ -72,7 +75,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `framey-common/**`/`framey-monitoring` 변경은 3개 앱 서비스(member/collage/archive) 재배포 트리거 (`deploy-dev.sh`의 파일 규칙, swagger/nginx/RabbitMQ는 제외).
 - 새 코드는 해당 서비스 모듈 내부에 작성한다.
 - 2개 이상 서비스에서 사용하는 기술적 공통 기능만 공유 모듈 승격을 검토한다.
-- 도메인별 Entity, DTO, Event는 공유 모듈로 이동하지 않는다.
+- 도메인별 Entity, DTO, Event는 공유 모듈로 이동하지 않는다. 토큰 발급·세션 생명주기는 member-service에 두고, 2개 이상 서비스가 쓰는 인증 검증만 `framey-security`에 둔다.
 - 공유 모듈 변경은 사용자 승인 후 진행한다.
 
 ### Architecture Rules(ArchUnit)
@@ -88,12 +91,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `framey.jpa`는 서비스 패키지와 `framey.web`/`framey.monitoring`에 의존하지 않는다.
   - `@Scheduled` 및 반복 선언 컨테이너 `@Schedules` 메서드는 `..infrastructure.scheduler..`에만 둔다.
   - `..application..`은 JPA(`jakarta.persistence`, `javax.persistence`), Hibernate, Spring ORM JPA, Spring Data, Spring AMQP 및 RabbitMQ Client에 직접 의존하지 않는다. Spring 트랜잭션 추상화는 허용한다.
-- **구현 위치**: 서비스별 `src/test/java/framey/{domain}/architecture/TeamArchitectureRulesTest.java`(서비스 공통 의존 규칙 및 스케줄러 위치·application 기술 의존 금지), `framey-common/framey-jpa`의 `JpaArchitectureTest`(JPA 공통 모듈 독립성). member는 추가로 `MemberLayerArchitectureTest`로 Port/Adapter 구조(application→infrastructure 비의존, domain→바깥 계층 비의존, 출력 포트는 인터페이스이고 구현체는 infrastructure, `infrastructure.event.publisher`는 출력 포트 구현)를 검증한다 — 서비스 고유 규칙이라 팀 공통이 아니다. `framey-messaging`은 `MessagingArchitectureTest`로 서비스·`framey.web`·`framey.monitoring` 비의존, application/domain→바깥 계층 비의존, 브로커 기술 격리 및 위 두 규칙을 검증한다. 새 서비스를 추가하면 `TeamArchitectureRulesTest`를 함께 만든다.
+- **구현 위치**: 서비스별 `src/test/java/framey/{domain}/architecture/TeamArchitectureRulesTest.java`(서비스 공통 의존 규칙 및 스케줄러 위치·application 기술 의존 금지), `framey-common/framey-jpa`의 `JpaArchitectureTest`(JPA 공통 모듈 독립성). member는 추가로 `MemberLayerArchitectureTest`로 Port/Adapter 구조(application→infrastructure 비의존, domain→바깥 계층 비의존, 출력 포트는 인터페이스이고 구현체는 infrastructure, `infrastructure.event.publisher`는 출력 포트 구현, domain→HTTP 상태·웹 기술 비의존, application→presentation 비의존, `presentation.internal`은 `@Hidden`)를 검증한다 — 서비스 고유 규칙이라 팀 공통이 아니다. `framey-messaging`은 `MessagingArchitectureTest`로 서비스·`framey.web`·`framey.monitoring` 비의존, application/domain→바깥 계층 비의존, 브로커 기술 격리 및 위 두 규칙을 검증한다. collage·archive는 `{Domain}LayerArchitectureTest`로 domain의 바깥 계층·HTTP 상태·웹 기술 비의존을, `framey-exception`은 `ExceptionArchitectureTest`로 Spring·Jakarta 비의존을, `framey-security`는 `SecurityArchitectureTest`로 서비스 비의존을 검증한다. 새 서비스를 추가하면 `TeamArchitectureRulesTest`를 함께 만든다.
 - **`@AnalyzeClasses` 범위**는 `framey.{domain}`으로 한정하고 `ImportOption.DoNotIncludeTests`를 사용한다.
 - 아직 클래스가 없는 모듈/패키지에 적용하는 규칙에는 `.allowEmptyShould(true)`를 사용한다.
 - 공통 규칙의 추가·수정은 팀 합의 후 진행하고, 해당 테스트와 이 문서를 함께 갱신한다.
 
 ### Domain
+- 엔티티 작성 요약: `docs/guide-docs/common-docs/엔티티관련문서.md`
 - JPA Entity는 프로젝트 기반 엔티티를 상속한다 — 생성 시각만 필요하면 `BaseEntity`, 수정 시각도 필요하면 `BaseAuditEntity`, 삭제(탈퇴) 시각까지 필요하면 `DeletableBaseAuditEntity`. 생성·수정 시각은 JPA Auditing(`@CreatedDate`/`@LastModifiedDate`)이 채우므로 Entity에서 `@PrePersist`/`@PreUpdate`로 직접 넣지 않는다. 삭제 시각은 Auditing 대상이 아니므로 도메인 메서드에서 `markDeleted(now)`로 명시적으로 기록하고 복구는 `clearDeletedAt()`으로 한다(`now`는 Service에서 만들어 인자로 받는다). 삭제 컬럼명이 다르면 `@AttributeOverride`로 맞춘다(예: `Member`의 `deletedAt` → `withdrawn_at`).
 - Entity 간 불필요한 양방향 연관관계를 생성하지 않는다.
 - 다른 서비스의 Entity/Repository를 직접 참조하지 않는다.
@@ -101,7 +105,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 다른 서비스의 식별자는 ID 값으로 참조한다.
 - 동일 서비스 내부의 도메인 간 의존성은 해당 서비스의 도메인 경계에 따른다.
 - 시각 필드는 `Instant`(DB `TIMESTAMPTZ`)를 사용한다 (기반 엔티티의 `createdAt`/`updatedAt`/`deletedAt` 포함). `LocalDateTime`을 쓰지 않는다. 도메인 메서드는 현재 시각을 인자로 받는다(`withdraw(now)`, `updateLastLoginAt(now)`, `OutboxEvent.create(..., now)`) — `Instant.now()`는 Service/Adapter에서 만든다.
-- Entity에는 `null` 검사(`@NonNull`/`Objects.requireNonNull`)와 `jakarta.validation`(`@Email` 등)을 두지 않는다 — 필수값·형식 검증은 Controller DTO(`@Valid`)와 Service가 책임진다(Service/Controller 추가 전에도 이 전제를 유지). Entity는 업무 규칙(빈 닉네임·빈 소셜 식별자 등)만 도메인 팩터리에서 `ErrorCode` 예외로 처리하고, 컬럼 제약(`nullable = false`, 길이)은 DB가 마지막으로 보장한다.
+- Entity는 필드와 생성 팩터리만 간단하게 둔다. 클래스에 `@NoArgsConstructor(access = PROTECTED)`와 `@AllArgsConstructor(access = PRIVATE)`를 붙이고, 정적 팩터리 `of(...)`(`Member`는 `create(...)`)는 ID와 상태 값까지 선언한 필드를 모두 인자로 받아 전체 인자 생성자를 호출한다. 팩터리 안에서 `null`이나 기본값을 채우지 않는다. 새로 저장할 객체는 호출하는 쪽에서 ID에 `null`을 넘긴다(값을 넣으면 저장이 실패한다). 예외로 인자가 많은 `PhotoSlot`·`CollageArchive`의 `of`는 ID(와 `@Version`)를 받지 않고 새 객체를 만들며, 저장된 값을 전부 지정해 만들 때는 `restore`를 쓴다. 생성·수정·삭제 시각은 인자로 받지 않는다. 상태를 바꾸는 메서드(`withdraw`, `rotate`, `revoke` 등)는 필드 대입만 한다.
+- 여러 컬럼을 record(`@Embeddable`)로 묶지 않고 Entity 필드로 둔다. `@Column`은 컬럼명이 필드명의 snake_case와 다르거나 `updatable = false`처럼 동작이 달라질 때만 붙이고 `nullable`·`length`·`columnDefinition`은 적지 않는다(스키마는 Flyway가 정한다).
+- 도메인 값 객체가 필요하면 record로 `vo`, 업무 enum은 `constant`에 두고 생성 입력용 `spec`은 만들지 않는다. 길이·개수 제한은 상수 클래스로 빼지 않고 숫자로 적는다. 서비스별 오류 코드는 `domain.exception`에 둔다.
+- 필수값, 길이, 업무 규칙은 Entity가 아니라 Service에서 검증한다. 위반 시 `BusinessException`과 도메인 오류 코드를 사용한다. DB 제약 조건이 최종 방어선이다.
 
 ### Database Migration (Flyway)
 - 스키마의 기준은 Flyway 마이그레이션이다. `ddl-auto`는 모든 프로필(local/dev/test)에서 `validate`이며 Hibernate가 스키마를 생성·수정하지 않는다.
@@ -115,6 +122,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### Application
 - Controller에 비즈니스 로직을 작성하지 않는다.
+- Service 입력의 필수값·형식은 입력 record 어노테이션으로 선언하고, 업무 규칙(약관 기간, 프레임 슬롯 구성 등)은 Service에서 검증한다.
 - Service는 `@Service` + `@RequiredArgsConstructor` 생성자 주입을 사용한다.
 - 조회 전용 작업에는 `@Transactional(readOnly = true)`, 변경 작업에는 쓰기 트랜잭션을 사용한다.
 - Controller용 DTO와 Service용 DTO를 분리한다. Entity를 응답으로 반환하지 않는다.
@@ -155,10 +163,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 이벤트 발행은 트랜잭션 커밋 후에 수행한다 — 상세는 `inter-service-communication` skill 참조.
 
 ### 현재 상태
-- `member-service`에 첫 도메인(`Member`, `SocialMember` Entity, `SocialProvider`)이 구현됨 — 해당 패턴을 기존 코드 기준 패턴으로 참조할 수 있다. `Member`는 `DeletableBaseAuditEntity`를 상속하고 `nickname`(필수·유니크)·`profileImageUrl`(길이 제한 없음 `text`, 빈 값은 저장하지 않음)·`onboardingCompleted`(MVP1은 온보딩 로직이 없어 가입 시 `true`)·`lastLoginAt`만 가지며, 탈퇴는 `withdrawn_at`(=`deletedAt`) 유무로 표현한다(별도 `deleted` 플래그·status enum 없음). `withdraw(now)`/`restore()`는 상태가 맞지 않으면 `InvalidStateException`(`MEMBER-006`/`MEMBER-007`, 409)이다. 소셜 계정 정보(`provider`, `provider_id`, `name`, `email`)는 `SocialMember`(`social_members`, `BaseEntity` 상속)가 `memberId` 값으로 회원을 참조한다.
-- `archive-service`는 아직 `Application` 클래스만 있는 초기 상태다. `member.created` 구독(Handler·`processed_event` 멱등 처리·재시도/DLQ)은 별도 브랜치에서 구현한다 — 구독 큐가 없는 동안 `member.created`를 발행하면 `NO_ROUTE`로 반송되어 재시도 끝에 FAILED가 된다. `member-service`는 `application/port/out/MemberEventPublisher` Port → `infrastructure/event/publisher/OutboxMemberEventPublisher`(→ `OutboxRecorder`)로 발행한다 — 발행 쪽 기준 패턴. Port는 회원 저장 후(식별자 부여 뒤) 같은 쓰기 트랜잭션에서 호출해야 하고(`MANDATORY`, 없으면 `IllegalTransactionStateException`), 저장되지 않은 회원은 `InternalException`(`MemberErrorCode.UNSAVED_MEMBER_EVENT_NOT_ALLOWED`)이다. 라우팅 키는 `infrastructure/event/constant/MemberEventConstants`, Payload `MemberCreatedPayload`(record, `schemaVersion` 1)는 생성자에서 불변식을 검증한다. 회원가입 Service에서의 호출 연결은 아직 없다.
-- `collage-service`는 아직 `Application` 클래스만 있는 초기 상태. 기존 패턴이 없으면 `.claude/skills/`의 규칙을 기준 패턴으로 삼는다.
-- 회원은 소셜 플랫폼 하나로만 가입한다 — `SocialMember`의 `provider`·`provider_id`·`name`·`email`은 불변(`updatable = false`)이고 `(provider, provider_id)`·`member_id`·`email`은 각각 유니크다(`uk_social_member_provider`/`_member`/`_email`). 이메일은 공백을 제거하고 소문자로 정규화해 저장하며(미제공·미인증은 `null`, `null`은 유니크 대상이 아니다) 같은 검증된 이메일로 다른 플랫폼에 가입하는 것을 DB 제약으로도 막는다(MVP1 정책 — 가입 Service는 앞서 조회해 기존 가입 플랫폼을 안내하고, 동시 가입은 이 제약이 최종으로 막는다). 이후 한 회원에 소셜 계정을 여러 개 연결하게 되면 `member_id` 유니크와 함께 이 이메일 유니크도 "다른 회원과의 중복만 막는" 규칙으로 다시 설계한다. "최근 로그인한 플랫폼"은 별도 필드 없이 `SocialMember.provider`로 응답한다 (플랫폼 전환 없음). 스키마는 `V3__split_social_member.sql` 하나가 `members`에서 소셜 컬럼을 `social_members`로 옮기고(이메일은 소문자로 이전), 닉네임을 필수·유니크로, 프로필 URL을 `TEXT`로 바꾼다.
+- `member-service`는 `domain.model.account`의 `Member`·`SocialAccount`, `domain.model.session`의 `MemberSession`, `domain.model.terms`의 `TermsVersion`·`MemberAgreement`를 둔다. `Member`는 `DeletableBaseAuditEntity`를 상속하고 `nickname`(선택·유니크, 가입 때는 `null`)·`profileImageUrl`(MVP1은 `null`로 기본 이미지 표시)·`onboardingCompleted`(기본 `false`, 필수 약관 동의와 확인 완료 시 `true`)·`lastLoginAt`만 가지며, 탈퇴는 `withdrawn_at`(=`deletedAt`) 유무로 표현한다(별도 `deleted` 플래그·status enum 없음). 소셜 계정 정보(`provider`, `provider_id`, `name`, `email`)는 `SocialAccount`(`social_members`, `BaseEntity` 상속)가 `memberId` 값으로 회원을 참조한다.
+- 회원·보관함·프레임의 Service는 아직 없다. 만들 때 적용할 규칙: 탈퇴한 지 30일이 되는 순간부터 복구를 막는다. 탈퇴했거나 온보딩 전인 회원은 로그인시키지 않는다. 필수 약관 미동의와 종류에 맞지 않는 응답은 거부한다. 새 세션의 만료 시각은 발급 시각부터 45일이다. 만료·폐기된 세션은 재발급하지 않고, 리프레시 토큰 재사용이 감지되면 세션을 폐기한다. 보관함은 회원당 100개이며 비어 있는 가장 작은 칸을 쓰고, 이전 시각의 저장 결과로 덮어쓰지 않는다. 프레임은 사진 1~6장이고 슬롯 번호는 1부터 사진 수까지 중복 없이 채우며, `MASK` 슬롯에만 마스크 키를 필수로 둔다.
+- `member.created` 구독(archive의 Handler·`processed_event` 멱등 처리·재시도/DLQ)은 별도 브랜치에서 구현한다 — 구독 큐가 없는 동안 `member.created`를 발행하면 `NO_ROUTE`로 반송되어 재시도 끝에 FAILED가 된다. `member-service`는 `application/port/out/event/MemberEventPublisher` Port → `infrastructure/event/publisher/OutboxMemberEventPublisher`(→ `OutboxRecorder`)로 발행한다 — 발행 쪽 기준 패턴. Port는 회원 저장 후(식별자 부여 뒤) 같은 쓰기 트랜잭션에서 호출해야 하고(`MANDATORY`, 없으면 `IllegalTransactionStateException`), 저장되지 않은 회원은 `IllegalStateException`(메시지는 `MemberErrorCode.UNSAVED_MEMBER_EVENT_NOT_ALLOWED`)이다. 라우팅 키는 `infrastructure/event/constant/MemberRoutingKeys`, Payload `MemberCreatedPayload`(record, `schemaVersion` 1)는 생성자에서 불변식을 검증한다. 회원가입 Service에서의 호출 연결은 아직 없다.
+- `collage-service`는 `domain.model`에 `Theme`·`FrameTemplate`·`PhotoSlot`(enum은 `domain.model.constant`), `archive-service`는 `domain.model`에 `CollageArchive`를 둔다.
+- 회원은 소셜 플랫폼 하나로만 가입한다 — `SocialAccount`의 `provider`·`provider_id`·`name`·`email`은 불변(`updatable = false`)이고 `(provider, provider_id)`·`member_id`·`email`은 각각 유니크다(`uk_social_member_provider`/`_member`/`_email`). 이메일은 공백을 제거하고 소문자로 정규화해 저장하며(미제공·미인증은 `null`, `null`은 유니크 대상이 아니다) 같은 검증된 이메일로 다른 플랫폼에 가입하는 것을 DB 제약으로도 막는다(MVP1 정책 — 가입 Service는 앞서 조회해 기존 가입 플랫폼을 안내하고, 동시 가입은 이 제약이 최종으로 막는다). 이후 한 회원에 소셜 계정을 여러 개 연결하게 되면 `member_id` 유니크와 함께 이 이메일 유니크도 "다른 회원과의 중복만 막는" 규칙으로 다시 설계한다. "최근 로그인한 플랫폼"은 별도 필드 없이 `SocialAccount.provider`로 응답한다 (플랫폼 전환 없음). 스키마는 `V3__split_social_member.sql` 하나가 `members`에서 소셜 컬럼을 `social_members`로 옮기고(이메일은 소문자로 이전), 닉네임을 필수·유니크로, 프로필 URL을 `TEXT`로 바꾼다. 이후 `V5`가 닉네임을 nullable로 되돌리고 `V6`이 `V3`에서 채운 `member_{id}` 닉네임을 비운다 — 가입 때 닉네임을 만들지 않는다.
 - 비로그인 사용자는 DB에 저장하지 않는다. `members` 레코드는 소셜 로그인으로 인증된 회원만 가진다.
 - 마케팅 수신 동의 같은 알림 관련 필드는 요구사항이 정해지지 않아 아직 없다 — 추가 전에 동의 의미와 기본값을 먼저 정한다.
 
@@ -166,12 +175,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `domain`/`application`/`infrastructure`/`config` 계층으로 나뉘며 빈은 `MessagingAutoConfiguration`의 `@Import`/`@Bean`으로 등록한다. 계층별 상세 구성, 발행 3단계(선점→발행→결과 반영), 설정 키·스레드풀·예외 정책은 `inter-service-communication` skill의 "Messaging Module Layout"을 따른다.
 
 ### Error Handling
-- 비즈니스 오류(클라이언트 요청에 기인)는 `BusinessException` + 도메인별 `ErrorCode` enum 사용.
-- 현재 상태와 충돌하는 요청(이미 탈퇴한 회원, 이미 완료된 온보딩 등)은 `InvalidStateException` + 도메인 `ErrorCode`로 던진다 — `IllegalStateException`을 상속해 ErrorCode를 싣고, `CommonExceptionHandler`가 도메인 코드로 409를 응답한다. 응답 메시지는 항상 `errorCode.getMessage()`이므로 `(errorCode, message)` 생성자의 커스텀 메시지는 로그용으로만 쓴다.
-- 서버 내부 결함(불변식 위반, 예외 변환 등)은 `InternalException` + `ErrorCode`를 던진다 (원본 예외가 있으면 `new InternalException(errorCode, cause)`로 보존). `CommonExceptionHandler`가 ERROR 로그를 남기고 도메인 코드·원인을 노출하지 않는 `CM-003` 500으로 응답한다. 단 `framey-messaging`은 `framey-web`에 의존하지 않으므로 `IllegalStateException` 등 표준 예외를 쓴다.
-- 도메인 `ErrorCode`는 각 서비스 모듈에 생성한다 (`{서비스 Prefix}-###` 형식 — member `MEMBER-###`, collage `COLLAGE-###`, archive `ARCHIVE-###`, `framey.web.response.ErrorCode` 인터페이스 구현). `framey-common/framey-web`에는 공통 코드(`CommonErrorCode`, `CM-xxx`)만 둔다. 클라이언트 요청과 무관한 서버 내부 오류(불변식 위반, 직렬화 실패 등)에는 `BusinessException`을 쓰지 않고 `InternalException`을 쓴다 — `BusinessException`은 400으로 응답되기 때문이다 (예: `MemberCreatedPayload.from`의 미저장 회원 검증).
-- `ErrorCode` enum에는 HTTP 상태를 두지 않는다 (`("MEMBER-011", "메시지")` 형태). 상태는 `CommonExceptionHandler`가 예외 타입으로 결정한다 — `BusinessException` 400, `InvalidStateException` 409, `ServiceUnavailableException` 503, `InternalException` 500. Swagger의 `@ApiErrorCodeExample`은 `exception` 속성(기본 `BusinessException.class`)으로 상태를 지정한다. 409·503·500·401은 각각 `InvalidStateException`·`ServiceUnavailableException`·`InternalException`·`AuthenticationRequiredException`을 지정하며, 한 API에서 예외 타입이 다르면 어노테이션을 반복 선언한다. `include`는 원래 enum 이름으로 필터링한다. 내부 오류는 도메인 코드를 노출하지 않고 `500 / CM-003` 예제 하나로 합치며 기존 동명 예제는 덮어쓰지 않는다. 인증 예외는 `401 / CM-006`으로 문서화한다. 예외 타입을 생략한 도메인 코드는 400이며 자동 추론하지 않는다. 다른 상태가 필요하면 전용 예외 + 핸들러를 공통 모듈에 추가한다 (공통 모듈 수정은 사용자 승인 필요).
-- `HttpRequestMethodNotSupportedException`은 `405 / CM-002`와 `Allow` 헤더, `AuthenticationRequiredException`은 `401 / CM-006`으로 처리한다. `HttpMediaTypeNotSupportedException`·`HttpMediaTypeNotAcceptableException`은 각각 `415`·`406`과 `CM-001` JSON으로 응답하고 프레임워크의 지원 타입 헤더를 유지한다. 406도 공통 오류 본문을 전달하기 위해 JSON Content-Type을 명시한다.
+- 예외 처리 요약: `docs/guide-docs/common-docs/예외처리관련문서.md`
+- 도메인별 예외 클래스를 만들지 않는다 — 업무 규칙 위반은 모든 계층에서 `BusinessException` + 도메인 `ErrorCode`로 던진다. 전용 예외는 그 타입을 따로 구분해 처리하는 곳이 있을 때만 `BusinessException`을 상속해 둔다. 현재는 `TooManyRequestsException`(`Retry-After` 헤더) 하나뿐이다.
+- `ErrorCode`는 코드·메시지와 오류의 종류(`ErrorType`)를 가진다 (`("MEMBER-001", "메시지", ErrorType.CONFLICT)` 형태). `HttpStatus`는 두지 않는다. 종류는 `BAD_REQUEST`·`UNAUTHORIZED`·`FORBIDDEN`·`NOT_FOUND`·`METHOD_NOT_ALLOWED`·`CONFLICT`·`TOO_MANY_REQUESTS`·`INTERNAL_SERVER_ERROR`·`SERVICE_UNAVAILABLE`이고, HTTP 상태 변환은 `framey-web`의 `ErrorHttpStatus` 한 곳이 맡는다(`CommonExceptionHandler`, Swagger, 인증 필터가 함께 쓴다).
+- 종류 선택: 입력·규칙 위반 `BAD_REQUEST`, 인증 실패 `UNAUTHORIZED`, 권한 없음 `FORBIDDEN`, 현재 상태와 충돌(이미 탈퇴한 회원, 이미 완료된 온보딩, 중복 가입) `CONFLICT`, 협력 대상(Redis·DB·다른 서비스) 장애 `SERVICE_UNAVAILABLE`.
+- 계층별 책임: Application(Service)은 업무 규칙과 존재·중복·소유자 확인, Infrastructure는 DB·외부 기술 예외 중 의미를 아는 것만 `BusinessException`으로 변환하고 모르는 예외는 그대로 던진다(예: 소셜 계정 유니크 제약 → `SOCIAL_ACCOUNT_EXISTS`).
+- 서버가 발견한 결함(불변식 위반, 설정 누락 등)은 `IllegalStateException`으로 던진다 (메시지는 `ErrorCode`의 메시지를 쓰고 원본 예외가 있으면 cause로 보존). `CommonExceptionHandler`가 ERROR 로그를 남기고 `CM-003` 500으로 응답한다. `@Repository` 안에서는 Spring이 `IllegalStateException`을 `InvalidDataAccessApiUsageException`으로 바꾸므로 업무 오류를 이 타입으로 표현하지 않는다.
+- `CommonExceptionHandler`는 5xx를 ERROR, 그 외를 WARN으로 기록한다. `INTERNAL_SERVER_ERROR` 종류의 코드를 `BusinessException`으로 던져도 도메인 코드를 숨기고 `CM-003`으로 응답한다. 응답 메시지는 항상 `errorCode.getMessage()`이므로 `(errorCode, message)` 생성자의 메시지는 로그용이다. `ConstraintViolationException`(Service 입력 검증 실패)은 `400 / CM-005`다.
+- 도메인 `ErrorCode`는 각 서비스 모듈에 생성한다 (`{서비스 Prefix}-###` 형식 — member `MEMBER-###`, collage `COLLAGE-###`, archive `ARCHIVE-###`, `framey.web.response.ErrorCode` 인터페이스 구현). `framey-common/framey-web`에는 공통 코드(`CommonErrorCode`, `CM-xxx`)만 둔다.
+- Swagger의 `@ApiErrorCodeExample`은 `value`(enum)와 `include`(enum 이름)만 받고 상태는 `ErrorType`에서 읽는다. 종류가 다른 코드도 한 어노테이션에 함께 적을 수 있다. 내부 오류는 도메인 코드를 노출하지 않고 `500 / CM-003` 예제 하나로 합치며 기존 동명 예제는 덮어쓰지 않는다.
+- `HttpRequestMethodNotSupportedException`은 `405 / CM-002`와 `Allow` 헤더, 인증 정보 누락은 `BusinessException(CommonErrorCode.AUTHENTICATION_REQUIRED)`로 `401 / CM-006`으로 처리한다. `HttpMediaTypeNotSupportedException`·`HttpMediaTypeNotAcceptableException`은 각각 `415`·`406`과 `CM-001` JSON으로 응답하고 프레임워크의 지원 타입 헤더를 유지한다. 406도 공통 오류 본문을 전달하기 위해 JSON Content-Type을 명시한다.
 - 잘못된·누락된 JSON, 필수 파라미터·헤더 누락, 타입 변환·입력 검증 실패는 `400 / CM-005`다. 단 `HandlerMethodValidationException.isForReturnValue()`가 true이면 서버 반환값 결함이므로 `500 / CM-003`이다.
 - 컨트롤러에서 `try-catch`로 예외 응답을 만들지 않는다 — `CommonExceptionHandler`(`@RestControllerAdvice`)가 처리한다.
 - 응답은 `ApiResponse.fail(errorCode)`로 통일. 성공 응답: 데이터 없으면 `success(SuccessCode)`, 데이터 있으면 `successWithData(SuccessCode, data)` (`SuccessCode` enum: OK, CREATED, UPDATED, DELETED).
@@ -183,7 +196,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **요청 밖 작업의 traceId**: 스케줄러 등 백그라운드 작업은 `framey-messaging`의 `BackgroundTraceId.open("접두어")`로 `접두어-8자리` traceId를 열고(`try-with-resources`), `open`의 반환 타입은 `MDC.MDCCloseable`이 아니라 `AutoCloseable`을 구현한 `BackgroundTraceId`다. `close()`는 이전 traceId가 있으면 복원하고 없으면 제거하며 다른 MDC 키는 건드리지 않는다(중첩·예외 시에도 복원). 다른 스레드풀로 넘기는 작업은 `MdcTaskDecorator`로 장식 시점의 호출자 MDC 전체를 전파하고, 성공·예외에 관계없이 작업 스레드의 이전 MDC를 복원한다(이전 값이 없으면 clear). 새 `@Scheduled`·비동기 작업을 추가하면 둘 중 하나를 적용한다.
 - **알려진 한계**: RabbitMQ 메시지 헤더에는 `traceId`가 없다(계약은 `messageId`, `eventType`뿐). 구독 서비스의 Handler 로그는 발행 요청과 이어지지 않으므로, 구독 Handler는 `messageId`를 로그에 남기고 traceId가 필요하면 `BackgroundTraceId`로 새로 연다. 헤더에 traceId를 싣는 것은 메시지 계약 변경이므로 팀 합의 후 진행한다.
 - **`@LogActivity("작업명")`**: 메서드 단위 `[START]/[SUCCESS]/[FAIL] elapsed=ms` 로그(AOP, 스프링 빈 메서드에만 동작). 현재 사용처는 없다. 예외는 `[FAIL]`에서 ERROR로 한 번 남기고 다시 던지므로, 같은 예외를 호출부에서 중복 로깅하지 않는다.
-- 로그에 비밀번호·토큰·개인정보를 남기지 않는다. 예외 응답에는 내부 메시지·원인을 싣지 않는다(`InternalException`/`Exception` → `CM-003`).
+- 로그에 비밀번호·토큰·개인정보를 남기지 않는다. 예외 응답에는 내부 메시지·원인을 싣지 않는다(`IllegalStateException` 등 예상하지 못한 `Exception` → `CM-003`).
 
 ## Testing
 
@@ -255,6 +268,7 @@ Claude가 만든 `claude-review` Issue를 해결하면서 해결 지식을 저�
 - **RabbitMQ 독립 배포**: RabbitMQ는 `docker-compose-rabbitmq.yml`(project `framey-dev-rabbitmq`)로 앱 compose와 분리되어 있고, 둘은 **external 네트워크 `framey-dev`** 를 공유한다. `deploy-dev.sh`는 배포 대상이 있으면(앱 또는 RabbitMQ) ① `framey-dev` 네트워크 존재 확인(없으면 `docker network create`) → ② `DEV_RABBITMQ_*` 4개 env(앱 배포 시 `DEV_DB_*` 3개도)가 비어 있으면 즉시 실패 → ③ RabbitMQ 컨테이너가 꺼져 있거나 RabbitMQ compose가 변경됐으면 `up -d` → ④ 컨테이너 healthcheck `healthy` 폴링(최대 200s) → ④-1 `rabbitmqctl authenticate_user`로 `DEV_RABBITMQ_USER/PASSWORD`가 브로커에 실제 존재하는지 검증(볼륨의 기존 계정과 다르면 실패) → ⑤ 그 후에야 앱 빌드·배포를 진행한다. 앱이 RabbitMQ보다 먼저 뜨지 않도록 순서를 유지한다.
 - **RabbitMQ 변경 시 연동 검증**: RabbitMQ만 변경/재기동된 배포에서는 이번에 배포하지 않은 앱(member/collage/archive)의 `/actuator/health`를 추가로 확인한다(브로커 재기동 후 재연결 검증).
 - **RabbitMQ dev 운영 주의**: 관리 UI(15672)는 `127.0.0.1`에만 바인딩된다(SSH 터널로 접근). AMQP 5672는 호스트에 노출하지 않고 `framey-dev` 네트워크 내부에서 `DEV_RABBITMQ_HOST=rabbitmq`(compose `hostname`/서비스명), `DEV_RABBITMQ_PORT=5672`로 접속한다. 계정은 볼륨 첫 기동 시에만 생성되므로 `DEV_RABBITMQ_USER/PASSWORD` 변경 시 기존 볼륨 계정은 자동 갱신되지 않아 배포의 계정 검증 단계에서 실패한다. 데이터를 지우는 볼륨 재생성 대신 `docker exec framey-dev-rabbitmq rabbitmqctl change_password <user> <password>`(또는 `add_user` + `set_permissions`)로 계정을 맞춘다. 앱 컨테이너는 기동 시점의 `DEV_RABBITMQ_*` 값을 그대로 유지하고 배포는 변경된 앱만 재생성하므로, 계정을 바꾼 뒤에는 `FORCE_FULL=true`로 full deploy해 member/collage/archive 모두 새 자격증명으로 재생성한다 — 일부 앱만 배포하면 나머지 앱은 이전 계정으로 연결해 실패한다(계정 검증은 브로커 기준이라 이 불일치를 잡지 못한다). 서버에서 수동으로 실행할 때는 CI가 SSH 세션으로 넘기는 값을 `deploy-dev.sh`가 셸 환경변수로만 읽으므로(서버 env 파일은 읽지 않는다), 실행 전에 같은 셸에서 `DEV_RABBITMQ_HOST`/`PORT`/`USER`/`PASSWORD`와 `DEV_DB_URL`/`USER`/`PASSWORD`를 새 값으로 `export`한다 — 빠뜨리면 env 검증 단계에서 앱 재생성 전에 배포가 중단된다.
+- **Dev 배포 필요 설정(Redis·인증)**: GitHub secrets `DEV_REDIS_PASSWORD`, `DEV_INTERNAL_API_SECRET`, `DEV_JWT_PUBLIC_KEY`, `DEV_JWT_PRIVATE_KEY`와 서버의 `/etc/framey/dev.htpasswd`가 필요하다. 없으면 앱 배포가 env 검증 단계에서 중단된다. Redis는 `docker-compose-redis.yml`(project `framey-dev-redis`)로 앱과 분리해 띄운다.
 - **Dev 배포 필요 설정**: GitHub secrets `DEV_RABBITMQ_USER`/`DEV_RABBITMQ_PASSWORD`, repository variables `DEV_RABBITMQ_HOST`/`DEV_RABBITMQ_PORT`를 등록하고 workflow `envs`에 전달한다(DB와 동일 방식). 누락 시 배포가 env 검증 단계에서 중단된다. `deploy-dispatch.sh`를 수정했다면 `/opt/framey/bin/`의 사본도 다시 복사해야 반영된다. 서버 사본이 저장소 버전과 다른지는 배포 때 자동 감지한다 — dispatcher가 자신의 SHA-256을 `FRAMEY_DISPATCHER_SHA256`으로 넘기고 `deploy-dev.sh`가 저장소 버전과 비교해 불일치·정보 없음(구버전 사본)이면 재설치 명령과 함께 WARNING을 출력한다(`DISPATCHER_VERSION_STRICT=true`면 배포를 중단).
 - **배포**: checkout된 커밋의 `deploy-dev.sh`가 변경 서비스만 `docker compose build` → NGINX 변경 시 새 conf를 임시 컨테이너(`framey-dev` 네트워크, letsencrypt ro 마운트)에서 `nginx -t` 사전 검증 — 실패 시 컨테이너 재생성 전에 배포 중단 → `up -d --no-build --no-deps` → 검증 전부 통과 시에만 성공 SHA 기록 (실패 시 state 미갱신 → 다음 배포가 누적 diff 재계산)
 - **NGINX conf 주의**: `default.conf`는 단일 파일 bind mount라 checkout으로 inode가 바뀌면 기존 컨테이너가 이전 설정을 참조할 수 있다 → NGINX 변경 시 `compose up --force-recreate`로 컨테이너를 재생성해 새 파일을 다시 마운트한다.
@@ -268,7 +282,7 @@ Claude가 만든 `claude-review` Issue를 해결하면서 해결 지식을 저�
   - `sudo cp framey-infrastructure/systemd/framey-certbot-renew.{service,timer} /etc/systemd/system/`
   - `sudo systemctl daemon-reload && sudo systemctl enable --now framey-certbot-renew.timer`
   - 검증: `systemctl list-timers framey-certbot-renew` (활성 확인), `sudo certbot renew --dry-run` (갱신 dry-run)
-- **Container Health**: 6개 컨테이너 모두 compose `healthcheck` 보유 — 앱 3개는 actuator, swagger는 `GET :8080/`, nginx는 `GET /health`(`default.conf` 정의), RabbitMQ는 `rabbitmq-diagnostics check_running && check_port_connectivity`
+- **Container Health**: 7개 컨테이너 모두 compose `healthcheck` 보유 — 앱 3개는 actuator, swagger는 `GET :8080/`, nginx는 `GET /health`(`default.conf` 정의), RabbitMQ는 `rabbitmq-diagnostics check_running && check_port_connectivity`, Redis는 `redis-cli ping`
 
 ### Branch Flow
 - feature/* → dev (PR: CodeRabbit 리뷰 + CI + SonarCloud Quality Gate) → 병합 시 dev 자동 배포 + Claude 사후 아키텍처 검증
@@ -279,7 +293,7 @@ Claude가 만든 `claude-review` Issue를 해결하면서 해결 지식을 저�
 
 ## Language Conventions
 - **Checkstyle 준수**: Naver checkstyle 규칙이 빌드에 강제됨. 수정 후 `./gradlew check` 로컬 통과 필수.
-- **Checkstyle 주요 규칙**: Java 들여쓰기는 탭이 아니라 공백 4칸(`FileTabCharacter`), 와일드카드 import 금지(`AvoidStarImport`), 상수(`static final`, ArchUnit `@ArchTest` 규칙 필드 포함)는 UPPER_SNAKE(`ConstantName`), 미사용·중복 import 금지. `.editorconfig`와 포맷터 설정(`framey-common/checkstyle/naver-*-formatter.xml`)도 같은 기준이다.
+- **Checkstyle 주요 규칙**: Java 기본 들여쓰기는 공백 4칸, 연속 줄은 8칸(중첩 시 추가 들여쓰기 허용), 줄 길이는 120자 이내. 짧은 선언과 호출은 한 줄을 선호하고, 긴 메서드 체인과 인자별 구분이 중요한 호출은 줄바꿈을 유지한다. 체인의 점은 다음 줄 앞에, 쉼표는 앞줄 끝에 둔다. 와일드카드 import 허용(`AvoidStarImport`의 `allowClassImports=true`), 상수(`static final`, ArchUnit `@ArchTest` 규칙 필드 포함)는 UPPER_SNAKE(`ConstantName`), 미사용·중복 import 금지. `.editorconfig`와 포맷터 설정(`framey-common/checkstyle/naver-*-formatter.xml`)도 같은 기준이다.
 - **Lombok 사용**: `@Getter`, `@RequiredArgsConstructor` 등은 이미 허용 패턴. 단 `@Data`, `@Setter`는 사용하지 않는 것을 기본으로.
 - **DI**: 생성자 주입 (`@RequiredArgsConstructor` + `final` 필드). 필드/세터 주입 금지.
 - **주석/문서**: 기존 코드베이스와 동일하게 한국어 주석 허용. Checkstyle Javadoc 규칙 준수.

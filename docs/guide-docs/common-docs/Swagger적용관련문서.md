@@ -116,7 +116,7 @@ public interface MemberApiDocs {
     @Operation(summary = "회원 탈퇴", description = "회원의 탈퇴 상태를 기록합니다.")
     @ApiErrorCodeExample(
             value = MemberErrorCode.class,
-            include = "MEMBER_ALREADY_WITHDRAWN"
+            include = "SOCIAL_ACCOUNT_EXISTS"
     )
     ResponseEntity<ApiResponse<Void>> withdraw(
             @Parameter(description = "회원 ID", example = "1", required = true) final Long memberId
@@ -186,7 +186,7 @@ public record MemberProfileResponse(
 
 ### 필터링·반복 선언·여러 enum
 
-- `include`는 `"MEMBER_ALREADY_WITHDRAWN"`처럼 enum 이름이다. `"MEMBER-006"` 같은 코드값이 아니다. 필터는 내부 오류의 CM-003 치환 전 원래 enum에 적용된다.
+- `include`는 `"SOCIAL_ACCOUNT_EXISTS"`처럼 enum 이름이다. `"MEMBER-016"` 같은 코드값이 아니다. 필터는 내부 오류의 CM-003 치환 전 원래 enum에 적용된다.
 - 상태가 다른 코드도 한 선언에 함께 적을 수 있다. enum마다 다른 `include`가 필요할 때 `@ApiErrorCodeExample`을 반복 선언한다.
 - 한 선언의 `value = {CommonErrorCode.class, MemberErrorCode.class}`로 여러 enum을 지정할 수도 있다.
 - 도메인 enum에는 요청 오류와 서버 내부 오류가 함께 있을 수 있으므로 실제로 노출할 코드만 `include`로 제한한다.
@@ -200,7 +200,7 @@ public record MemberProfileResponse(
 )
 @ApiErrorCodeExample(
         value = MemberErrorCode.class,
-        include = "MEMBER_ALREADY_WITHDRAWN"
+        include = "SOCIAL_ACCOUNT_EXISTS"
 )
 ```
 
