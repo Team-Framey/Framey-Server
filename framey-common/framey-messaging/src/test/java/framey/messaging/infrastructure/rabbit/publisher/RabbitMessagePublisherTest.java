@@ -1,6 +1,6 @@
 package framey.messaging.infrastructure.rabbit.publisher;
 
-import framey.messaging.application.port.out.dto.PublishResult;
+import framey.messaging.application.dto.PublishResult;
 import framey.messaging.infrastructure.rabbit.factory.RabbitEventMessageFactory;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

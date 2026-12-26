@@ -1,4 +1,4 @@
-package framey.messaging.application.port.out.dto;
+package framey.messaging.application.dto;
 
 public record PublishResult(
         boolean success,

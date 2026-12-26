@@ -11,7 +11,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 @RequiredArgsConstructor
-public class OutboxEventRepositoryAdapter implements OutboxEventRepository {
+public class JpaOutboxEventRepository implements OutboxEventRepository {
 
     private final OutboxEventJpaRepository jpaRepository;
 
