@@ -2,23 +2,32 @@ package framey.archive.presentation;
 
 import static framey.web.response.ApiResponse.successWithData;
 
+import java.util.UUID;
+
 import jakarta.validation.Valid;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import framey.archive.application.dto.GetArchivePageCommand;
+import framey.archive.application.dto.SaveArchiveResult;
+import framey.archive.application.dto.SaveOutcome;
 import framey.archive.application.service.ArchiveQueryService;
+import framey.archive.application.service.ArchiveSaveService;
 import framey.archive.application.service.ArchiveUploadService;
 import framey.archive.presentation.dto.request.CreateUploadUrlRequest;
+import framey.archive.presentation.dto.request.SaveArchiveRequest;
 import framey.archive.presentation.dto.response.ArchiveDetailResponse;
 import framey.archive.presentation.dto.response.ArchivePageResponse;
+import framey.archive.presentation.dto.response.SaveArchiveResponse;
 import framey.archive.presentation.dto.response.UploadUrlResponse;
 import framey.security.presentation.AuthUser;
 import framey.web.response.ApiResponse;
@@ -32,6 +41,7 @@ public class ArchiveController implements ArchiveApiDocs {
 
     private final ArchiveQueryService queryService;
     private final ArchiveUploadService uploadService;
+    private final ArchiveSaveService saveService;
 
     @Override
     @GetMapping
@@ -62,5 +72,20 @@ public class ArchiveController implements ArchiveApiDocs {
     ) {
         final var result = uploadService.createUploadUrls(request.toCommand(memberId));
         return ResponseEntity.ok(successWithData(SuccessCode.OK, UploadUrlResponse.from(result)));
+    }
+
+    @Override
+    @PutMapping("/works/{workId}")
+    public ResponseEntity<ApiResponse<SaveArchiveResponse>> saveArchive(
+            @AuthUser final Long memberId,
+            @PathVariable("workId") final UUID workId,
+            @Valid @RequestBody final SaveArchiveRequest request
+    ) {
+        final SaveArchiveResult result = saveService.save(request.toCommand(memberId, workId));
+        final SaveArchiveResponse response = SaveArchiveResponse.from(result);
+        if (result.outcome() == SaveOutcome.CREATED) {
+            return ResponseEntity.status(HttpStatus.CREATED).body(successWithData(SuccessCode.CREATED, response));
+        }
+        return ResponseEntity.ok(successWithData(SuccessCode.OK, response));
     }
 }

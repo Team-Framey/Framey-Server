@@ -1,11 +1,15 @@
 package framey.archive.presentation;
 
+import java.util.UUID;
+
 import org.springframework.http.ResponseEntity;
 
 import framey.archive.domain.exception.ArchiveErrorCode;
 import framey.archive.presentation.dto.request.CreateUploadUrlRequest;
+import framey.archive.presentation.dto.request.SaveArchiveRequest;
 import framey.archive.presentation.dto.response.ArchiveDetailResponse;
 import framey.archive.presentation.dto.response.ArchivePageResponse;
+import framey.archive.presentation.dto.response.SaveArchiveResponse;
 import framey.archive.presentation.dto.response.UploadUrlResponse;
 import framey.security.domain.exception.AuthErrorCode;
 import framey.web.exception.CommonErrorCode;
@@ -46,4 +50,18 @@ public interface ArchiveApiDocs {
             include = {"INVALID_REQUEST_PARAMETER", "AUTHENTICATION_REQUIRED", "SERVICE_UNAVAILABLE"})
     @ApiErrorCodeExample(value = AuthErrorCode.class, include = "MEMBER_REQUIRED")
     ResponseEntity<ApiResponse<UploadUrlResponse>> createUploadUrls(Long memberId, CreateUploadUrlRequest request);
+
+    @Operation(summary = "보관함 저장·교체", description = """
+            업로드한 파일을 보관함에 저장한다. 새 작업은 201, 같은 작업의 교체는 200이다. \
+            같은 uploadId로 다시 요청하거나 더 늦게 발급된 업로드가 이미 저장돼 있으면 200과 현재 저장된 결과를 준다.""")
+    @ApiErrorCodeExample(value = ArchiveErrorCode.class,
+            include = {"ARCHIVE_FULL", "UPLOADED_IMAGE_NOT_FOUND", "INVALID_IMAGE", "ARCHIVE_SAVE_CONFLICT"})
+    @ApiErrorCodeExample(value = CommonErrorCode.class,
+            include = {"INVALID_REQUEST_PARAMETER", "AUTHENTICATION_REQUIRED", "SERVICE_UNAVAILABLE"})
+    @ApiErrorCodeExample(value = AuthErrorCode.class, include = "MEMBER_REQUIRED")
+    ResponseEntity<ApiResponse<SaveArchiveResponse>> saveArchive(
+            Long memberId,
+            @Parameter(description = "작업 ID", required = true) UUID workId,
+            SaveArchiveRequest request
+    );
 }
