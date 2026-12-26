@@ -50,4 +50,35 @@ class MemberLayerArchitectureTest {
                     type -> type.getPackageName().contains(".application.port.out")))
             .because("이벤트 발행 구현은 Application 출력 포트를 구현한다")
             .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule DOMAIN_DOES_NOT_KNOW_HTTP = noClasses()
+            .that().resideInAPackage("..domain..")
+            .should().dependOnClassesThat()
+            .resideInAnyPackage("..presentation..", "framey.web.advice..", "framey.web.swagger..",
+                    "org.springframework..", "framey.messaging..", "framey.redis..",
+                    "framey.security..", "java.net.http..")
+            .because("Domain은 HTTP 상태를 모르고 오류의 종류만 ErrorCode로 정한다")
+            .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule APPLICATION_DOES_NOT_DEPEND_ON_PRESENTATION = noClasses()
+            .that().resideInAPackage("..application..")
+            .should().dependOnClassesThat().resideInAPackage("..presentation..")
+            .because("Application은 HTTP 계약을 모른다")
+            .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule INTERNAL_CONTROLLERS_ARE_HIDDEN = classes()
+            .that().resideInAPackage("..presentation.internal..")
+            .should().beAnnotatedWith("io.swagger.v3.oas.annotations.Hidden")
+            .because("서비스 간 내부 API는 외부 문서에 노출하지 않는다")
+            .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule VALUE_OBJECTS_DO_NOT_REFERENCE_ENTITIES = noClasses()
+            .that().resideInAPackage("..domain.model..vo..")
+            .should().dependOnClassesThat().areAnnotatedWith("jakarta.persistence.Entity")
+            .because("값 객체는 영속 엔티티에 의존하지 않는다")
+            .allowEmptyShould(true);
 }

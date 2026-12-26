@@ -1,20 +1,5 @@
 package framey.member.infrastructure.event.publisher;
 
-import framey.member.domain.exception.MemberErrorCode;
-import framey.member.domain.model.Member;
-import framey.member.infrastructure.event.dto.MemberCreatedPayload;
-import framey.messaging.application.service.OutboxRecorder;
-import framey.web.exception.InternalException;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
-import org.springframework.test.util.ReflectionTestUtils;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
-
-import java.time.Instant;
-import java.util.UUID;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -23,6 +8,21 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.util.UUID;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+import framey.member.domain.model.account.Member;
+import framey.member.domain.exception.MemberErrorCode;
+import framey.member.infrastructure.event.dto.MemberCreatedPayload;
+import framey.messaging.application.service.OutboxRecorder;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
 class OutboxMemberEventPublisherTest {
 
     private static final Long MEMBER_ID = 10L;
@@ -30,7 +30,8 @@ class OutboxMemberEventPublisherTest {
 
     private final OutboxRecorder outboxRecorder = mock(OutboxRecorder.class);
 
-    private final OutboxMemberEventPublisher publisher = new OutboxMemberEventPublisher(outboxRecorder);
+    private final OutboxMemberEventPublisher publisher =
+            new OutboxMemberEventPublisher(outboxRecorder, Clock.systemUTC());
 
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
 
@@ -43,11 +44,7 @@ class OutboxMemberEventPublisherTest {
 
         publisher.publishMemberCreated(member);
 
-        verify(outboxRecorder).record(
-                any(UUID.class),
-                eq(ROUTING_KEY),
-                captor.capture()
-        );
+        verify(outboxRecorder).record(any(UUID.class), eq(ROUTING_KEY), captor.capture());
 
         final MemberCreatedPayload payload = captor.getValue();
 
@@ -59,12 +56,10 @@ class OutboxMemberEventPublisherTest {
     @Test
     @DisplayName("저장되지 않은 회원의 생성 이벤트는 발행할 수 없다")
     void rejectsUnsavedMember() {
-        final Member member = createMember();
+        final Member member = createMember(null);
 
         assertThatThrownBy(() -> publisher.publishMemberCreated(member))
-                .isInstanceOfSatisfying(InternalException.class, e ->
-                        assertThat(e.getErrorCode()).isEqualTo(MemberErrorCode.UNSAVED_MEMBER_EVENT_NOT_ALLOWED)
-                )
+                .isInstanceOf(IllegalStateException.class)
                 .hasMessage(MemberErrorCode.UNSAVED_MEMBER_EVENT_NOT_ALLOWED.getMessage());
 
         verifyNoInteractions(outboxRecorder);
@@ -77,9 +72,7 @@ class OutboxMemberEventPublisherTest {
 
         final MemberCreatedPayload payload = MemberCreatedPayload.from(savedMember(), occurredAt);
 
-        final JsonNode json = jsonMapper.readTree(
-                jsonMapper.writeValueAsString(payload)
-        );
+        final JsonNode json = jsonMapper.readTree(jsonMapper.writeValueAsString(payload));
 
         assertThat(json.get("schemaVersion").asInt()).isEqualTo(1);
         assertThat(json.get("memberId").asLong()).isEqualTo(MEMBER_ID);
@@ -89,13 +82,10 @@ class OutboxMemberEventPublisherTest {
     }
 
     private Member savedMember() {
-        final Member member = createMember();
-
-        ReflectionTestUtils.setField(member, "memberId", MEMBER_ID);
-        return member;
+        return createMember(MEMBER_ID);
     }
 
-    private Member createMember() {
-        return Member.of("framey", null);
+    private Member createMember(final Long memberId) {
+        return Member.create(memberId, null, null, false, null);
     }
 }
