@@ -95,6 +95,8 @@ services:
     environment:
       <<: *app-environment
       SERVER_PORT: 8083
+      DEV_S3_BUCKET: ${DEV_S3_BUCKET:?DEV_S3_BUCKET is required}
+      DEV_S3_REGION: ${DEV_S3_REGION:?DEV_S3_REGION is required}
 
     healthcheck:
       <<: *healthcheck

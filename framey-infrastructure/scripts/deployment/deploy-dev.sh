@@ -793,7 +793,9 @@ validate_environment() {
             DEV_DB_PASSWORD \
             DEV_INTERNAL_API_SECRET \
             DEV_JWT_PUBLIC_KEY \
-            DEV_JWT_PRIVATE_KEY
+            DEV_JWT_PRIVATE_KEY \
+            DEV_S3_BUCKET \
+            DEV_S3_REGION
 
         validate_https_credentials
 

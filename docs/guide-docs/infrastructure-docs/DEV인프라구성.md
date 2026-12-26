@@ -41,7 +41,7 @@ Compose 프로젝트는 셋이며 외부 Docker 네트워크 `framey-dev`를 공
 
 - PostgreSQL은 Compose 밖에 있으며 `DEV_DB_*`로 접속한다. 서비스는 Nginx → 앱(HTTP), 앱 → RabbitMQ(AMQP)로만 연결된다.
 - 이미지는 EC2에서 직접 빌드한다(레지스트리 없음). Dockerfile은 JDK 빌드 → JRE 런타임 멀티스테이지이며 태그는 배포 SHA다. 외부 베이스 이미지는 digest로 고정한다.
-- 환경변수는 Actions가 SSH 세션으로 넘기고 배포 스크립트의 셸에서 Compose `${...}`로 주입한다. 서버의 별도 env 파일은 읽지 않는다. 키는 `DEV_DB_*`, `DEV_RABBITMQ_*`, `DEV_REDIS_PASSWORD`, `DEV_INTERNAL_API_SECRET`, `DEV_JWT_PUBLIC_KEY`, `DEV_JWT_PRIVATE_KEY`, `DEV_HTTP_USER/PASSWORD`이다.
+- 환경변수는 Actions가 SSH 세션으로 넘기고 배포 스크립트의 셸에서 Compose `${...}`로 주입한다. 서버의 별도 env 파일은 읽지 않는다. 키는 `DEV_DB_*`, `DEV_RABBITMQ_*`, `DEV_REDIS_PASSWORD`, `DEV_INTERNAL_API_SECRET`, `DEV_JWT_PUBLIC_KEY`, `DEV_JWT_PRIVATE_KEY`, `DEV_S3_BUCKET`, `DEV_S3_REGION`(archive만), `DEV_HTTP_USER/PASSWORD`이다.
 - collage·archive는 member의 내부 API로 세션을 확인하지만 member에 해당 API가 아직 없어, 인증이 필요한 요청은 현재 처리되지 않는다. 앱 Health 검증은 이를 확인하지 않는다.
 - DEV Profile: Swagger UI 비활성(통합 Swagger 사용), Actuator `health,info`, `ddl-auto: validate`, Flyway 사용. 앱 컨테이너는 UID 10001, `cap_drop=ALL`, `no-new-privileges`, 메모리 768MB 기본이다(`DEV_APP_MEMORY_LIMIT`, `DEV_APP_CPUS`).
 - 마이그레이션: Entity 변경 시 같은 PR에 새 `V{n}` 파일을 추가하고, 병합된 파일은 수정하지 않으며, DEV DB에 수동 DDL을 적용하지 않는다. 누락하면 기동 후 Health 실패로 배포가 중단된다.
@@ -84,7 +84,7 @@ Compose 프로젝트는 셋이며 외부 Docker 네트워크 `framey-dev`를 공
 
 - CI가 실패하면 `deploy`는 배포 step을 건너뛰고 알림을 보낸 뒤 실패로 끝난다. 알림 step은 `continue-on-error`라 알림 실패가 배포 결과를 바꾸지 않는다.
 - `concurrency: dev-deploy`(진행 중 배포는 취소하지 않음), job 60분 제한. `.claude/reports/**`만 바뀐 Push는 배포를 트리거하지 않는다.
-- 필요한 설정: Secrets `DEV_EC2_HOST/USER/SSH_KEY/SSH_FINGERPRINT`, `DEV_DB_*`, `DEV_RABBITMQ_USER/PASSWORD`, `DEV_REDIS_PASSWORD`, `DEV_INTERNAL_API_SECRET`, `DEV_JWT_PUBLIC_KEY/PRIVATE_KEY`, `DEV_HTTP_USER/PASSWORD`, `DISCORD_DEPLOY_WEBHOOK_URL`(없으면 외부 전송만 생략), Variables `DEV_RABBITMQ_HOST/PORT`.
+- 필요한 설정: Secrets `DEV_EC2_HOST/USER/SSH_KEY/SSH_FINGERPRINT`, `DEV_DB_*`, `DEV_RABBITMQ_USER/PASSWORD`, `DEV_REDIS_PASSWORD`, `DEV_INTERNAL_API_SECRET`, `DEV_JWT_PUBLIC_KEY/PRIVATE_KEY`, `DEV_HTTP_USER/PASSWORD`, `DISCORD_DEPLOY_WEBHOOK_URL`(없으면 외부 전송만 생략), Variables `DEV_RABBITMQ_HOST/PORT`, `DEV_S3_BUCKET/REGION`.
 
 ### 4-2 서버 실행 구조
 
@@ -119,7 +119,7 @@ Compose 프로젝트는 셋이며 외부 Docker 네트워크 `framey-dev`를 공
 
 ### 4-4 실행 순서와 검증
 
-1. `framey-dev` 네트워크 확인, Compose 설정과 필수 환경변수 검증(RabbitMQ 4개, `DEV_REDIS_PASSWORD`, 앱 배포 시 DB 3개와 `DEV_INTERNAL_API_SECRET`·`DEV_JWT_PUBLIC_KEY`·`DEV_JWT_PRIVATE_KEY`), 인증 파일(`/etc/framey/dev.htpasswd`) 확인
+1. `framey-dev` 네트워크 확인, Compose 설정과 필수 환경변수 검증(RabbitMQ 4개, `DEV_REDIS_PASSWORD`, 앱 배포 시 DB 3개와 `DEV_INTERNAL_API_SECRET`·`DEV_JWT_PUBLIC_KEY`·`DEV_JWT_PRIVATE_KEY`·`DEV_S3_BUCKET`·`DEV_S3_REGION`), 인증 파일(`/etc/framey/dev.htpasswd`) 확인
 2. 롤백 스냅샷 생성
 3. RabbitMQ 기동·`healthy` 확인·계정 검증(`rabbitmqctl authenticate_user`), 이어서 Redis 기동·`healthy` 확인·인증 검증 — 앱이 뜨기 전에 매번 실행
 4. 앱·Swagger 빌드와 교체 → 앱 `/actuator/health` 최상위 `"UP"` 폴링

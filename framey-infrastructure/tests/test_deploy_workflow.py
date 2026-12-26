@@ -123,7 +123,8 @@ print('{"openapi":"3.1.0","paths":{},"servers":[{"url":"/"}]}')
                                        DEV_DB_PASSWORD='secret', DEV_RABBITMQ_HOST='rabbitmq', DEV_RABBITMQ_PORT='5672',
                                        DEV_RABBITMQ_USER='test', DEV_RABBITMQ_PASSWORD='secret',
                                        DEV_REDIS_PASSWORD='secret', DEV_INTERNAL_API_SECRET='test-internal',
-                                       DEV_JWT_PUBLIC_KEY='public', DEV_JWT_PRIVATE_KEY='private', AUTO_ROLLBACK='false') | extra,
+                                       DEV_JWT_PUBLIC_KEY='public', DEV_JWT_PRIVATE_KEY='private',
+                                       DEV_S3_BUCKET='framey-dev-test', DEV_S3_REGION='ap-northeast-2', AUTO_ROLLBACK='false') | extra,
                               capture_output=True, text=True)
 
     def deploy_over_previous(self, **extra):
@@ -142,6 +143,13 @@ print('{"openapi":"3.1.0","paths":{},"servers":[{"url":"/"}]}')
         result = self.deploy(DEV_INTERNAL_API_SECRET='')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('DEV_INTERNAL_API_SECRET', self.output(result))
+
+    def test_missing_s3_settings_stop_deployment(self):
+        for name in ('DEV_S3_BUCKET', 'DEV_S3_REGION'):
+            with self.subTest(name=name):
+                result = self.deploy(**{name: ''})
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(name, self.output(result))
 
     def test_success_records_sha_only_after_all_verification(self):
         result = self.deploy()
