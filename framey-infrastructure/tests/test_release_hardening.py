@@ -68,7 +68,7 @@ class BasicAuthTest(unittest.TestCase):
         self.assertNotEqual(0, result.returncode)
         self.assertIn('DEV_HTTP_USER', result.stderr)
 
-    def test_nginx_basic_auth_is_disabled_only_for_health_and_api(self):
+    def test_nginx_basic_auth_is_disabled_only_for_health_and_authenticated_api(self):
         source = (ROOT / 'framey-infrastructure/nginx/default.conf').read_text()
         https = source.split('listen 443 ssl;', 1)[1]
         self.assertIn('auth_basic "FRAMEY DEV";', https)
@@ -76,7 +76,7 @@ class BasicAuthTest(unittest.TestCase):
         unprotected = re.findall(r'location (?:=|\^~) (\S+) \{\s+auth_basic off;', https)
         self.assertEqual(
             ['/health'] + [f'/api/v1/{name}{suffix}'
-                           for name in ('members', 'collages', 'archives') for suffix in ('', '/')],
+                           for name in ('collages', 'archives') for suffix in ('', '/')],
             unprotected)
         self.assertEqual(len(unprotected), https.count('auth_basic off;'))
 
