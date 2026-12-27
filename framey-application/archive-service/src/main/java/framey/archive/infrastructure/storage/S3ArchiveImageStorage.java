@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import framey.archive.application.dto.ImageFile;
 import framey.archive.application.dto.PresignedUrl;
 import framey.archive.application.port.out.ArchiveImageStorage;
+import framey.archive.config.S3StorageProperties;
 import framey.web.exception.BusinessException;
 import framey.web.exception.CommonErrorCode;
 import lombok.RequiredArgsConstructor;

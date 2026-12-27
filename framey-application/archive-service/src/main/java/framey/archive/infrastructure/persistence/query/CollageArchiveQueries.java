@@ -22,6 +22,23 @@ public final class CollageArchiveQueries {
             order by a.savedAt desc, a.archiveId desc
             """;
 
+    public static final String FIND_BY_MEMBER_ID_AND_WORK_ID_FOR_UPDATE = """
+            select a from CollageArchive a
+            where a.memberId = :memberId
+              and a.workId = :workId
+            """;
+
+    public static final String FIND_BY_ID_AND_MEMBER_ID_FOR_UPDATE = """
+            select a from CollageArchive a
+            where a.archiveId = :archiveId
+              and a.memberId = :memberId
+            """;
+
+    public static final String DELETE_ALL_BY_MEMBER_ID = """
+            delete from CollageArchive a
+            where a.memberId = :memberId
+            """;
+
     public static final String SMALLEST_EMPTY_SLOT = """
             SELECT min(slot.n)
             FROM generate_series(1, 100) AS slot(n)

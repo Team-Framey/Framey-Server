@@ -1,4 +1,4 @@
-package framey.archive.infrastructure.storage;
+package framey.archive.config;
 
 import java.time.Duration;
 

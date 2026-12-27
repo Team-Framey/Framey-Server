@@ -1,4 +1,4 @@
-package framey.archive.infrastructure.storage;
+package framey.archive.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

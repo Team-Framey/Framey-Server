@@ -26,6 +26,8 @@ import org.mockito.ArgumentCaptor;
 
 import framey.archive.application.dto.ImageFile;
 import framey.archive.application.dto.PresignedUrl;
+import framey.archive.config.S3Configuration;
+import framey.archive.config.S3StorageProperties;
 import framey.web.exception.BusinessException;
 import framey.web.exception.CommonErrorCode;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
@@ -53,7 +55,7 @@ class S3ArchiveImageStorageTest {
     private final S3StorageProperties properties = new S3StorageProperties(BUCKET, "ap-northeast-2",
             Duration.ofMinutes(10), Duration.ofHours(1), Duration.ofSeconds(2), Duration.ofSeconds(5));
     private final S3Client client = mock(S3Client.class);
-    private final S3Presigner presigner = S3Configuration.presigner(properties,
+    private final S3Presigner presigner = new S3Configuration().archiveS3Presigner(properties,
             StaticCredentialsProvider.create(AwsBasicCredentials.create("AKIDEXAMPLE", "fake-secret-for-signing")));
     private final S3ArchiveImageStorage storage = new S3ArchiveImageStorage(client, presigner, properties);
 

@@ -1,4 +1,4 @@
-package framey.archive.infrastructure.storage;
+package framey.archive.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -45,13 +45,9 @@ public class S3Configuration {
             final S3StorageProperties properties,
             final AwsCredentialsProvider archiveS3CredentialsProvider
     ) {
-        return presigner(properties, archiveS3CredentialsProvider);
-    }
-
-    static S3Presigner presigner(final S3StorageProperties properties, final AwsCredentialsProvider credentials) {
         return S3Presigner.builder()
                 .region(Region.of(properties.region()))
-                .credentialsProvider(credentials)
+                .credentialsProvider(archiveS3CredentialsProvider)
                 .build();
     }
 }

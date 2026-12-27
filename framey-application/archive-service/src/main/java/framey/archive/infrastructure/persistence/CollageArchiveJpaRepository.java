@@ -1,5 +1,13 @@
 package framey.archive.infrastructure.persistence;
 
+import static framey.archive.infrastructure.persistence.query.CollageArchiveQueries.DELETE_ALL_BY_MEMBER_ID;
+import static framey.archive.infrastructure.persistence.query.CollageArchiveQueries.FIND_BY_ID_AND_MEMBER_ID_FOR_UPDATE;
+import static framey.archive.infrastructure.persistence.query.CollageArchiveQueries.FIND_BY_MEMBER_ID_AND_WORK_ID_FOR_UPDATE;
+import static framey.archive.infrastructure.persistence.query.CollageArchiveQueries.FIRST_PAGE;
+import static framey.archive.infrastructure.persistence.query.CollageArchiveQueries.INSERT_IF_ABSENT;
+import static framey.archive.infrastructure.persistence.query.CollageArchiveQueries.NEXT_PAGE;
+import static framey.archive.infrastructure.persistence.query.CollageArchiveQueries.SMALLEST_EMPTY_SLOT;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -15,14 +23,13 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import framey.archive.domain.model.CollageArchive;
-import framey.archive.infrastructure.persistence.query.CollageArchiveQueries;
 
 public interface CollageArchiveJpaRepository extends JpaRepository<CollageArchive, Long> {
 
-    @Query(CollageArchiveQueries.FIRST_PAGE)
+    @Query(FIRST_PAGE)
     List<CollageArchive> findFirstPage(@Param("memberId") Long memberId, Limit limit);
 
-    @Query(CollageArchiveQueries.NEXT_PAGE)
+    @Query(NEXT_PAGE)
     List<CollageArchive> findNextPage(
             @Param("memberId") Long memberId,
             @Param("savedAt") Instant savedAt,
@@ -35,24 +42,24 @@ public interface CollageArchiveJpaRepository extends JpaRepository<CollageArchiv
     Optional<CollageArchive> findByMemberIdAndWorkId(Long memberId, UUID workId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select a from CollageArchive a where a.memberId = :memberId and a.workId = :workId")
+    @Query(FIND_BY_MEMBER_ID_AND_WORK_ID_FOR_UPDATE)
     Optional<CollageArchive> findForUpdate(@Param("memberId") Long memberId, @Param("workId") UUID workId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select a from CollageArchive a where a.archiveId = :archiveId and a.memberId = :memberId")
+    @Query(FIND_BY_ID_AND_MEMBER_ID_FOR_UPDATE)
     Optional<CollageArchive> findByIdForUpdate(@Param("archiveId") Long archiveId, @Param("memberId") Long memberId);
 
     boolean existsByMemberIdAndWorkId(Long memberId, UUID workId);
 
     @Modifying
-    @Query("delete from CollageArchive a where a.memberId = :memberId")
+    @Query(DELETE_ALL_BY_MEMBER_ID)
     int deleteAllByMemberId(@Param("memberId") Long memberId);
 
-    @Query(value = CollageArchiveQueries.SMALLEST_EMPTY_SLOT, nativeQuery = true)
+    @Query(value = SMALLEST_EMPTY_SLOT, nativeQuery = true)
     Integer findSmallestEmptySlot(@Param("memberId") Long memberId);
 
     @Modifying
-    @Query(value = CollageArchiveQueries.INSERT_IF_ABSENT, nativeQuery = true)
+    @Query(value = INSERT_IF_ABSENT, nativeQuery = true)
     int insertIfAbsent(
             @Param("memberId") Long memberId,
             @Param("workId") UUID workId,
