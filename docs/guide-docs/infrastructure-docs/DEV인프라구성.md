@@ -129,7 +129,7 @@ Compose 프로젝트는 셋이며 외부 Docker 네트워크 `framey-dev`를 공
 8. 모두 통과하면 성공 SHA 기록, 오래된 스냅샷·로그·미사용 Docker 리소스 정리 (정리 실패는 배포 결과에 영향 없음)
 
 - Compose `healthcheck`: 앱 `/actuator/health`, Swagger `:8080/`, Nginx `/health`, RabbitMQ `check_running`, Redis `redis-cli ping`. Health·OpenAPI 검증은 기동과 접근 가능 여부만 보며 기능 정상 동작을 보장하지 않는다.
-- Nginx: Swagger UI와 `/api-docs/*`에 Basic Auth, `/api/v1/{members,collages,archives}`는 Bearer 토큰을 받기 위해 Basic Auth 없이 앱 인증만 적용, `/health`와 HTTP ACME 경로는 인증 없음, `server_tokens off`. `X-Trace-Id`는 `^[A-Za-z0-9_-]{1,64}$`만 이어받고 아니면 `$request_id`를 쓰며 응답 헤더는 Nginx가 한 번만 내려준다. 설정 파일은 `default.conf`(HTTPS)와 `bootstrap.conf`(인증서 없는 초기 환경용 HTTP 전용).
+- Nginx: Swagger UI와 `/api-docs/*`에 Basic Auth, `/api/v1/{collages,archives}`는 Bearer 토큰을 받기 위해 Basic Auth 없이 앱 인증만 적용, `/api/v1/members`는 member-service에 앱 인증이 생길 때까지 Basic Auth 유지(인증을 구현하면 `auth_basic off`와 `test_release_hardening.py`를 함께 바꾼다), `/health`와 HTTP ACME 경로는 인증 없음, `server_tokens off`. `X-Trace-Id`는 `^[A-Za-z0-9_-]{1,64}$`만 이어받고 아니면 `$request_id`를 쓰며 응답 헤더는 Nginx가 한 번만 내려준다. 설정 파일은 `default.conf`(HTTPS)와 `bootstrap.conf`(인증서 없는 초기 환경용 HTTP 전용).
 - 인증서: 호스트 certbot + systemd timer(하루 2회, deploy-hook으로 nginx reload). 서버 최초 설정: `sudo cp framey-infrastructure/systemd/framey-certbot-renew.{service,timer} /etc/systemd/system/` 후 `sudo systemctl daemon-reload && sudo systemctl enable --now framey-certbot-renew.timer`.
 - 통합 Swagger: `swagger-dev/swagger-config.json`의 `urls`가 Nginx `/api-docs/{member,collage,archive}`(→ 각 서비스 `/v3/api-docs`)를 가리킨다. 서비스를 추가·변경하면 `urls`, Nginx 라우팅, 이름·포트, OpenAPI `servers` URL을 함께 맞춘다.
 
