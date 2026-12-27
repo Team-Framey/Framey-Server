@@ -95,6 +95,9 @@ services:
     environment:
       <<: *app-environment
       SERVER_PORT: 8083
+      DEV_REDIS_HOST: ${DEV_REDIS_HOST:-redis}
+      DEV_REDIS_PORT: ${DEV_REDIS_PORT:-6379}
+      DEV_REDIS_PASSWORD: ${DEV_REDIS_PASSWORD:?DEV_REDIS_PASSWORD is required}
       DEV_S3_BUCKET: ${DEV_S3_BUCKET:?DEV_S3_BUCKET is required}
       DEV_S3_REGION: ${DEV_S3_REGION:?DEV_S3_REGION is required}
 

@@ -13,6 +13,7 @@ import framey.archive.application.dto.UploadId;
 import framey.archive.application.dto.UploadUrlResult;
 import framey.archive.application.port.out.ArchiveImageStorage;
 import framey.archive.application.port.out.CollageArchiveRepository;
+import framey.archive.application.port.out.UploadLimiter;
 import framey.archive.domain.exception.ArchiveErrorCode;
 import framey.web.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
@@ -28,10 +29,12 @@ public class ArchiveUploadService {
 
     private final CollageArchiveRepository repository;
     private final ArchiveImageStorage storage;
+    private final UploadLimiter uploadLimiter;
     private final Clock clock;
 
     public UploadUrlResult createUploadUrls(@Valid final CreateUploadUrlCommand command) {
         ArchiveImageRules.validate(command.image(), command.thumbnail());
+        uploadLimiter.acquire(command.memberId());
         if (!repository.existsByMemberIdAndWorkId(command.memberId(), command.workId())
                 && repository.findSmallestEmptySlot(command.memberId()).isEmpty()) {
             throw new BusinessException(ArchiveErrorCode.ARCHIVE_FULL);

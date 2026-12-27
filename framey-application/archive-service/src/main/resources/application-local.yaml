@@ -13,6 +13,13 @@ spring:
     username: ${LOCAL_RABBITMQ_USER}
     password: ${LOCAL_RABBITMQ_PASSWORD}
 
+  # 로컬 Redis 연결
+  data:
+    redis:
+      host: ${LOCAL_REDIS_HOST:localhost}
+      port: ${LOCAL_REDIS_PORT:6379}
+      password: ${LOCAL_REDIS_PASSWORD}
+
   # SQL 출력 및 가독성 설정
   jpa:
     show-sql: true

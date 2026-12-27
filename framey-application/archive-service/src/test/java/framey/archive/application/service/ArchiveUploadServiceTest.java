@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -28,8 +29,11 @@ import framey.archive.application.dto.UploadId;
 import framey.archive.application.dto.UploadUrlResult;
 import framey.archive.application.port.out.ArchiveImageStorage;
 import framey.archive.application.port.out.CollageArchiveRepository;
+import framey.archive.application.port.out.UploadLimiter;
 import framey.archive.domain.exception.ArchiveErrorCode;
 import framey.web.exception.BusinessException;
+import framey.web.exception.CommonErrorCode;
+import framey.web.exception.TooManyRequestsException;
 
 class ArchiveUploadServiceTest {
 
@@ -41,8 +45,9 @@ class ArchiveUploadServiceTest {
 
     private final CollageArchiveRepository repository = mock(CollageArchiveRepository.class);
     private final ArchiveImageStorage storage = mock(ArchiveImageStorage.class);
+    private final UploadLimiter uploadLimiter = mock(UploadLimiter.class);
     private final ArchiveUploadService service = new ArchiveUploadService(repository, storage,
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            uploadLimiter, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
     @DisplayName("빈 칸이 있으면 임시 경로에 이미지·썸네일 업로드 주소를 발급한다")
@@ -91,6 +96,18 @@ class ArchiveUploadServiceTest {
                 new CreateUploadUrlCommand(MEMBER_ID, WORK_ID, IMAGE, THUMBNAIL));
 
         assertThat(result.uploadId()).isNotBlank();
+    }
+
+    @Test
+    @DisplayName("발급 한도를 넘으면 DB와 S3를 쓰지 않고 거부한다")
+    void rejectsOverLimit() {
+        doThrow(new TooManyRequestsException(CommonErrorCode.TOO_MANY_REQUESTS, 30)).when(uploadLimiter)
+                .acquire(MEMBER_ID);
+
+        assertThatThrownBy(() -> service.createUploadUrls(
+                new CreateUploadUrlCommand(MEMBER_ID, WORK_ID, IMAGE, THUMBNAIL)))
+                .isInstanceOf(TooManyRequestsException.class);
+        verifyNoInteractions(storage, repository);
     }
 
     @ParameterizedTest

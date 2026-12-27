@@ -44,10 +44,12 @@ public interface ArchiveApiDocs {
 
     @Operation(summary = "업로드 주소 발급", description = """
             이미지·썸네일을 S3 임시 경로에 올릴 PUT 주소(10분)를 발급한다. 올릴 때 신고한 Content-Type과 \
-            Content-Length를 그대로 보내야 한다. 새 작업인데 보관함이 가득 찼으면 업로드 전에 409로 알린다.""")
+            Content-Length를 그대로 보내야 한다. 새 작업인데 보관함이 가득 찼으면 업로드 전에 409로 알린다. \
+            회원당 1분에 10번, 하루에 100번까지 발급하고 넘으면 429와 Retry-After로 알린다.""")
     @ApiErrorCodeExample(value = ArchiveErrorCode.class, include = {"ARCHIVE_FULL", "INVALID_IMAGE"})
     @ApiErrorCodeExample(value = CommonErrorCode.class,
-            include = {"INVALID_REQUEST_PARAMETER", "AUTHENTICATION_REQUIRED", "SERVICE_UNAVAILABLE"})
+            include = {"INVALID_REQUEST_PARAMETER", "AUTHENTICATION_REQUIRED", "TOO_MANY_REQUESTS",
+                    "SERVICE_UNAVAILABLE"})
     @ApiErrorCodeExample(value = AuthErrorCode.class, include = "MEMBER_REQUIRED")
     ResponseEntity<ApiResponse<UploadUrlResponse>> createUploadUrls(Long memberId, CreateUploadUrlRequest request);
 

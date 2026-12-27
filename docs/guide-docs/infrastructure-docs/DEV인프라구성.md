@@ -37,7 +37,7 @@ Compose 프로젝트는 셋이며 외부 Docker 네트워크 `framey-dev`를 공
 | --- | --- | --- |
 | `framey-dev` | Member 8081, Collage 8082, Archive 8083, Swagger UI 8080, Nginx 80/443 | 외부 진입점은 Nginx뿐 |
 | `framey-dev-rabbitmq` | RabbitMQ (AMQP 5672 내부 전용, 관리 UI `127.0.0.1:15672`) | 앱과 독립 배포 |
-| `framey-dev-redis` | Redis 7 (6379 내부 전용, 호스트 포트 없음, AOF, `noeviction`) | 앱과 독립 배포. 현재 Redis를 사용하는 서비스는 없다 |
+| `framey-dev-redis` | Redis 7 (6379 내부 전용, 호스트 포트 없음, AOF, `noeviction`) | 앱과 독립 배포. 현재 archive만 업로드 주소 발급 횟수 제한에 사용한다. Redis가 멈추면 제한 없이 발급하며 archive Health에는 반영하지 않는다 |
 
 - PostgreSQL은 Compose 밖에 있으며 `DEV_DB_*`로 접속한다. 서비스는 Nginx → 앱(HTTP), 앱 → RabbitMQ(AMQP)로만 연결된다.
 - 이미지는 EC2에서 직접 빌드한다(레지스트리 없음). Dockerfile은 JDK 빌드 → JRE 런타임 멀티스테이지이며 태그는 배포 SHA다. 외부 베이스 이미지는 digest로 고정한다.

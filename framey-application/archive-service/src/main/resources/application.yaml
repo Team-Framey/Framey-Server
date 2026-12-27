@@ -18,6 +18,14 @@ spring:
     validate-on-migrate: true
     clean-disabled: true
 
+  # Redis가 느려도 요청이 오래 기다리지 않게 한다
+  data:
+    redis:
+      timeout: 1s
+      connect-timeout: 1s
+      repositories:
+        enabled: false
+
   # JPA 영속성 설정
   jpa:
     hibernate:
@@ -26,6 +34,12 @@ spring:
     properties:
       hibernate:
         default_batch_fetch_size: 100
+
+# Redis는 발급 횟수 제한에만 쓰고 없어도 동작하므로 서버 상태에 넣지 않는다
+management:
+  health:
+    redis:
+      enabled: false
 
 server:
   shutdown: graceful

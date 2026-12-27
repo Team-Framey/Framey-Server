@@ -13,6 +13,13 @@ spring:
     username: ${TEST_RABBITMQ_USER}
     password: ${TEST_RABBITMQ_PASSWORD}
 
+  # 테스트 전용 Redis 연결
+  data:
+    redis:
+      host: ${TEST_REDIS_HOST}
+      port: ${TEST_REDIS_PORT}
+      password: ${TEST_REDIS_PASSWORD}
+
   jpa:
     show-sql: true
     properties:

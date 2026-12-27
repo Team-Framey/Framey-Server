@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -61,6 +62,23 @@ class ArchiveUploadApiIntegrationTest extends ArchiveApiTestSupport {
                         .header(HttpHeaders.AUTHORIZATION, bearer(memberId)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("CM-005"));
+    }
+
+    @Test
+    @DisplayName("1분에 10번을 넘게 주소를 요청하면 429 CM-008과 Retry-After로 거부하고 다른 회원은 영향이 없다")
+    void limitsUploadUrlsPerMember() throws Exception {
+        for (int i = 0; i < 10; i++) {
+            mockMvc.perform(uploadUrls(UUID.randomUUID(), "image/jpeg", 2048)
+                    .header(HttpHeaders.AUTHORIZATION, bearer(memberId))).andExpect(status().isOk());
+        }
+
+        mockMvc.perform(uploadUrls(UUID.randomUUID(), "image/jpeg", 2048)
+                        .header(HttpHeaders.AUTHORIZATION, bearer(memberId)))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists(HttpHeaders.RETRY_AFTER))
+                .andExpect(jsonPath("$.code").value("CM-008"));
+        mockMvc.perform(uploadUrls(UUID.randomUUID(), "image/jpeg", 2048)
+                .header(HttpHeaders.AUTHORIZATION, bearer(otherMemberId))).andExpect(status().isOk());
     }
 
     @Test

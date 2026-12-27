@@ -13,6 +13,13 @@ spring:
     username: ${DEV_RABBITMQ_USER}
     password: ${DEV_RABBITMQ_PASSWORD}
 
+  # 개발 서버 Redis 연결
+  data:
+    redis:
+      host: ${DEV_REDIS_HOST}
+      port: ${DEV_REDIS_PORT}
+      password: ${DEV_REDIS_PASSWORD}
+
   # SQL 출력 비활성화
   jpa:
     show-sql: false
