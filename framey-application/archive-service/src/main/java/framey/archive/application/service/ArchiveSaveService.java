@@ -37,8 +37,13 @@ public class ArchiveSaveService {
     private final ArchiveImageStorage storage;
     private final ArchiveRecorder recorder;
     private final CollageArchiveRepository repository;
+    private final ConcurrentSaveLimiter limiter;
 
     public SaveArchiveResult save(@Valid final SaveArchiveCommand command) {
+        return limiter.run(() -> saveUpload(command));
+    }
+
+    private SaveArchiveResult saveUpload(final SaveArchiveCommand command) {
         final UploadId uploadId = UploadId.parse(command.uploadId());
         final ArchiveImageKeys temp = ArchiveImageKeys.upload(command.memberId(), command.workId(), uploadId);
 

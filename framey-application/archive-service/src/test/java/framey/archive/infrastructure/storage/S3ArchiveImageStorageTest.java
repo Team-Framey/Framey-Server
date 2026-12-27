@@ -55,7 +55,8 @@ class S3ArchiveImageStorageTest {
     private static final String BUCKET = "framey-archive-test";
 
     private final S3StorageProperties properties = new S3StorageProperties(BUCKET, "ap-northeast-2",
-            Duration.ofMinutes(10), Duration.ofHours(1), Duration.ofSeconds(2), Duration.ofSeconds(5));
+            Duration.ofMinutes(10), Duration.ofHours(1), Duration.ofSeconds(1), Duration.ofSeconds(2),
+            Duration.ofSeconds(2), Duration.ofSeconds(5));
     private final S3Client client = mock(S3Client.class);
     private final S3Presigner presigner = new S3Configuration().archiveS3Presigner(properties,
             StaticCredentialsProvider.create(AwsBasicCredentials.create("AKIDEXAMPLE", "fake-secret-for-signing")));

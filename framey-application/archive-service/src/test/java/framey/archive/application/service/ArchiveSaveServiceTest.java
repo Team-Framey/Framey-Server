@@ -50,7 +50,8 @@ class ArchiveSaveServiceTest {
     private final ArchiveImageStorage storage = mock(ArchiveImageStorage.class);
     private final ArchiveRecorder recorder = mock(ArchiveRecorder.class);
     private final CollageArchiveRepository repository = mock(CollageArchiveRepository.class);
-    private final ArchiveSaveService service = new ArchiveSaveService(storage, recorder, repository);
+    private final ArchiveSaveService service = new ArchiveSaveService(storage, recorder, repository,
+            new ConcurrentSaveLimiter(20));
 
     private final UploadId uploadId = UploadId.issue(ISSUED_AT);
     private final ArchiveImageKeys temp = ArchiveImageKeys.upload(MEMBER_ID, WORK_ID, uploadId);

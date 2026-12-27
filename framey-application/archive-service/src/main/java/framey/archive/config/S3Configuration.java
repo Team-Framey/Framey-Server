@@ -34,6 +34,10 @@ public class S3Configuration {
                 .httpClientBuilder(UrlConnectionHttpClient.builder()
                         .connectionTimeout(properties.connectTimeout())
                         .socketTimeout(properties.readTimeout()))
+                // SDK는 전체 호출 제한 시간이 기본으로 없어 S3가 멈추면 재시도하며 스레드를 오래 잡는다
+                .overrideConfiguration(override -> override
+                        .apiCallAttemptTimeout(properties.attemptTimeout())
+                        .apiCallTimeout(properties.callTimeout()))
                 // 체크섬은 S3가 요구하는 요청(DeleteObjects 등)에만 계산한다
                 .requestChecksumCalculation(RequestChecksumCalculation.WHEN_REQUIRED)
                 .responseChecksumValidation(ResponseChecksumValidation.WHEN_REQUIRED)

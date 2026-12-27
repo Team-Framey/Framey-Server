@@ -23,8 +23,10 @@ class S3StoragePropertiesTest {
                     final S3StorageProperties properties = context.getBean(S3StorageProperties.class);
                     assertThat(properties.uploadUrlTtl()).isEqualTo(Duration.ofMinutes(10));
                     assertThat(properties.viewUrlTtl()).isEqualTo(Duration.ofHours(1));
-                    assertThat(properties.connectTimeout()).isEqualTo(Duration.ofSeconds(2));
-                    assertThat(properties.readTimeout()).isEqualTo(Duration.ofSeconds(5));
+                    assertThat(properties.connectTimeout()).isEqualTo(Duration.ofSeconds(1));
+                    assertThat(properties.readTimeout()).isEqualTo(Duration.ofSeconds(2));
+                    assertThat(properties.attemptTimeout()).isEqualTo(Duration.ofSeconds(2));
+                    assertThat(properties.callTimeout()).isEqualTo(Duration.ofSeconds(5));
                 });
     }
 
@@ -46,6 +48,14 @@ class S3StoragePropertiesTest {
     @DisplayName("리전이 비어 있으면 애플리케이션이 기동하지 않는다")
     void rejectsBlankRegion() {
         runner.withPropertyValues("framey.archive.s3.bucket=framey-archive", "framey.archive.s3.region=")
+                .run(context -> assertThat(context).hasFailed());
+    }
+
+    @Test
+    @DisplayName("한 번의 시도 제한이 전체 제한보다 길면 애플리케이션이 기동하지 않는다")
+    void rejectsAttemptTimeoutLongerThanCallTimeout() {
+        runner.withPropertyValues("framey.archive.s3.bucket=framey-archive", "framey.archive.s3.region=ap-northeast-2",
+                        "framey.archive.s3.attempt-timeout=6s")
                 .run(context -> assertThat(context).hasFailed());
     }
 
