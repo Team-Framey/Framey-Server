@@ -45,6 +45,8 @@ class ArchiveSaveIntegrationTest extends ArchiveApiTestSupport {
 
     @Autowired
     private ArchiveSaveService saveService;
+    @Autowired
+    private ArchiveImageCleaner cleaner;
 
     @BeforeEach
     void setUp() {
@@ -159,6 +161,7 @@ class ArchiveSaveIntegrationTest extends ArchiveApiTestSupport {
             if (retried.isEmpty()) {
                 retried.add(null);
                 retried.set(0, saveService.save(command));
+                cleaner.clean(100);
             }
             if (!uploaded.contains(invocation.<String>getArgument(0))) {
                 throw new BusinessException(ArchiveErrorCode.UPLOADED_IMAGE_NOT_FOUND);
@@ -188,7 +191,7 @@ class ArchiveSaveIntegrationTest extends ArchiveApiTestSupport {
     }
 
     @Test
-    @DisplayName("S3 확인·복사·삭제는 DB 트랜잭션 밖에서 호출한다")
+    @DisplayName("S3 확인·복사는 DB 트랜잭션 밖에서 호출한다")
     void callsStorageOutsideTransaction() {
         final List<Boolean> transactionActive = new CopyOnWriteArrayList<>();
         when(storage.find(anyString())).thenAnswer(invocation -> {
@@ -198,14 +201,12 @@ class ArchiveSaveIntegrationTest extends ArchiveApiTestSupport {
         });
         doAnswer(invocation -> transactionActive.add(TransactionSynchronizationManager.isActualTransactionActive()))
                 .when(storage).copy(anyString(), anyString());
-        doAnswer(invocation -> transactionActive.add(TransactionSynchronizationManager.isActualTransactionActive()))
-                .when(storage).delete(anyCollection());
         final UUID workId = UUID.randomUUID();
 
         saveService.save(command(workId, BASE.plusSeconds(1)));
         saveService.save(command(workId, BASE.plusSeconds(2)));
 
-        assertThat(transactionActive).hasSize(10).containsOnly(false);
+        assertThat(transactionActive).hasSize(8).containsOnly(false);
     }
 
     private SaveArchiveCommand command(final UUID workId, final Instant issuedAt) {

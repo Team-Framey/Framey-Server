@@ -2,7 +2,10 @@ package framey.archive.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
@@ -61,6 +64,20 @@ class ArchiveDeleteIntegrationTest extends ArchiveApiTestSupport {
         assertThat(jdbc.queryForObject("SELECT slot_no FROM collage_archive WHERE archive_id = ?", Integer.class,
                 saved.archiveId())).isEqualTo(37);
         assertThat(rows.count(memberId)).isEqualTo(100);
+    }
+
+    @Test
+    @DisplayName("지우면 S3를 호출하지 않고 그 항목의 파일을 지울 대상으로 남긴다")
+    void schedulesFilesWithoutCallingStorage() {
+        final long archiveId = rows.insert(memberId, 1, BASE);
+        final String imageKey = jdbc.queryForObject("SELECT image_key FROM collage_archive WHERE archive_id = ?",
+                String.class, archiveId);
+
+        deleteService.delete(memberId, archiveId);
+
+        assertThat(jdbc.queryForList("SELECT image_key FROM archive_image_deletion WHERE member_id = ?", String.class,
+                memberId)).containsExactly(imageKey);
+        verify(storage, never()).delete(anyCollection());
     }
 
     @Test

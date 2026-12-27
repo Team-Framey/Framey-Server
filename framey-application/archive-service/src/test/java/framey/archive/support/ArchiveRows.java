@@ -55,5 +55,6 @@ public final class ArchiveRows {
 
     public void deleteAll(final long memberId) {
         jdbc.update("DELETE FROM collage_archive WHERE member_id = ?", memberId);
+        jdbc.update("DELETE FROM archive_image_deletion WHERE member_id = ?", memberId);
     }
 }

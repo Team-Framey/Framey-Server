@@ -1,7 +1,9 @@
 package framey.archive.application.service;
 
 import java.time.Clock;
+import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,9 +12,10 @@ import framey.archive.application.dto.ArchiveImageKeys;
 import framey.archive.application.dto.PurgeMemberArchivesCommand;
 import framey.archive.application.dto.PurgeResult;
 import framey.archive.application.dto.RecordArchiveCommand;
-import framey.archive.application.dto.RecordResult;
+import framey.archive.application.dto.SaveArchiveResult;
 import framey.archive.application.dto.SaveOutcome;
 import framey.archive.application.port.out.CollageArchiveRepository;
+import framey.archive.application.port.out.ImageDeletionRepository;
 import framey.archive.application.port.out.ProcessedEventRepository;
 import framey.archive.domain.exception.ArchiveErrorCode;
 import framey.archive.domain.model.CollageArchive;
@@ -20,7 +23,7 @@ import framey.web.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
 
 /**
- * DB 기록만 맡는다. S3 호출은 하지 않는다.
+ * DB 기록만 맡는다. S3 호출은 하지 않고, 지워야 할 파일은 같은 트랜잭션에서 정리 대상으로 남긴다.
  *
  * <p>동시 저장은 예외를 잡아 재시도하지 않고 충돌하면 0건을 돌려주는 INSERT로 처리한다. PostgreSQL은 제약 위반 예외가 나면
  * 그 트랜잭션을 더 쓸 수 없기 때문이다. INSERT가 0건이면 같은 작업이 먼저 저장됐거나 같은 칸을 다른 요청이 잡은 것이므로
@@ -32,10 +35,11 @@ public class ArchiveRecorder {
 
     private final CollageArchiveRepository repository;
     private final ProcessedEventRepository processedEvents;
+    private final ImageDeletionRepository deletions;
     private final Clock clock;
 
     @Transactional
-    public RecordResult record(final RecordArchiveCommand command) {
+    public SaveArchiveResult record(final RecordArchiveCommand command) {
         for (int attempt = 0; attempt < 5; attempt++) {
             final Optional<CollageArchive> existing = lockSaved(command);
             if (existing.isPresent()) {
@@ -50,21 +54,19 @@ public class ArchiveRecorder {
             if (repository.insertIfAbsent(newArchive(command, slot.get()), clock.instant()) == 1) {
                 final CollageArchive created = lockSaved(command).orElseThrow(() ->
                         new IllegalStateException(ArchiveErrorCode.RECORDED_ARCHIVE_MISSING.getMessage()));
-                return new RecordResult(SaveOutcome.CREATED, created.getArchiveId(), created.getSavedAt(), null);
+                discard(command.memberId(), command.workId(), List.of(command.temp()));
+                return SaveArchiveResult.of(created, SaveOutcome.CREATED);
             }
         }
         throw new BusinessException(ArchiveErrorCode.ARCHIVE_SAVE_CONFLICT);
     }
 
     /**
-     * 지운 항목의 파일 키를 돌려준다. 파일은 커밋 뒤 호출하는 쪽에서 지운다.
+     * 저장되지 못한 요청이 남긴 파일을 지울 대상으로 남긴다.
      */
     @Transactional
-    public ArchiveImageKeys delete(final Long memberId, final Long archiveId) {
-        final CollageArchive archive = repository.findByIdAndMemberIdForUpdate(archiveId, memberId)
-                .orElseThrow(() -> new BusinessException(ArchiveErrorCode.ARCHIVE_NOT_FOUND));
-        repository.delete(archive);
-        return new ArchiveImageKeys(archive.getImageKey(), archive.getThumbnailKey());
+    public void discard(final Long memberId, final UUID workId, final List<ArchiveImageKeys> keys) {
+        deletions.schedule(memberId, workId, keys, clock.instant());
     }
 
     /**
@@ -82,21 +84,26 @@ public class ArchiveRecorder {
         return repository.findByMemberIdAndWorkIdForUpdate(command.memberId(), command.workId());
     }
 
-    private static RecordResult applyTo(final CollageArchive archive, final RecordArchiveCommand command) {
-        if (archive.getImageKey().equals(command.keys().image())) {
-            return new RecordResult(SaveOutcome.ALREADY_SAVED, archive.getArchiveId(), archive.getSavedAt(), null);
+    private SaveArchiveResult applyTo(final CollageArchive archive, final RecordArchiveCommand command) {
+        if (ArchiveImageKeys.isArchivedFrom(archive.getImageKey(), command.memberId(), command.workId(),
+                command.uploadId())) {
+            discard(command.memberId(), command.workId(), List.of(command.target()));
+            return SaveArchiveResult.of(archive, SaveOutcome.ALREADY_SAVED);
         }
-        if (command.savedAt().isBefore(archive.getSavedAt())) {
-            return new RecordResult(SaveOutcome.STALE, archive.getArchiveId(), archive.getSavedAt(), null);
+        if (command.uploadId().issuedAt().isBefore(archive.getSavedAt())) {
+            discard(command.memberId(), command.workId(), List.of(command.temp(), command.target()));
+            return SaveArchiveResult.of(archive, SaveOutcome.STALE);
         }
         final ArchiveImageKeys replaced = new ArchiveImageKeys(archive.getImageKey(), archive.getThumbnailKey());
-        archive.resave(command.themeId(), command.themeName(), command.keys().image(), command.keys().thumbnail(),
-                command.savedAt());
-        return new RecordResult(SaveOutcome.REPLACED, archive.getArchiveId(), command.savedAt(), replaced);
+        archive.resave(command.themeId(), command.themeName(), command.target().image(),
+                command.target().thumbnail(), command.uploadId().issuedAt());
+        discard(command.memberId(), command.workId(), List.of(command.temp(), replaced));
+        return SaveArchiveResult.of(archive, SaveOutcome.REPLACED);
     }
 
     private static CollageArchive newArchive(final RecordArchiveCommand command, final int slotNo) {
         return CollageArchive.of(command.memberId(), command.workId(), slotNo, command.themeId(),
-                command.themeName(), command.keys().image(), command.keys().thumbnail(), command.savedAt());
+                command.themeName(), command.target().image(), command.target().thumbnail(),
+                command.uploadId().issuedAt());
     }
 }

@@ -23,13 +23,13 @@ class ArchiveImageKeysTest {
     }
 
     @Test
-    @DisplayName("최종 키는 archives/{회원}/{작업}/{업로드}/ 아래에 이미지와 썸네일을 둔다")
+    @DisplayName("최종 키는 archives/{회원}/{작업}/{업로드}/{복사}/ 아래에 이미지와 썸네일을 둔다")
     void archiveKeys() {
-        final ArchiveImageKeys keys = ArchiveImageKeys.archive(7L, WORK_ID, UPLOAD_ID);
+        final UUID copyId = UUID.randomUUID();
+        final ArchiveImageKeys keys = ArchiveImageKeys.archive(7L, WORK_ID, UPLOAD_ID, copyId);
 
-        assertThat(keys.image()).isEqualTo("archives/7/" + WORK_ID + "/" + UPLOAD_ID.value() + "/image");
-        assertThat(keys.thumbnail()).isEqualTo("archives/7/" + WORK_ID + "/" + UPLOAD_ID.value() + "/thumbnail");
-        assertThat(keys.all()).containsExactly(keys.image(), keys.thumbnail());
+        final String directory = "archives/7/" + WORK_ID + "/" + UPLOAD_ID.value() + "/" + copyId;
+        assertThat(keys.all()).containsExactly(directory + "/image", directory + "/thumbnail");
     }
 
     @Test
@@ -41,13 +41,12 @@ class ArchiveImageKeysTest {
     }
 
     @Test
-    @DisplayName("저장된 키가 어떤 업로드 ID로 만들어졌는지 구분한다")
+    @DisplayName("저장된 키가 어떤 업로드 ID로 만들어졌는지 복사 ID와 관계없이 구분한다")
     void sameUpload() {
-        final ArchiveImageKeys keys = ArchiveImageKeys.archive(7L, WORK_ID, UPLOAD_ID);
-        final ArchiveImageKeys other = ArchiveImageKeys.archive(7L, WORK_ID,
-                UploadId.issue(Instant.parse("2026-12-27T00:00:00Z")));
+        final String imageKey = ArchiveImageKeys.archive(7L, WORK_ID, UPLOAD_ID, UUID.randomUUID()).image();
+        final UploadId otherUpload = UploadId.issue(Instant.parse("2026-12-27T00:00:00Z"));
 
-        assertThat(keys.equals(ArchiveImageKeys.archive(7L, WORK_ID, UPLOAD_ID))).isTrue();
-        assertThat(keys.equals(other)).isFalse();
+        assertThat(ArchiveImageKeys.isArchivedFrom(imageKey, 7L, WORK_ID, UPLOAD_ID)).isTrue();
+        assertThat(ArchiveImageKeys.isArchivedFrom(imageKey, 7L, WORK_ID, otherUpload)).isFalse();
     }
 }

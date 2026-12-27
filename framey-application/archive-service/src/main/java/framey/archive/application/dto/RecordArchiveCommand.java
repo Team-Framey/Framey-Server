@@ -1,14 +1,17 @@
 package framey.archive.application.dto;
 
-import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * temp는 앱이 올린 임시 파일, target은 이번에 복사한 최종 파일이다.
+ */
 public record RecordArchiveCommand(
         Long memberId,
         UUID workId,
-        Instant savedAt,
+        UploadId uploadId,
         Long themeId,
         String themeName,
-        ArchiveImageKeys keys
+        ArchiveImageKeys temp,
+        ArchiveImageKeys target
 ) {
 }

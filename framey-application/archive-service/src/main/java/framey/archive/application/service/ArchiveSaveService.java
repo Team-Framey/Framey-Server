@@ -1,8 +1,8 @@
 package framey.archive.application.service;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import jakarta.validation.Valid;
 
@@ -12,7 +12,6 @@ import org.springframework.validation.annotation.Validated;
 import framey.archive.application.dto.ArchiveImageKeys;
 import framey.archive.application.dto.ImageFile;
 import framey.archive.application.dto.RecordArchiveCommand;
-import framey.archive.application.dto.RecordResult;
 import framey.archive.application.dto.SaveArchiveCommand;
 import framey.archive.application.dto.SaveArchiveResult;
 import framey.archive.application.dto.SaveOutcome;
@@ -42,94 +41,73 @@ public class ArchiveSaveService {
     public SaveArchiveResult save(@Valid final SaveArchiveCommand command) {
         final UploadId uploadId = UploadId.parse(command.uploadId());
         final ArchiveImageKeys temp = ArchiveImageKeys.upload(command.memberId(), command.workId(), uploadId);
-        final ArchiveImageKeys target = ArchiveImageKeys.archive(command.memberId(), command.workId(), uploadId);
 
         // 임시 파일이 지워진 뒤의 재시도도 성공해야 하므로 파일 확인보다 먼저 본다
-        final Optional<SaveArchiveResult> settled = settledWithoutCopy(command, uploadId, target);
+        final Optional<SaveArchiveResult> settled = findSettled(command, uploadId);
         if (settled.isPresent()) {
-            deleteQuietly(temp.all());
+            if (settled.get().outcome() == SaveOutcome.STALE) {
+                discard(command, List.of(temp));
+            }
             return settled.get();
         }
-
         try {
-            copyUpload(temp, target);
+            ArchiveImageRules.validate(findUpload(temp.image()), findUpload(temp.thumbnail()));
+            return copyAndRecord(command, uploadId, temp);
         } catch (BusinessException e) {
             if (e.getErrorCode() != ArchiveErrorCode.UPLOADED_IMAGE_NOT_FOUND) {
                 throw e;
             }
-            // 겹친 재시도가 먼저 저장을 끝내고 임시 파일을 지웠을 수 있다. 그 결과가 있으면 돌려준다
-            final SaveArchiveResult saved = settledWithoutCopy(command, uploadId, target).orElseThrow(() -> e);
-            if (saved.outcome() == SaveOutcome.STALE) {
-                deleteQuietly(target.all());
-            }
-            return saved;
+            // 겹친 재시도가 먼저 저장을 끝내고 임시 파일이 지워졌을 수 있다. 그 결과가 있으면 돌려준다
+            return findSettled(command, uploadId).orElseThrow(() -> e);
         }
+    }
 
-        final RecordResult recorded;
+    private SaveArchiveResult copyAndRecord(final SaveArchiveCommand command, final UploadId uploadId,
+            final ArchiveImageKeys temp) {
+        final ArchiveImageKeys target = ArchiveImageKeys.archive(command.memberId(), command.workId(), uploadId,
+                UUID.randomUUID());
         try {
-            recorded = recorder.record(new RecordArchiveCommand(command.memberId(), command.workId(),
-                    uploadId.issuedAt(), command.themeId(), command.themeName(), target));
-        } catch (BusinessException e) {
-            // 원인을 모르는 오류에서는 지우지 않는다. 같은 업로드 ID의 다른 요청이 이미 저장했을 수 있다
-            if (e.getErrorCode() == ArchiveErrorCode.ARCHIVE_FULL) {
-                deleteQuietly(concat(temp.all(), target.all()));
-            }
+            storage.copy(temp.image(), target.image());
+            storage.copy(temp.thumbnail(), target.thumbnail());
+            return recorder.record(new RecordArchiveCommand(command.memberId(), command.workId(), uploadId,
+                    command.themeId(), command.themeName(), temp, target));
+        } catch (RuntimeException e) {
+            // target은 이 요청만 쓰는 경로라 정리해도 다른 요청에 영향이 없다
+            discard(command, isFull(e) ? List.of(temp, target) : List.of(target));
             throw e;
         }
-        deleteQuietly(leftovers(recorded, temp, target));
-        return SaveArchiveResult.from(recorded);
     }
 
-    private Optional<SaveArchiveResult> settledWithoutCopy(final SaveArchiveCommand command, final UploadId uploadId,
-            final ArchiveImageKeys target) {
-        final Optional<CollageArchive> current = repository.findByMemberIdAndWorkId(command.memberId(),
-                command.workId());
-        if (current.isEmpty()) {
-            return Optional.empty();
-        }
-        final CollageArchive archive = current.get();
-        if (archive.getImageKey().equals(target.image())) {
-            return Optional.of(new SaveArchiveResult(archive.getArchiveId(), archive.getSavedAt(),
-                    SaveOutcome.ALREADY_SAVED));
-        }
-        if (uploadId.issuedAt().isBefore(archive.getSavedAt())) {
-            return Optional.of(new SaveArchiveResult(archive.getArchiveId(), archive.getSavedAt(), SaveOutcome.STALE));
-        }
-        return Optional.empty();
+    private Optional<SaveArchiveResult> findSettled(final SaveArchiveCommand command, final UploadId uploadId) {
+        return repository.findByMemberIdAndWorkId(command.memberId(), command.workId())
+                .flatMap(archive -> settledOutcome(archive, command, uploadId)
+                        .map(outcome -> SaveArchiveResult.of(archive, outcome)));
     }
 
-    private void copyUpload(final ArchiveImageKeys temp, final ArchiveImageKeys target) {
-        final ImageFile image = findUpload(temp.image());
-        final ImageFile thumbnail = findUpload(temp.thumbnail());
-        ArchiveImageRules.validate(image, thumbnail);
-        storage.copy(temp.image(), target.image());
-        storage.copy(temp.thumbnail(), target.thumbnail());
+    private static Optional<SaveOutcome> settledOutcome(final CollageArchive archive,
+            final SaveArchiveCommand command, final UploadId uploadId) {
+        if (ArchiveImageKeys.isArchivedFrom(archive.getImageKey(), command.memberId(), command.workId(), uploadId)) {
+            return Optional.of(SaveOutcome.ALREADY_SAVED);
+        }
+        return uploadId.issuedAt().isBefore(archive.getSavedAt()) ? Optional.of(SaveOutcome.STALE) : Optional.empty();
     }
 
     private ImageFile findUpload(final String key) {
         return storage.find(key).orElseThrow(() -> new BusinessException(ArchiveErrorCode.UPLOADED_IMAGE_NOT_FOUND));
     }
 
-    private static List<String> leftovers(final RecordResult recorded, final ArchiveImageKeys temp,
-            final ArchiveImageKeys target) {
-        return switch (recorded.outcome()) {
-            case CREATED, ALREADY_SAVED -> temp.all();
-            case REPLACED -> concat(temp.all(), recorded.replacedKeys().all());
-            case STALE -> concat(temp.all(), target.all());
-        };
+    private static boolean isFull(final RuntimeException e) {
+        return e instanceof BusinessException business && business.getErrorCode() == ArchiveErrorCode.ARCHIVE_FULL;
     }
 
-    private void deleteQuietly(final List<String> keys) {
+    /**
+     * 정리 대상을 남기지 못해도 원래 결과를 그대로 돌려준다. 남은 파일은 회원 파기 때 접두어 삭제로 지워진다.
+     */
+    private void discard(final SaveArchiveCommand command, final List<ArchiveImageKeys> keys) {
         try {
-            storage.delete(keys);
+            recorder.discard(command.memberId(), command.workId(), keys);
         } catch (RuntimeException e) {
-            log.error("[ARCHIVE_IMAGE_DELETE_FAILED] keys={}", keys, e);
+            log.error("[ARCHIVE_IMAGE_DISCARD_FAILED] keys={}", keys, e);
         }
-    }
-
-    private static List<String> concat(final List<String> first, final List<String> second) {
-        final List<String> keys = new ArrayList<>(first);
-        keys.addAll(second);
-        return keys;
     }
 }
