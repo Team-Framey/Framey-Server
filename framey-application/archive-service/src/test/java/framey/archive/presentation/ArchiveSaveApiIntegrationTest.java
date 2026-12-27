@@ -62,6 +62,10 @@ class ArchiveSaveApiIntegrationTest extends ArchiveApiTestSupport {
                         .header(HttpHeaders.AUTHORIZATION, bearer(memberId)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("CM-005"));
+        mockMvc.perform(save(UUID.randomUUID(), uploadId, "a\\u0000b")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(memberId)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("CM-005"));
         mockMvc.perform(save(UUID.randomUUID(), "broken", "Simple").header(HttpHeaders.AUTHORIZATION,
                         bearer(memberId)))
                 .andExpect(status().isBadRequest())

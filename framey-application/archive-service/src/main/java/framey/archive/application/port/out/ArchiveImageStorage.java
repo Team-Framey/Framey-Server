@@ -14,6 +14,9 @@ public interface ArchiveImageStorage {
 
     Optional<ImageFile> find(String key);
 
+    /**
+     * 원본 파일이 없으면 UPLOADED_IMAGE_NOT_FOUND를 던진다.
+     */
     void copy(String sourceKey, String targetKey);
 
     void delete(Collection<String> keys);

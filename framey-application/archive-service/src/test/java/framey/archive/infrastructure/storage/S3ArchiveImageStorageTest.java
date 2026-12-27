@@ -28,6 +28,7 @@ import framey.archive.application.dto.ImageFile;
 import framey.archive.application.dto.PresignedUrl;
 import framey.archive.config.S3Configuration;
 import framey.archive.config.S3StorageProperties;
+import framey.archive.domain.exception.ArchiveErrorCode;
 import framey.web.exception.BusinessException;
 import framey.web.exception.CommonErrorCode;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
@@ -41,6 +42,7 @@ import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Response;
+import software.amazon.awssdk.services.s3.model.NoSuchBucketException;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.ObjectIdentifier;
 import software.amazon.awssdk.services.s3.model.S3Error;
@@ -169,6 +171,26 @@ class S3ArchiveImageStorageTest {
         assertThat(request.getValue().sourceKey()).isEqualTo("uploads/1/w/u/image");
         assertThat(request.getValue().destinationBucket()).isEqualTo(BUCKET);
         assertThat(request.getValue().destinationKey()).isEqualTo("archives/1/w/u/image");
+    }
+
+    @Test
+    @DisplayName("복사할 원본 파일이 없으면 UPLOADED_IMAGE_NOT_FOUND로 바꾼다")
+    void translatesMissingCopySource() {
+        when(client.copyObject(any(CopyObjectRequest.class)))
+                .thenThrow(NoSuchKeyException.builder().statusCode(404).build());
+
+        assertThatThrownBy(() -> storage.copy("uploads/a", "archives/a"))
+                .isInstanceOfSatisfying(BusinessException.class, e ->
+                        assertThat(e.getErrorCode()).isEqualTo(ArchiveErrorCode.UPLOADED_IMAGE_NOT_FOUND));
+    }
+
+    @Test
+    @DisplayName("버킷이 없는 404는 설정 문제이므로 바꾸지 않고 그대로 던진다")
+    void propagatesMissingBucketOnCopy() {
+        final S3Exception missingBucket = (S3Exception) NoSuchBucketException.builder().statusCode(404).build();
+        when(client.copyObject(any(CopyObjectRequest.class))).thenThrow(missingBucket);
+
+        assertThatThrownBy(() -> storage.copy("uploads/a", "archives/a")).isSameAs(missingBucket);
     }
 
     @Test

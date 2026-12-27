@@ -201,6 +201,64 @@ class ArchiveSaveServiceTest {
     }
 
     @Test
+    @DisplayName("같은 요청이 먼저 저장을 끝내고 임시 파일을 지웠으면 확인 단계에서 저장된 결과를 돌려준다")
+    void returnsSavedResultWhenUploadVanishedBeforeFind() {
+        when(repository.findByMemberIdAndWorkId(MEMBER_ID, WORK_ID))
+                .thenReturn(Optional.empty(), Optional.of(saved(target, ISSUED_AT)));
+        when(storage.find(anyString())).thenReturn(Optional.empty());
+
+        final SaveArchiveResult result = service.save(command);
+
+        assertThat(result).isEqualTo(new SaveArchiveResult(1L, ISSUED_AT, SaveOutcome.ALREADY_SAVED));
+        verify(recorder, never()).record(any());
+        verify(storage, never()).delete(anyCollection());
+    }
+
+    @Test
+    @DisplayName("같은 요청이 먼저 저장을 끝내고 임시 파일을 지웠으면 복사 단계에서도 저장된 결과를 돌려준다")
+    void returnsSavedResultWhenUploadVanishedBeforeCopy() {
+        when(repository.findByMemberIdAndWorkId(MEMBER_ID, WORK_ID))
+                .thenReturn(Optional.empty(), Optional.of(saved(target, ISSUED_AT)));
+        doThrow(new BusinessException(ArchiveErrorCode.UPLOADED_IMAGE_NOT_FOUND))
+                .when(storage).copy(temp.thumbnail(), target.thumbnail());
+
+        final SaveArchiveResult result = service.save(command);
+
+        assertThat(result).isEqualTo(new SaveArchiveResult(1L, ISSUED_AT, SaveOutcome.ALREADY_SAVED));
+        verify(recorder, never()).record(any());
+        verify(storage, never()).delete(anyCollection());
+    }
+
+    @Test
+    @DisplayName("임시 파일이 사라진 사이 더 늦은 업로드로 교체됐으면 현재 결과를 돌려주고 복사하던 파일도 지운다")
+    void cleansPartialCopyWhenReplacedMeanwhile() {
+        final Instant newer = ISSUED_AT.plusSeconds(5);
+        final ArchiveImageKeys current = ArchiveImageKeys.archive(MEMBER_ID, WORK_ID, UploadId.issue(newer));
+        when(repository.findByMemberIdAndWorkId(MEMBER_ID, WORK_ID))
+                .thenReturn(Optional.empty(), Optional.of(saved(current, newer)));
+        doThrow(new BusinessException(ArchiveErrorCode.UPLOADED_IMAGE_NOT_FOUND))
+                .when(storage).copy(temp.thumbnail(), target.thumbnail());
+
+        final SaveArchiveResult result = service.save(command);
+
+        assertThat(result).isEqualTo(new SaveArchiveResult(1L, newer, SaveOutcome.STALE));
+        assertThat(deletedKeys()).contains(target.image(), target.thumbnail())
+                .doesNotContain(current.image(), current.thumbnail());
+    }
+
+    @Test
+    @DisplayName("복사 중 임시 파일이 사라졌고 저장된 결과도 없으면 파일을 지우지 않고 UPLOADED_IMAGE_NOT_FOUND를 던진다")
+    void rejectsWhenUploadVanishedWithoutSavedResult() {
+        doThrow(new BusinessException(ArchiveErrorCode.UPLOADED_IMAGE_NOT_FOUND))
+                .when(storage).copy(temp.image(), target.image());
+
+        assertThatThrownBy(() -> service.save(command))
+                .isInstanceOfSatisfying(BusinessException.class, e ->
+                        assertThat(e.getErrorCode()).isEqualTo(ArchiveErrorCode.UPLOADED_IMAGE_NOT_FOUND));
+        verify(storage, never()).delete(anyCollection());
+    }
+
+    @Test
     @DisplayName("올라온 파일의 형식이나 크기가 어긋나면 INVALID_IMAGE로 거부하고 복사하지 않는다")
     void rejectsInvalidUpload() {
         when(storage.find(temp.image())).thenReturn(Optional.of(new ImageFile("image/gif", 2048)));

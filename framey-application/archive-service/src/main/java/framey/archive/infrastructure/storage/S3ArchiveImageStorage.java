@@ -12,6 +12,7 @@ import framey.archive.application.dto.ImageFile;
 import framey.archive.application.dto.PresignedUrl;
 import framey.archive.application.port.out.ArchiveImageStorage;
 import framey.archive.config.S3StorageProperties;
+import framey.archive.domain.exception.ArchiveErrorCode;
 import framey.web.exception.BusinessException;
 import framey.web.exception.CommonErrorCode;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +29,7 @@ import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Response;
+import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.ObjectIdentifier;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Error;
@@ -83,12 +85,16 @@ public class S3ArchiveImageStorage implements ArchiveImageStorage {
 
     @Override
     public void copy(final String sourceKey, final String targetKey) {
-        call("copy", sourceKey, () -> client.copyObject(CopyObjectRequest.builder()
-                .sourceBucket(properties.bucket())
-                .sourceKey(sourceKey)
-                .destinationBucket(properties.bucket())
-                .destinationKey(targetKey)
-                .build()));
+        try {
+            call("copy", sourceKey, () -> client.copyObject(CopyObjectRequest.builder()
+                    .sourceBucket(properties.bucket())
+                    .sourceKey(sourceKey)
+                    .destinationBucket(properties.bucket())
+                    .destinationKey(targetKey)
+                    .build()));
+        } catch (NoSuchKeyException e) {
+            throw new BusinessException(ArchiveErrorCode.UPLOADED_IMAGE_NOT_FOUND);
+        }
     }
 
     @Override

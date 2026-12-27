@@ -9,8 +9,11 @@ import static org.mockito.Mockito.when;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -26,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import framey.archive.application.dto.ArchiveImageKeys;
 import framey.archive.application.dto.ImageFile;
 import framey.archive.application.dto.SaveArchiveCommand;
 import framey.archive.application.dto.SaveArchiveResult;
@@ -138,6 +142,36 @@ class ArchiveSaveIntegrationTest extends ArchiveApiTestSupport {
         final SaveArchiveResult retry = saveService.save(command);
 
         assertThat(retry).isEqualTo(new SaveArchiveResult(first.archiveId(), first.savedAt(),
+                SaveOutcome.ALREADY_SAVED));
+        assertThat(rows.count(memberId)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("처리 중인 요청과 앱의 재시도가 겹쳐 임시 파일이 먼저 지워져도 두 요청 모두 같은 결과를 받는다")
+    void overlappingRetryReturnsSameResult() {
+        final SaveArchiveCommand command = command(UUID.randomUUID(), BASE.plusSeconds(1));
+        final ArchiveImageKeys temp = ArchiveImageKeys.upload(memberId, command.workId(),
+                UploadId.parse(command.uploadId()));
+        final Set<String> uploaded = new HashSet<>(temp.all());
+        final List<SaveArchiveResult> retried = new ArrayList<>();
+        doAnswer(invocation -> {
+            // 먼저 온 요청이 파일을 확인하고 복사하려는 순간에 재시도가 저장을 끝낸다
+            if (retried.isEmpty()) {
+                retried.add(null);
+                retried.set(0, saveService.save(command));
+            }
+            if (!uploaded.contains(invocation.<String>getArgument(0))) {
+                throw new BusinessException(ArchiveErrorCode.UPLOADED_IMAGE_NOT_FOUND);
+            }
+            return null;
+        }).when(storage).copy(anyString(), anyString());
+        doAnswer(invocation -> uploaded.removeAll(invocation.<Collection<String>>getArgument(0)))
+                .when(storage).delete(anyCollection());
+
+        final SaveArchiveResult result = saveService.save(command);
+
+        assertThat(retried).singleElement().extracting(SaveArchiveResult::outcome).isEqualTo(SaveOutcome.CREATED);
+        assertThat(result).isEqualTo(new SaveArchiveResult(retried.getFirst().archiveId(), BASE.plusSeconds(1),
                 SaveOutcome.ALREADY_SAVED));
         assertThat(rows.count(memberId)).isEqualTo(1);
     }

@@ -36,11 +36,13 @@ class ArchiveCursorTest {
     }
 
     @Test
-    @DisplayName("1970년 이전 시각도 마이크로초 단위로 보존한다")
-    void keepsMicrosecondsBeforeEpoch() {
-        final Instant savedAt = Instant.parse("1969-12-31T23:59:59.999999Z");
+    @DisplayName("저장 시각이 될 수 없는 1970년 이전 시각은 400 CM-005로 거부한다")
+    void rejectsTimeBeforeEpoch() {
+        final String value = new ArchiveCursor(Instant.parse("1969-12-31T23:59:59.999999Z"), 1L).encode();
 
-        assertThat(ArchiveCursor.decode(new ArchiveCursor(savedAt, 1L).encode()).savedAt()).isEqualTo(savedAt);
+        assertThatThrownBy(() -> ArchiveCursor.decode(value))
+                .isInstanceOfSatisfying(BusinessException.class, e ->
+                        assertThat(e.getErrorCode()).isEqualTo(CommonErrorCode.INVALID_REQUEST_PARAMETER));
     }
 
     @Test

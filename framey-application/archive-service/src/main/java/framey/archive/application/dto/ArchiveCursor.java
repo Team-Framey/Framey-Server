@@ -30,7 +30,7 @@ public record ArchiveCursor(Instant savedAt, Long archiveId) {
             }
             final long micros = Long.parseLong(parts[0]);
             final long archiveId = Long.parseLong(parts[1]);
-            if (archiveId <= 0) {
+            if (micros < 0 || archiveId <= 0) {
                 throw invalid();
             }
             return new ArchiveCursor(Instant.EPOCH.plus(micros, ChronoUnit.MICROS), archiveId);

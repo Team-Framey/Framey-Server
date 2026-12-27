@@ -51,11 +51,19 @@ public class ArchiveSaveService {
             return settled.get();
         }
 
-        final ImageFile image = findUpload(temp.image());
-        final ImageFile thumbnail = findUpload(temp.thumbnail());
-        ArchiveImageRules.validate(image, thumbnail);
-        storage.copy(temp.image(), target.image());
-        storage.copy(temp.thumbnail(), target.thumbnail());
+        try {
+            copyUpload(temp, target);
+        } catch (BusinessException e) {
+            if (e.getErrorCode() != ArchiveErrorCode.UPLOADED_IMAGE_NOT_FOUND) {
+                throw e;
+            }
+            // 겹친 재시도가 먼저 저장을 끝내고 임시 파일을 지웠을 수 있다. 그 결과가 있으면 돌려준다
+            final SaveArchiveResult saved = settledWithoutCopy(command, uploadId, target).orElseThrow(() -> e);
+            if (saved.outcome() == SaveOutcome.STALE) {
+                deleteQuietly(target.all());
+            }
+            return saved;
+        }
 
         final RecordResult recorded;
         try {
@@ -88,6 +96,14 @@ public class ArchiveSaveService {
             return Optional.of(new SaveArchiveResult(archive.getArchiveId(), archive.getSavedAt(), SaveOutcome.STALE));
         }
         return Optional.empty();
+    }
+
+    private void copyUpload(final ArchiveImageKeys temp, final ArchiveImageKeys target) {
+        final ImageFile image = findUpload(temp.image());
+        final ImageFile thumbnail = findUpload(temp.thumbnail());
+        ArchiveImageRules.validate(image, thumbnail);
+        storage.copy(temp.image(), target.image());
+        storage.copy(temp.thumbnail(), target.thumbnail());
     }
 
     private ImageFile findUpload(final String key) {
