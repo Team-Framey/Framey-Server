@@ -1,6 +1,7 @@
 package framey.web.config;
 
-import framey.web.swagger.ErrorCodeExampleCustomizer;
+import framey.web.swagger.customizer.ErrorCodeExampleCustomizer;
+import framey.web.swagger.customizer.PublicApiCustomizer;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
@@ -35,6 +36,11 @@ public class SwaggerConfig {
                         new SecurityRequirement()
                                 .addList(SECURITY_SCHEME_NAME)
                 );
+    }
+
+    @Bean
+    public OperationCustomizer publicApiCustomizer() {
+        return new PublicApiCustomizer();
     }
 
     @Bean
