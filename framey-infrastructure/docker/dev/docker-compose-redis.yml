@@ -1,0 +1,44 @@
+name: framey-dev-redis
+
+services:
+  redis:
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    container_name: framey-dev-redis
+    hostname: redis
+    restart: unless-stopped
+    mem_limit: ${DEV_REDIS_MEMORY_LIMIT:-256m}
+    pids_limit: 128
+    security_opt:
+      - no-new-privileges:true
+
+    logging:
+      driver: local
+      options:
+        max-size: '10m'
+        max-file: '5'
+
+    environment:
+      REDISCLI_AUTH: ${DEV_REDIS_PASSWORD:?DEV_REDIS_PASSWORD is required}
+
+    command: [ "sh", "-c", "exec redis-server --requirepass \"$$REDISCLI_AUTH\" --appendonly yes --maxmemory 128mb --maxmemory-policy noeviction" ]
+
+    volumes:
+      - framey-redis-data:/data
+
+    networks:
+      - framey-dev
+
+    healthcheck:
+      test: [ "CMD-SHELL", "redis-cli ping | grep -q PONG" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+volumes:
+  framey-redis-data:
+
+networks:
+  framey-dev:
+    external: true
+    name: framey-dev

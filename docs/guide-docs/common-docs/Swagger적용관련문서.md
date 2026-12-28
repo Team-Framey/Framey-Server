@@ -1,7 +1,7 @@
 # Swagger 적용 가이드
 > 작성일: 2026.09.27 <br>
 > 작성자: [@young0311](https://github.com/young0311) <br>
-> 현행화: 2026.12.15 — 실제 서비스 설정·통합 Swagger·공통 예외 문서화 기준 <br>
+> 현행화: 2026.12.27 — 실제 서비스 설정·통합 Swagger·공통 예외 문서화 기준 <br>
 
 ## 1. 구성과 의존성
 
@@ -99,11 +99,10 @@ springdoc 기본 진입점 `/swagger-ui.html`도 사용할 수 있다. `server.p
 
 Swagger 어노테이션(`@Tag`, `@Operation`, `@Parameter`, `@ApiResponse`, `@ApiErrorCodeExample`)은 별도 `{Domain}ApiDocs` 인터페이스에 선언하고 Controller가 구현한다. Controller에는 요청 매핑·검증·Service 위임 등 실행 책임을 둔다. 인터페이스의 메서드명과 파라미터 타입은 구현과 일치해야 한다.
 
-다음은 작성 형식 예시이며 현재 회원 탈퇴 Controller가 구현되어 있다는 의미는 아니다. `MemberErrorCode`와 예외 타입은 실제 존재하는 코드를 사용한다.
+다음은 작성 형식 예시이며 현재 회원 탈퇴 Controller가 구현되어 있다는 의미는 아니다. 예시의 `SOCIAL_ACCOUNT_EXISTS`는 형식 설명용 이름이며 현재 `MemberErrorCode`에 없다. 실제 적용할 때는 enum에 있는 상수 이름을 적는다.
 
 ```java
 import framey.member.domain.exception.MemberErrorCode;
-import framey.web.exception.InvalidStateException;
 import framey.web.response.ApiResponse;
 import framey.web.swagger.annotation.ApiErrorCodeExample;
 import io.swagger.v3.oas.annotations.Operation;
@@ -117,8 +116,7 @@ public interface MemberApiDocs {
     @Operation(summary = "회원 탈퇴", description = "회원의 탈퇴 상태를 기록합니다.")
     @ApiErrorCodeExample(
             value = MemberErrorCode.class,
-            include = "MEMBER_ALREADY_WITHDRAWN",
-            exception = InvalidStateException.class
+            include = "SOCIAL_ACCOUNT_EXISTS"
     )
     ResponseEntity<ApiResponse<Void>> withdraw(
             @Parameter(description = "회원 ID", example = "1", required = true) final Long memberId
@@ -161,7 +159,7 @@ public record MemberProfileResponse(
 
 ## 6. ErrorCode와 HTTP 상태
 
-도메인 ErrorCode enum은 각 서비스 내부에서 `framey.web.response.ErrorCode`를 구현한다. 코드 형식은 `MEMBER-###`, `COLLAGE-###`, `ARCHIVE-###`이며 공통 코드는 `CommonErrorCode`의 `CM-###`다. ErrorCode에는 HTTP 상태를 넣지 않는다.
+도메인 ErrorCode enum은 각 서비스 내부에서 `framey.web.response.ErrorCode`를 구현한다. 코드 형식은 `MEMBER-###`, `COLLAGE-###`, `ARCHIVE-###`이며 공통 코드는 `CommonErrorCode`의 `CM-###`다. ErrorCode에는 HTTP 상태 대신 오류의 종류(`ErrorType`)를 넣는다.
 
 `@ApiErrorCodeExample`의 속성:
 
@@ -169,30 +167,31 @@ public record MemberProfileResponse(
 |---|---|---|
 | `value` | ErrorCode enum 타입 목록 | 필수 |
 | `include` | 포함할 원래 enum 상수 이름 | 빈 배열: 모든 상수 |
-| `exception` | 문서 상태를 정할 예외 타입 | `BusinessException.class` |
 
-### 예외 타입으로 상태 지정
+### 오류 종류로 상태 결정
 
-| `exception` | 도메인 코드의 Swagger 상태·본문 |
+| `ErrorType` | Swagger 상태·본문 |
 |---|---|
-| 생략 또는 `BusinessException.class` | 400, 지정한 도메인 코드 |
-| `InvalidStateException.class` | 409, 지정한 도메인 코드 |
-| `ServiceUnavailableException.class` | 503, 지정한 도메인 코드 |
-| `InternalException.class` | 500, 내부 도메인 코드 대신 `CM-003` |
-| `AuthenticationRequiredException.class` | 401, `CM-006` |
+| `BAD_REQUEST` | 400, 지정한 코드 |
+| `UNAUTHORIZED` | 401, 지정한 코드 |
+| `FORBIDDEN` | 403, 지정한 코드 |
+| `NOT_FOUND` | 404, 지정한 코드 |
+| `METHOD_NOT_ALLOWED` | 405, 지정한 코드 |
+| `CONFLICT` | 409, 지정한 코드 |
+| `TOO_MANY_REQUESTS` | 429, 지정한 코드 |
+| `INTERNAL_SERVER_ERROR` | 500, 내부 코드 대신 `CM-003` |
+| `SERVICE_UNAVAILABLE` | 503, 지정한 코드 |
 
-도메인 코드가 항상 400으로 고정되는 것은 아니다. 예를 들어 실제로 `InvalidStateException`으로 던지는 오류는 위 인터페이스 예시처럼 `exception = InvalidStateException.class`로 409를 문서화한다. 생략하면 기본 BusinessException이 적용되어 400이며, 코드 이름으로 상태를 자동 추론하지 않는다.
-
-이 속성은 Swagger 문서를 선택할 뿐 실제 API의 예외 처리 동작을 변경하지 않는다. 실제 Service/Domain이 던지는 예외 타입과 일치시켜야 한다. 지원하지 않는 예외 타입을 지정하면 문서 생성 중 `IllegalArgumentException`이 발생한다.
+상태는 어노테이션에 적지 않는다. ErrorCode의 종류를 바꾸면 실제 응답과 Swagger 문서가 함께 바뀐다.
 
 ### 필터링·반복 선언·여러 enum
 
-- `include`는 `"MEMBER_ALREADY_WITHDRAWN"`처럼 enum 이름이다. `"MEMBER-006"` 같은 코드값이 아니다. 필터는 내부 오류의 CM-003 치환 전 원래 enum에 적용된다.
-- 한 API에서 서로 다른 상태가 필요하면 예외 타입별로 `@ApiErrorCodeExample`을 반복 선언한다.
-- 한 선언의 `value = {CommonErrorCode.class, MemberErrorCode.class}`로 여러 enum을 지정할 수도 있다. 하나의 `exception`은 그 선언에서 선택한 코드 전체에 적용된다.
+- `include`는 `"SOCIAL_ACCOUNT_EXISTS"`처럼 enum 이름이다. `"MEMBER-016"` 같은 코드값이 아니다. 필터는 내부 오류의 CM-003 치환 전 원래 enum에 적용된다.
+- 상태가 다른 코드도 한 선언에 함께 적을 수 있다. enum마다 다른 `include`가 필요할 때 `@ApiErrorCodeExample`을 반복 선언한다.
+- 한 선언의 `value = {CommonErrorCode.class, MemberErrorCode.class}`로 여러 enum을 지정할 수도 있다.
 - 도메인 enum에는 요청 오류와 서버 내부 오류가 함께 있을 수 있으므로 실제로 노출할 코드만 `include`로 제한한다.
 
-문서 인터페이스의 한 메서드에 다음 두 어노테이션을 함께 선언하면 400과 409가 생성된다. 실제로 해당 두 예외가 발생하는 API에만 적용한다.
+문서 인터페이스의 한 메서드에 다음 두 어노테이션을 함께 선언하면 400과 409가 생성된다. 실제로 해당 두 오류가 발생하는 API에만 적용한다.
 
 ```java
 @ApiErrorCodeExample(
@@ -201,52 +200,49 @@ public record MemberProfileResponse(
 )
 @ApiErrorCodeExample(
         value = MemberErrorCode.class,
-        include = "MEMBER_ALREADY_WITHDRAWN",
-        exception = InvalidStateException.class
+        include = "SOCIAL_ACCOUNT_EXISTS"
 )
 ```
 
-위 예시의 import 대상은 `framey.web.swagger.annotation.ApiErrorCodeExample`, `framey.web.exception.CommonErrorCode`, `framey.web.exception.InvalidStateException`, `framey.member.domain.exception.MemberErrorCode`다.
+위 예시의 import 대상은 `framey.web.swagger.annotation.ApiErrorCodeExample`, `framey.web.exception.CommonErrorCode`, `framey.member.domain.exception.MemberErrorCode`다.
 
 ### 예제 병합과 내부 정보 보호
 
 - 예제 이름은 기본적으로 `{enum 상수 이름}_{코드값}`이며 HTTP 상태별 `application/json`에 병합한다.
-- 여러 `InternalException` 코드·반복 선언은 공개 응답 기준 `INTERNAL_SERVER_ERROR_CM-003` 하나로 통합한다. 내부 코드와 원인을 노출하지 않는다.
+- `INTERNAL_SERVER_ERROR` 종류의 코드는 여러 개여도 공개 응답 기준 `INTERNAL_SERVER_ERROR_CM-003` 하나로 통합한다. 내부 코드와 원인을 노출하지 않는다.
 - 기존 응답·콘텐츠·다른 예제는 유지하며, 동일 이름의 기존 예제를 덮어쓰지 않는다.
 - ErrorCode 구현체는 enum이어야 한다. 일반 클래스 구현은 문서 생성 시 거부된다.
 - 어노테이션이 없으면 Customizer가 오류 예제를 자동으로 추가하지 않는다. 모든 런타임 예외가 자동 문서화되는 것은 아니다.
 
 ### CommonErrorCode의 기본 매핑과 실제 런타임
 
-기본 예외 타입에서는 CommonErrorCode를 코드별로 400(CM-001·CM-005), 401(CM-006), 404(CM-004), 405(CM-002), 500(CM-003), 503(CM-007)에 배치한다. 이는 Swagger의 공통 코드 매핑이며, 도메인 코드는 기본 400이다.
+CommonErrorCode는 종류에 따라 400(CM-001·CM-005), 401(CM-006), 404(CM-004), 405(CM-002), 500(CM-003), 503(CM-007), 429(CM-008)에 배치한다. 도메인 코드도 같은 방식으로 `ErrorType`을 따른다.
 
-실제 런타임은 `CommonExceptionHandler`가 예외 타입으로 결정한다.
+실제 런타임도 `CommonExceptionHandler`가 같은 `ErrorHttpStatus`로 결정하므로 문서와 응답의 상태가 어긋나지 않는다.
 
 | 예외·조건 | 실제 응답 |
 |---|---|
-| `BusinessException` | 400 + 지정 코드 |
-| `InvalidStateException` | 409 + 지정 코드 |
-| `ServiceUnavailableException` | 503 + 지정 코드 |
-| `AuthenticationRequiredException` | 401 / CM-006 |
+| `BusinessException` | `ErrorType`에 해당하는 상태 + 지정 코드 |
+| `TooManyRequestsException` | 429 + 지정 코드, `Retry-After` 헤더 |
 | `HttpRequestMethodNotSupportedException` | 405 / CM-002, Allow 헤더 유지 |
 | `NoResourceFoundException` | 404 / CM-004 |
 | JSON·필수 파라미터/헤더·타입·입력 검증 실패 | 400 / CM-005 |
 | `HttpMediaTypeNotSupportedException` | 415 / CM-001 |
 | `HttpMediaTypeNotAcceptableException` | 406 / CM-001 |
-| 반환값 검증 실패·`InternalException`·예상하지 못한 예외 | 500 / CM-003 |
+| 반환값 검증 실패·`IllegalStateException`·예상하지 못한 예외 | 500 / CM-003 |
 
-406·415는 JSON 공통 오류 본문과 지원 타입 헤더를 유지한다. 단순히 `CommonErrorCode.INVALID_REQUEST`를 기본 어노테이션으로 등록하면 Swagger는 400에 배치하므로 406·415를 문서화하려면 인터페이스의 명시적 OpenAPI `@ApiResponse(responseCode = "406")`·`@ApiResponse(responseCode = "415")`로 응답·본문을 작성한다. 이 프레임워크 예외들은 `exception` 속성이 지원하는 타입 목록에 포함되지 않는다.
+406·415는 JSON 공통 오류 본문과 지원 타입 헤더를 유지한다. 단순히 `CommonErrorCode.INVALID_REQUEST`를 기본 어노테이션으로 등록하면 Swagger는 400에 배치하므로 406·415를 문서화하려면 인터페이스의 명시적 OpenAPI `@ApiResponse(responseCode = "406")`·`@ApiResponse(responseCode = "415")`로 응답·본문을 작성한다.
 
 ## 7. 검증·문제 해결
 
 - 문서가 열리지 않으면 프로필·실제 포트·`springdoc.api-docs.enabled` 및 UI 활성화를 구분해 확인한다. dev는 서비스 UI가 아니라 통합 UI로 접속한다.
 - Authorize 버튼·공통 예제가 없으면 `SwaggerConfig` 조건과 자동 구성 등록을 확인한다.
 - API가 안 보이면 Controller 등록, 매핑, 문서 인터페이스 구현과 메서드 시그니처를 확인한다. 아직 Controller가 없는 서비스는 paths가 비어 있을 수 있다.
-- 409가 400으로 보이면 `exception` 지정 여부와 `include`의 enum 이름을 확인한다. 기존 응답·예제와 동일 이름인지도 확인한다.
+- 상태가 예상과 다르면 해당 ErrorCode의 `ErrorType`과 `include`의 enum 이름을 확인한다. 기존 응답·예제와 동일 이름인지도 확인한다.
 - dev의 Failed to load API definition은 `/api-docs/{서비스}` 응답과 Nginx upstream·서비스 상태를 확인한다. Try it out 실패는 실제 API 경로의 프록시와 인증을 별도로 확인한다.
 - 새 서비스를 등록할 때는 통합 UI 목록과 문서 프록시뿐 아니라 API 프록시도 함께 추가한다.
 
-`ErrorCodeExampleCustomizerTest`는 공통 코드 상태·도메인 기본 400·예외별 상태·반복 선언·내부 오류 병합·인터페이스 어노테이션·기존 예제 보존을 검증한다. `CommonExceptionHandlerHttpTest`는 실제 HTTP 예외 응답을 MockMvc standalone으로 검증한다. 둘 다 외부 DB·RabbitMQ 없이 실행된다.
+`ErrorCodeExampleCustomizerTest`는 공통 코드 상태·종류별 도메인 상태·내부 오류 병합·인터페이스 어노테이션·기존 예제 보존을 검증한다. `CommonExceptionHandlerHttpTest`는 실제 HTTP 예외 응답을 MockMvc standalone으로 검증한다. 둘 다 외부 DB·RabbitMQ 없이 실행된다.
 
 ```bash
 ./gradlew :framey-common:framey-web:test

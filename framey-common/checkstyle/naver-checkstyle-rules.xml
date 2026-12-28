@@ -115,7 +115,7 @@
 		<!-- Import -->
 
 		<module name="AvoidStarImport">
-			<property name="allowClassImports" value="false"/>
+			<property name="allowClassImports" value="true"/>
 			<property name="allowStaticMemberImports" value="true"/>
 		</module>
 
@@ -170,6 +170,28 @@
 		</module>
 
 		<!-- Whitespace -->
+
+		<module name="Indentation">
+			<property name="basicOffset" value="4"/>
+			<property name="caseIndent" value="4"/>
+			<property name="arrayInitIndent" value="8"/>
+			<property name="lineWrappingIndentation" value="8"/>
+			<property name="forceStrictCondition" value="false"/>
+		</module>
+
+		<module name="SeparatorWrap">
+			<property name="tokens" value="DOT"/>
+			<property name="option" value="nl"/>
+		</module>
+
+		<module name="SeparatorWrap">
+			<property name="tokens" value="COMMA"/>
+			<property name="option" value="eol"/>
+		</module>
+
+		<module name="ParenPad"/>
+		<module name="GenericWhitespace"/>
+		<module name="NoWhitespaceAfter"/>
 
 		<module name="WhitespaceAround">
 			<property name="allowEmptyConstructors" value="true"/>

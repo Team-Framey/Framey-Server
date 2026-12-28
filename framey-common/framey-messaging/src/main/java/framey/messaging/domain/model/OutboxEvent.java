@@ -2,16 +2,7 @@ package framey.messaging.domain.model;
 
 import framey.jpa.BaseAuditEntity;
 import framey.messaging.domain.constant.OutboxStatus;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Index;
-import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
+import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -20,11 +11,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
-import static framey.messaging.domain.constant.OutboxConstants.BASE_RETRY_DELAY;
-import static framey.messaging.domain.constant.OutboxConstants.MAX_BACKOFF_EXPONENT;
-import static framey.messaging.domain.constant.OutboxConstants.MAX_ERROR_LENGTH;
-import static framey.messaging.domain.constant.OutboxConstants.MAX_RETRY_COUNT;
-import static framey.messaging.domain.constant.OutboxConstants.MAX_RETRY_DELAY;
+import static framey.messaging.domain.constant.OutboxConstants.*;
 
 @Getter
 @Entity

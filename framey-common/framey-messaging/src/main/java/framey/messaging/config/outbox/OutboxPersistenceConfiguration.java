@@ -2,7 +2,7 @@ package framey.messaging.config.outbox;
 
 import framey.messaging.application.port.out.OutboxEventRepository;
 import framey.messaging.infrastructure.persistence.OutboxEventJpaRepository;
-import framey.messaging.infrastructure.persistence.OutboxEventRepositoryAdapter;
+import framey.messaging.infrastructure.persistence.JpaOutboxEventRepository;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -15,7 +15,7 @@ public class OutboxPersistenceConfiguration {
     public OutboxEventRepository outboxEventRepository(
             final OutboxEventJpaRepository jpaRepository
     ) {
-        return new OutboxEventRepositoryAdapter(
+        return new JpaOutboxEventRepository(
                 jpaRepository
         );
     }

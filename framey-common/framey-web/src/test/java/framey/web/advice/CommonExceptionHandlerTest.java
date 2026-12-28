@@ -2,13 +2,14 @@ package framey.web.advice;
 
 import framey.web.exception.BusinessException;
 import framey.web.exception.CommonErrorCode;
-import framey.web.exception.InternalException;
-import framey.web.exception.InvalidStateException;
-import framey.web.exception.ServiceUnavailableException;
 import framey.web.response.ApiResponse;
+import framey.web.response.ErrorCode;
+import framey.web.response.ErrorType;
 import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -40,28 +41,25 @@ class CommonExceptionHandlerTest {
                 HttpStatus.BAD_REQUEST, CommonErrorCode.INVALID_REQUEST_PARAMETER);
     }
 
-    @Test
-    @DisplayName("서비스 불가 예외는 비즈니스 예외와 구분하여 503으로 응답한다")
-    void handlesUnavailableService() {
-        assertResponse(handler.handleServiceUnavailableException(
-                new ServiceUnavailableException(CommonErrorCode.SERVICE_UNAVAILABLE, "internal detail")),
-                HttpStatus.SERVICE_UNAVAILABLE, CommonErrorCode.SERVICE_UNAVAILABLE);
+    @ParameterizedTest
+    @EnumSource(value = ErrorType.class, names = "INTERNAL_SERVER_ERROR", mode = EnumSource.Mode.EXCLUDE)
+    @DisplayName("비즈니스 예외는 오류 종류에 맞는 상태로 응답하고 상세 메시지를 노출하지 않는다")
+    void respondsByErrorType(final ErrorType type) {
+        final var response = handler.handleBusinessException(
+                new BusinessException(new TypedError(type), "private detail"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.valueOf(type.name()));
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().getCode()).isEqualTo("TEST-001");
+        assertThat(response.getBody().getMessage()).isEqualTo("public message");
     }
 
     @Test
-    @DisplayName("비즈니스 예외는 오류 코드의 메시지를 사용하고 내부 상세를 노출하지 않는다")
-    void handlesBusinessError() {
+    @DisplayName("서버 오류 종류의 비즈니스 예외는 도메인 코드 대신 공통 코드로 응답한다")
+    void hidesInternalErrorCode() {
         assertResponse(handler.handleBusinessException(
-                new BusinessException(CommonErrorCode.INVALID_REQUEST, "private detail")),
-                HttpStatus.BAD_REQUEST, CommonErrorCode.INVALID_REQUEST);
-    }
-
-    @Test
-    @DisplayName("상태 충돌 예외는 도메인 코드로 409로 응답한다")
-    void handlesInvalidState() {
-        assertResponse(handler.handleInvalidStateException(
-                new InvalidStateException(CommonErrorCode.INVALID_REQUEST)),
-                HttpStatus.CONFLICT, CommonErrorCode.INVALID_REQUEST);
+                new BusinessException(new TypedError(ErrorType.INTERNAL_SERVER_ERROR))),
+                HttpStatus.INTERNAL_SERVER_ERROR, CommonErrorCode.INTERNAL_SERVER_ERROR);
     }
 
     @Test
@@ -69,14 +67,6 @@ class CommonExceptionHandlerTest {
     void handlesConstraintViolation() {
         assertResponse(handler.handleConstraintViolationException(new ConstraintViolationException(Set.of())),
                 HttpStatus.BAD_REQUEST, CommonErrorCode.INVALID_REQUEST_PARAMETER);
-    }
-
-    @Test
-    @DisplayName("서버 내부 예외는 도메인 코드·원인 노출 없이 500으로 응답한다")
-    void hidesInternalException() {
-        assertResponse(handler.handleInternalException(
-                new InternalException(CommonErrorCode.INVALID_REQUEST, new IllegalStateException("database password"))),
-                HttpStatus.INTERNAL_SERVER_ERROR, CommonErrorCode.INTERNAL_SERVER_ERROR);
     }
 
     @Test
@@ -93,5 +83,23 @@ class CommonExceptionHandlerTest {
         assertThat(response.getBody().getCode()).isEqualTo(errorCode.getValue());
         assertThat(response.getBody().getMessage()).isEqualTo(errorCode.getMessage());
         assertThat(response.getBody().getData()).isNull();
+    }
+
+    private record TypedError(ErrorType type) implements ErrorCode {
+
+        @Override
+        public String getValue() {
+            return "TEST-001";
+        }
+
+        @Override
+        public String getMessage() {
+            return "public message";
+        }
+
+        @Override
+        public ErrorType getType() {
+            return type;
+        }
     }
 }

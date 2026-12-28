@@ -24,3 +24,14 @@ spring:
 springdoc:
   swagger-ui:
     enabled: true
+
+framey:
+  auth:
+    internal:
+      secret: ${LOCAL_INTERNAL_API_SECRET}
+    jwt:
+      public-key: ${LOCAL_JWT_PUBLIC_KEY}
+    session-check:
+      base-url: http://localhost:8081
+      allow-insecure-http: true
+      allowed-insecure-hosts: [localhost]

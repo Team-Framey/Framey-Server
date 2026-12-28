@@ -112,6 +112,9 @@ subprojects {
 	}
 
 	tasks.withType(Test).configureEach {
+		def keyPairGenerator = java.security.KeyPairGenerator.getInstance('RSA')
+		keyPairGenerator.initialize(2048)
+		def testJwtKeyPair = keyPairGenerator.generateKeyPair()
 		useJUnitPlatform()
 		finalizedBy tasks.named('jacocoTestReport')
 		environment 'TEST_DB_URL',
@@ -122,6 +125,13 @@ subprojects {
 		environment 'TEST_RABBITMQ_PORT', System.getenv('TEST_RABBITMQ_PORT') ?: '5673'
 		environment 'TEST_RABBITMQ_USER', System.getenv('TEST_RABBITMQ_USER') ?: 'test'
 		environment 'TEST_RABBITMQ_PASSWORD', System.getenv('TEST_RABBITMQ_PASSWORD') ?: 'test12345'
+		environment 'TEST_REDIS_HOST', System.getenv('TEST_REDIS_HOST') ?: 'localhost'
+		environment 'TEST_REDIS_PORT', System.getenv('TEST_REDIS_PORT') ?: '6380'
+		environment 'TEST_REDIS_PASSWORD', System.getenv('TEST_REDIS_PASSWORD') ?: 'test12345'
+		environment 'TEST_JWT_PUBLIC_KEY',
+				System.getenv('TEST_JWT_PUBLIC_KEY') ?: testJwtKeyPair.public.encoded.encodeBase64().toString()
+		environment 'TEST_JWT_PRIVATE_KEY',
+				System.getenv('TEST_JWT_PRIVATE_KEY') ?: testJwtKeyPair.private.encoded.encodeBase64().toString()
 	}
 
 	tasks.named('jacocoTestReport', JacocoReport) {

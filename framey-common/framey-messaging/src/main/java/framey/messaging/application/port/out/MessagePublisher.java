@@ -1,6 +1,6 @@
 package framey.messaging.application.port.out;
 
-import framey.messaging.application.port.out.dto.PublishResult;
+import framey.messaging.application.dto.PublishResult;
 
 import java.util.UUID;
 

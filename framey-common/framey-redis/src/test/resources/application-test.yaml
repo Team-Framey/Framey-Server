@@ -1,0 +1,10 @@
+spring:
+  data:
+    redis:
+      host: ${TEST_REDIS_HOST}
+      port: ${TEST_REDIS_PORT}
+      password: ${TEST_REDIS_PASSWORD}
+      timeout: 1s
+      connect-timeout: 1s
+      repositories:
+        enabled: false

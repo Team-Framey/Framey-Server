@@ -2,7 +2,7 @@ package framey.messaging.application.service;
 
 import framey.messaging.application.port.out.MessagePublisher;
 import framey.messaging.application.port.out.OutboxEventRepository;
-import framey.messaging.application.port.out.dto.PublishResult;
+import framey.messaging.application.dto.PublishResult;
 import framey.messaging.domain.constant.OutboxStatus;
 import framey.messaging.domain.model.OutboxEvent;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,11 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 class OutboxPublisherTest {
 

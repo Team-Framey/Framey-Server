@@ -25,14 +25,15 @@ $ARGUMENTS에 지정된 도메인의 ErrorCode를 추가한다.
 - 위치: `framey-application/{service}/src/main/java/framey/{domain}/domain/exception/` (예: member → `.../framey/member/domain/exception/MemberErrorCode.java`) — 기존 패키지 구조와 다르면 실제 구조를 따른다.
 - `framey.web.response.ErrorCode` 인터페이스 구현
 - 코드 형식: `{서비스 Prefix}-###` (예: `MEMBER-001`, `COLLAGE-001`, `ARCHIVE-001`) — 001부터 순차 부여
-- 한국어 메시지 지정 (HTTP 상태는 enum에 쓰지 않는다 — `CommonExceptionHandler`가 결정: `BusinessException` 400, `ServiceUnavailableException` 503, `InternalException` 500 — 서버 내부 결함용 코드는 `InternalException`과 함께 쓰며 응답에는 `CM-003`으로 가려진다)
+- 한국어 메시지와 오류의 종류(`ErrorType`)를 지정한다 — 예(형식 설명용 이름): `SOCIAL_ACCOUNT_EXISTS("MEMBER-016", "이미 가입한 계정입니다", ErrorType.CONFLICT)`. 종류가 HTTP 상태를 정하며, 던질 때는 `new BusinessException(코드)`만 쓴다
+- 서버 내부 결함은 `IllegalStateException`으로 던지고 응답은 `CM-003`으로 가려진다. 메시지용 코드가 필요하면 종류는 `INTERNAL_SERVER_ERROR`로 둔다
 - `@Getter` + `@RequiredArgsConstructor` 패턴 사용
 
 ### 4. 금지 사항
 - `framey-common/framey-web`의 `CommonErrorCode`에 도메인 전용 코드를 추가하지 않는다 — 공통 모듈 수정은 사용자 승인 필요.
 - 문자열 하드코딩 예외 메시지를 코드에 직접 쓰지 않는다.
-- enum에 `HttpStatus` 필드를 추가하지 않는다 — 다른 상태가 필요하면 전용 예외 + 핸들러를 공통 모듈에 추가해야 하므로 사용자 승인을 받는다.
+- enum에 `HttpStatus` 필드를 추가하지 않는다. 도메인별 예외 클래스도 만들지 않는다 — 필요한 종류가 `ErrorType`에 없으면 공통 모듈 수정이므로 사용자 승인을 받는다.
 
 ### 5. 결과 보고
 - 생성/수정한 파일
-- 추가한 에러 코드 목록 (코드, 메시지)
+- 추가한 에러 코드 목록 (코드, 메시지, 종류)

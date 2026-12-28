@@ -1,22 +1,16 @@
 package framey.web.advice;
 
-import framey.web.exception.AuthenticationRequiredException;
-import framey.web.exception.BusinessException;
-import framey.web.exception.CommonErrorCode;
-import framey.web.exception.InternalException;
-import framey.web.exception.InvalidStateException;
-import framey.web.exception.ServiceUnavailableException;
-import framey.web.response.ApiResponse;
-import jakarta.validation.ConstraintViolationException;
-import lombok.extern.slf4j.Slf4j;
+import static framey.web.response.ApiResponse.fail;
+
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.HttpMediaTypeException;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -26,7 +20,14 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
-import static framey.web.response.ApiResponse.fail;
+import framey.web.exception.BusinessException;
+import framey.web.exception.CommonErrorCode;
+import framey.web.exception.ErrorHttpStatus;
+import framey.web.exception.TooManyRequestsException;
+import framey.web.response.ApiResponse;
+import framey.web.response.ErrorCode;
+import jakarta.validation.ConstraintViolationException;
+import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @RestControllerAdvice
@@ -49,15 +50,6 @@ public class CommonExceptionHandler {
                 .headers(e.getHeaders())
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(fail(CommonErrorCode.INVALID_REQUEST));
-    }
-
-    @ExceptionHandler(AuthenticationRequiredException.class)
-    public ResponseEntity<ApiResponse<Void>> handleAuthenticationRequiredException(
-            final AuthenticationRequiredException e
-    ) {
-        log.warn("{} 발생!", e.getClass().getSimpleName(), e);
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                .body(fail(CommonErrorCode.AUTHENTICATION_REQUIRED));
     }
 
     @ExceptionHandler(NoResourceFoundException.class)
@@ -85,26 +77,28 @@ public class CommonExceptionHandler {
                 .body(fail(CommonErrorCode.INVALID_REQUEST_PARAMETER));
     }
 
-    @ExceptionHandler(ServiceUnavailableException.class)
-    public ResponseEntity<ApiResponse<Void>> handleServiceUnavailableException(final ServiceUnavailableException e) {
-        log.warn("{} 발생! errorCode = {}", e.getClass().getSimpleName(), e.getErrorCode().getValue(), e);
-
-        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body(fail(e.getErrorCode()));
-    }
-
-    @ExceptionHandler(InvalidStateException.class)
-    public ResponseEntity<ApiResponse<Void>> handleInvalidStateException(final InvalidStateException e) {
-        log.warn("{} 발생! errorCode={}", e.getClass().getSimpleName(), e.getErrorCode().getValue(), e);
-        return ResponseEntity.status(HttpStatus.CONFLICT)
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<ApiResponse<Void>> handleTooManyRequestsException(final TooManyRequestsException e) {
+        log.warn("{} 발생! errorCode={}", e.getClass().getSimpleName(), e.getErrorCode().getValue());
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.getRetryAfterSeconds()))
                 .body(fail(e.getErrorCode()));
     }
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiResponse<Void>> handleBusinessException(final BusinessException e) {
-        log.warn("{} 발생! errorCode={}", e.getClass().getSimpleName(), e.getErrorCode().getValue(), e);
-        return ResponseEntity.badRequest()
-                .body(fail(e.getErrorCode()));
+        final ErrorCode errorCode = e.getErrorCode();
+        final HttpStatus status = ErrorHttpStatus.from(errorCode.getType());
+
+        if (status.is5xxServerError()) {
+            log.error("{} 발생! errorCode={}", e.getClass().getSimpleName(), errorCode.getValue(), e);
+        } else {
+            log.warn("{} 발생! errorCode={}", e.getClass().getSimpleName(), errorCode.getValue(), e);
+        }
+
+        return ResponseEntity.status(status)
+                .body(fail(status == HttpStatus.INTERNAL_SERVER_ERROR
+                        ? CommonErrorCode.INTERNAL_SERVER_ERROR : errorCode));
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
@@ -112,14 +106,6 @@ public class CommonExceptionHandler {
         log.warn("{} 발생!", e.getClass().getSimpleName(), e);
         return ResponseEntity.badRequest()
                 .body(fail(CommonErrorCode.INVALID_REQUEST_PARAMETER));
-    }
-
-    @ExceptionHandler(InternalException.class)
-    public ResponseEntity<ApiResponse<Void>> handleInternalException(final InternalException e) {
-        log.error("{} 발생! errorCode={}", e.getClass().getSimpleName(), e.getErrorCode().getValue(), e);
-
-        return ResponseEntity.internalServerError()
-                .body(fail(CommonErrorCode.INTERNAL_SERVER_ERROR));
     }
 
     @ExceptionHandler(Exception.class)

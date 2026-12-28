@@ -75,7 +75,7 @@ INFRA_PATH_RE = re.compile(
 
 SKILL_PATH_HINTS = {
     "api-design": re.compile(
-        r"(controller|/dto/|/exception/|framey-web|\.http$)",
+        r"(controller|/dto/|/exception/|framey-web|framey-exception|\.http$)",
         re.I,
     ),
     "domain-design": re.compile(r"/domain/", re.I),

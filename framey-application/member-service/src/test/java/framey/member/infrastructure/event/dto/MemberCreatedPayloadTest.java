@@ -1,16 +1,15 @@
 package framey.member.infrastructure.event.dto;
 
-import framey.member.domain.exception.MemberErrorCode;
-import framey.member.domain.model.Member;
-import framey.web.exception.InternalException;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import framey.member.domain.model.account.Member;
+import framey.member.domain.exception.MemberErrorCode;
 
 class MemberCreatedPayloadTest {
 
@@ -27,13 +26,13 @@ class MemberCreatedPayloadTest {
     }
 
     @Test
-    @DisplayName("식별자가 없는 회원은 InternalException으로 거부한다")
+    @DisplayName("식별자가 없는 회원은 서버 결함으로 거부한다")
     void rejectsUnsavedMember() {
-        final Member unsaved = Member.of("framey", null);
+        final Member unsaved = Member.create(null, null, null, false, null);
 
         assertThatThrownBy(() -> MemberCreatedPayload.from(unsaved, OCCURRED_AT))
-                .isInstanceOfSatisfying(InternalException.class, e ->
-                        assertThat(e.getErrorCode()).isEqualTo(MemberErrorCode.UNSAVED_MEMBER_EVENT_NOT_ALLOWED));
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage(MemberErrorCode.UNSAVED_MEMBER_EVENT_NOT_ALLOWED.getMessage());
     }
 
     @Test
@@ -49,12 +48,11 @@ class MemberCreatedPayloadTest {
     @DisplayName("스키마 버전은 1 이상이어야 한다")
     void rejectsInvalidSchemaVersion() {
         assertThatThrownBy(() -> new MemberCreatedPayload(0, 10L, OCCURRED_AT))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage(MemberErrorCode.INVALID_EVENT_SCHEMA_VERSION.getMessage());
     }
 
     private Member savedMember(final Long memberId) {
-        final Member member = Member.of("framey", null);
-        ReflectionTestUtils.setField(member, "memberId", memberId);
-        return member;
+        return Member.create(memberId, null, null, false, null);
     }
 }

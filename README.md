@@ -8,7 +8,7 @@
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.0-6DB33F?logo=springboot&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 ![RabbitMQ](https://img.shields.io/badge/RabbitMQ-3-FF6600?logo=rabbitmq&logoColor=white)
-<br>
+![Redis](https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
 ![Nginx](https://img.shields.io/badge/Nginx-009639?logo=nginx&logoColor=white)
 ![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)
@@ -42,16 +42,19 @@ server/
 ├── COMPOUND_ENGINEERING.md
 │
 ├── framey-common/
+│   ├── framey-exception    # 오류 코드, 오류 종류, 업무 예외
 │   ├── framey-web          # 공통 응답, 예외 처리, Swagger
 │   ├── framey-jpa          # JPA 공통 기반
-│   └── framey-messaging    # RabbitMQ, Transactional Outbox
+│   ├── framey-messaging    # RabbitMQ, Transactional Outbox
+│   ├── framey-redis        # Redis 연결 자동 구성
+│   └── framey-security     # 토큰 검증, 세션 확인, 요청 제한
 │
 ├── framey-monitoring/      # 모니터링 및 로깅
 │
 ├── framey-application/
-│   ├── member-service      # 회원 및 인증 (8081)
-│   ├── collage-service     # 콜라주 (8082)
-│   └── archive-service     # 보관함 (8083)
+│   ├── member-service      # 회원, 약관, 세션 (8081)
+│   ├── collage-service     # 테마, 프레임, 사진 슬롯 (8082)
+│   └── archive-service     # 콜라주 보관함 (8083)
 │
 └── framey-infrastructure/  # 인프라 및 배포 설정
 ```
@@ -60,19 +63,17 @@ server/
 
 ```text
 member-service  ──┐
-collage-service ──┼──▶ framey-common/framey-web
-archive-service ──┼──▶ framey-common/framey-jpa
-                  └──▶ framey-monitoring
+collage-service ──┼──▶ framey-web, framey-jpa, framey-monitoring
+archive-service ──┘
 
-member-service ──▶ framey-common/framey-messaging
-                              │
-                              ▼
-                   framey-common/framey-jpa
+member-service                   ──▶ framey-messaging ──▶ framey-jpa
+collage-service, archive-service ──▶ framey-security  ──▶ framey-web ──▶ framey-exception
 ```
 
 * 각 서비스는 독립적으로 실행 및 배포합니다.
 * 서비스 간 직접적인 모듈 의존성을 허용하지 않습니다.
 * 공통 기능은 공유 모듈을 통해 제공합니다.
+* `framey-web`은 웹 기술에 의존하지 않는 `framey-exception` 위에서 HTTP 응답을 만듭니다.
 * 메시징 모듈은 `framey-web` 및 개별 서비스에 의존하지 않습니다.
 
 #### Service Communication
@@ -80,7 +81,7 @@ member-service ──▶ framey-common/framey-messaging
 | 통신 방식 | 기술 | 역할 |
 | --- | --- | --- |
 | 비동기 통신 | RabbitMQ | 서비스 간 이벤트 전달 |
-| 동기 통신 | HTTP | 외부 시스템 및 동기 요청 처리 |
+| 동기 통신 | HTTP | 서비스 간 세션 확인, 외부 시스템 요청 |
 | 내부 이벤트 | Spring ApplicationEvent | 동일 서비스 내부 이벤트 처리 |
 | 이벤트 발행 보장 | Transactional Outbox | 트랜잭션과 이벤트 기록의 원자성 확보 및 재발행 |
 
@@ -90,9 +91,9 @@ member-service ──▶ framey-common/framey-messaging
 
 <p align="center">
   <img
-    src="https://github.com/user-attachments/assets/ddc8eaf3-9d18-4c49-9116-9fcbe79f183c"
-    alt="Claude Architecture Review"
-    width="800"
+    src="https://github.com/user-attachments/assets/3b054703-8a7b-4af0-a14e-c01d24d44110"
+    alt="framey-ai-workflow"
+    width="100%"
   />
 </p>
 
@@ -129,6 +130,9 @@ Docker Network 및 환경변수 검증
 RabbitMQ 실행 상태 및 인증 검증
     │
     ▼
+Redis 실행 상태 및 인증 검증
+    │
+    ▼
 변경된 서비스만 Build & Deploy
     │
     ▼
@@ -146,7 +150,7 @@ HTTPS 및 OpenAPI 검증
 
 * 마지막 성공 배포 SHA를 기준으로 변경된 서비스만 선택적으로 배포합니다.
 * 공통 모듈 변경 시 모든 애플리케이션 서비스를 배포합니다.
-* RabbitMQ는 애플리케이션과 분리된 독립 Compose로 관리합니다.
+* RabbitMQ와 Redis는 애플리케이션과 분리된 독립 Compose로 관리합니다.
 * 모든 헬스체크 및 외부 접속 검증을 통과한 경우에만 배포 성공 SHA를 기록합니다.
 
 ### Document

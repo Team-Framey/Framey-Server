@@ -1,7 +1,7 @@
 package framey.messaging.infrastructure.rabbit.publisher;
 
 import framey.messaging.application.port.out.MessagePublisher;
-import framey.messaging.application.port.out.dto.PublishResult;
+import framey.messaging.application.dto.PublishResult;
 import framey.messaging.infrastructure.rabbit.factory.RabbitEventMessageFactory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.amqp.AmqpException;

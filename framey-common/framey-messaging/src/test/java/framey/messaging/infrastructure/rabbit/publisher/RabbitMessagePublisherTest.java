@@ -1,6 +1,6 @@
 package framey.messaging.infrastructure.rabbit.publisher;
 
-import framey.messaging.application.port.out.dto.PublishResult;
+import framey.messaging.application.dto.PublishResult;
 import framey.messaging.infrastructure.rabbit.factory.RabbitEventMessageFactory;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -23,10 +23,7 @@ import static framey.messaging.infrastructure.rabbit.constant.RabbitMessagingCon
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.*;
 
 class RabbitMessagePublisherTest {
 

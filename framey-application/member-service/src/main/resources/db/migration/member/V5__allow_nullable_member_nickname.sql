@@ -1,0 +1,1 @@
+ALTER TABLE members ALTER COLUMN nickname DROP NOT NULL;

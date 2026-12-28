@@ -34,3 +34,10 @@ server:
 springdoc:
   api-docs:
     enabled: true
+
+framey:
+  auth:
+    visitor:
+      paths:
+        - /api/v1/collages
+        - /api/v1/collages/**

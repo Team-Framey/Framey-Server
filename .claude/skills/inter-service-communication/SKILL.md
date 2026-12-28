@@ -108,8 +108,8 @@ framey-application/{service}/src/main/java/framey/{domain}/
 - Application 계층은 이벤트 발행 Port에 의존한다.
 - Publisher는 해당 Port를 구현한다. Port는 `application/port/out`의 인터페이스이고, 구현체 이름은 방식을 드러낸다(예: `OutboxMemberEventPublisher`). 실제 예: member의 `MemberEventPublisher` → `OutboxMemberEventPublisher`.
 - Port의 호출 규약(트랜잭션 필요 여부, 실패 시 예외)을 Port Javadoc에 적는다. Outbox 기반 Port는 저장과 같은 쓰기 트랜잭션 안에서, 식별자가 부여된 뒤에 호출한다 — 트랜잭션이 없으면 `IllegalTransactionStateException`.
-- 호출자 오류(저장 전 호출 등 서버 결함)는 `BusinessException`이 아니라 `InternalException`으로 알린다.
-- Routing Key는 `infrastructure/event/constant`의 상수로 관리하고, Payload record는 생성자(compact constructor)에서 필수값·스키마 버전 불변식을 검증한다.
+- 호출자 오류(저장 전 호출 등 서버 결함)는 `BusinessException`이 아니라 `IllegalStateException`으로 알린다.
+- Routing Key는 `infrastructure/event/constant`의 상수(예: `MemberRoutingKeys`)로 관리하고, Payload record는 생성자(compact constructor)에서 필수값·스키마 버전 불변식을 검증한다.
 - Application Service에서 `RabbitTemplate`을 직접 사용하지 않는다.
 - 메시지 발행에 필요한 Exchange, Routing Key 등은 Infrastructure 설정에서 관리한다.
 - 발행 실패 시 처리 정책을 명확히 한다.
@@ -251,7 +251,7 @@ HTTP 통신 구현 시:
 - **즉시 발행 스레드풀**: `OutboxExecutorConfiguration`의 전용 `outboxTaskExecutor` 빈(기본 2~4 스레드, 큐 100, `AbortPolicy`, `MdcTaskDecorator`로 요청 traceId 전파)을 `OutboxAfterCommitListener`가 주입받아 사용한다(`@Async`/`@EnableAsync` 미사용, 종료 정리는 Spring 빈 라이프사이클). 풀이 가득 차 `TaskRejectedException`이 나거나 발행 중 오류가 나면 PENDING으로 남아 Relay가 재발행한다.
 - **발행 3단계(`OutboxPublisher`)**: ① 선점 — 짧은 트랜잭션에서 `FOR UPDATE SKIP LOCKED`로 잡고 새 `claimToken`을 기록하며 `nextRetryAt`을 lease(30초)만큼 미룬 뒤 커밋 ② 발행 — 트랜잭션 없이 브로커 전송 + confirm 대기(최대 5초) ③ 결과 반영 — 짧은 트랜잭션에서 **같은 `claimToken`인 행만** 잠가 PUBLISHED 또는 실패를 기록(lease가 지나 다른 인스턴스가 다시 선점했으면 반영하지 않음). confirm을 기다리는 동안 DB 락·커넥션을 잡지 않는다. 발행 도중 죽으면 lease 만료 후 Relay가 다시 발행한다(at-least-once). 트랜잭션은 `outboxTransactionTemplate`(`REQUIRES_NEW`), 스레드풀은 `outboxTaskExecutor` 빈을 쓴다 — 둘 다 `@Bean(defaultCandidate = false)`라 서비스의 기본 `TransactionOperations`·`Executor` 주입이나 Boot 기본 `transactionTemplate`/`applicationTaskExecutor` 자동 구성에 영향을 주지 않는다(member 통합 테스트가 검증). 이 빈들을 `defaultCandidate = false` 없이 노출하지 않는다.
 - 발행 실패는 예외가 아니라 `PublishResult.failed(error)`로 표현한다. Rabbit 발행은 `publisher-confirm-type: correlated` + `publisher-returns: true` + `template.mandatory: true`(발행 서비스 yaml 필수 — 빠지면 컴파일 에러 없이 모든 발행이 실패) 전제이며, 시도마다 새 UUID를 Correlation ID로 쓴 `CorrelationData`(메시지 ID는 eventId) future를 `copy().orTimeout(...)`해 confirm/return을 판정한다 (`CorrelationData.Confirm`은 `ack()`/`reason()` 사용).
-- **예외**: messaging의 오류는 모두 서버 쪽 결함이므로 `BusinessException`(400)을 쓰지 않는다 — 불변식 위반은 `IllegalStateException`, 직렬화 실패는 Jackson 예외를 그대로 전파해 500이 되게 한다.
+- **예외**: messaging의 오류는 모두 서버 쪽 결함이므로 `BusinessException`을 쓰지 않는다 — 불변식 위반은 `IllegalStateException`, 직렬화 실패는 Jackson 예외를 그대로 전파해 500이 되게 한다.
 - **`try-catch`는 꼭 필요한 곳에만 둔다**: `rabbitTemplate.send`(`AmqpException`→`PublishResult`), `OutboxPublisher`의 발행 호출(선점 후 예외가 그대로 나가면 실패 횟수가 쌓이지 않아 lease 만료마다 무한 재시도되므로 모든 예외를 실패로 기록), `OutboxRelay` 루프(한 건의 예기치 못한 예외가 배치 전체를 막지 않게 격리), `OutboxRelayScheduler.relay`·`OutboxCleanupScheduler.cleanUp`(RuntimeException을 BackgroundTraceId 범위 안에서 기록하여 traceId를 유지하고, 범위가 닫힌 후 Spring 스케줄러가 같은 예외를 중복 기록하지 않게 한다). 직렬화에는 두지 않고, 커밋 후 리스너는 `TaskRejectedException`(스레드풀 포화)을 잡아 로그만 남기고(AFTER_COMMIT 예외가 호출자에게 전파되지 않게), 실행 중 오류는 `CompletableFuture.exceptionally`로 로그만 남긴다.
 - **FAILED 알림**: 최대 재시도를 넘기면 `[OUTBOX_FAILED]` 접두어로 ERROR 로그를 남긴다 — 운영 경보는 이 로그 기준으로 건다. FAILED는 자동 재시도·삭제하지 않는다.
 - **스케줄러 토글**: `framey.messaging.outbox.scheduling.enabled`는 설정이 없어도 기본 true(`@ConditionalOnProperty(matchIfMissing = true)`)다. 명시적으로 `false`면 `@EnableScheduling`, `outboxTaskScheduler`, Relay·정리 스케줄러 빈을 모두 등록하지 않는다 (member `application-test.yaml`에서 사용, 테스트는 `relay(batchSize)`/`cleanUp(...)`을 직접 호출).

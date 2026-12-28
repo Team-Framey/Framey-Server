@@ -109,7 +109,10 @@ case "$INFRA_MODE" in
             TEST_RABBITMQ_HOST \
             TEST_RABBITMQ_PORT \
             TEST_RABBITMQ_USER \
-            TEST_RABBITMQ_PASSWORD
+            TEST_RABBITMQ_PASSWORD \
+            TEST_REDIS_HOST \
+            TEST_REDIS_PORT \
+            TEST_REDIS_PASSWORD
         do
             if [[ -z "${!name:-}" ]]; then
                 abort "외부 테스트 인프라 필수 환경변수 누락: $name"
@@ -142,6 +145,10 @@ if [[ "$INFRA_MODE" == local ]]; then
     export TEST_RABBITMQ_USER="${TEST_RABBITMQ_USER:-test}"
     export TEST_RABBITMQ_PASSWORD="${TEST_RABBITMQ_PASSWORD:-test12345}"
 
+    export TEST_REDIS_HOST="${TEST_REDIS_HOST:-127.0.0.1}"
+    export TEST_REDIS_PORT="${TEST_REDIS_PORT:-6380}"
+    export TEST_REDIS_PASSWORD="${TEST_REDIS_PASSWORD:-test12345}"
+
     EXPECTED_DB_URL="jdbc:postgresql://127.0.0.1:5434/${TEST_DB_NAME}"
 
     echo "로컬 테스트 인프라 연결 설정 확인 중..."
@@ -154,6 +161,10 @@ if [[ "$INFRA_MODE" == local ]]; then
 
     if [[ "$TEST_RABBITMQ_HOST" != 127.0.0.1 || "$TEST_RABBITMQ_PORT" != 5673 ]]; then
         abort "local 모드에서는 127.0.0.1:5673 RabbitMQ를 사용해야 합니다."
+    fi
+
+    if [[ "$TEST_REDIS_HOST" != 127.0.0.1 || "$TEST_REDIS_PORT" != 6380 ]]; then
+        abort "local 모드에서는 127.0.0.1:6380 Redis를 사용해야 합니다."
     fi
 
         echo "✅ 로컬 테스트 인프라 연결 설정 확인 완료"
@@ -174,13 +185,13 @@ if [[ "$INFRA_MODE" == local ]]; then
         || abort "Docker Compose를 사용할 수 없습니다."
 
         echo "✅ Docker 실행 환경 확인 완료"
-    echo "테스트 PostgreSQL 및 RabbitMQ 기동 중..."
+    echo "테스트 PostgreSQL, RabbitMQ 및 Redis 기동 중..."
 
     if ! docker compose -f "$COMPOSE_FILE" \
-        up -d --wait --wait-timeout 120 postgres rabbitmq </dev/null; then
+        up -d --wait --wait-timeout 120 postgres rabbitmq redis </dev/null; then
 
         docker compose -f "$COMPOSE_FILE" ps || true
-        docker compose -f "$COMPOSE_FILE" logs --tail=50 postgres rabbitmq || true
+        docker compose -f "$COMPOSE_FILE" logs --tail=50 postgres rabbitmq redis || true
 
         abort "테스트 인프라 기동 실패 — Push 중단"
     fi
@@ -209,6 +220,13 @@ if [[ "$INFRA_MODE" == local ]]; then
         || abort "RabbitMQ 인증 실패 — 테스트 Volume 설정을 확인해주세요."
 
         echo "✅ RabbitMQ 인증 확인 완료"
+    echo "Redis 인증 확인 중..."
+
+    docker compose -f "$COMPOSE_FILE" exec -T redis \
+        sh -c 'redis-cli ping | grep -q PONG' </dev/null \
+        || abort "Redis 인증 실패 — 테스트 Volume 설정을 확인해주세요."
+
+        echo "✅ Redis 인증 확인 완료"
         echo "✅ 로컬 테스트 인프라 준비 완료"
 else
     echo "외부 테스트 인프라 사용 — 로컬 인프라 기동 생략"

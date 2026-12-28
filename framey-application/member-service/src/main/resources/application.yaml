@@ -37,7 +37,6 @@ spring:
 # 공통 메시징 모듈 설정
 framey:
   messaging:
-
     # RabbitMQ 발행 확인
     rabbit:
       confirm-timeout: 5s

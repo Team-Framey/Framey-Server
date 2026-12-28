@@ -34,3 +34,14 @@ management:
       show-components: never
       probes:
         enabled: true
+
+framey:
+  auth:
+    internal:
+      secret: ${DEV_INTERNAL_API_SECRET}
+    jwt:
+      public-key: ${DEV_JWT_PUBLIC_KEY}
+    session-check:
+      base-url: http://member-dev:8081
+      allow-insecure-http: true
+      allowed-insecure-hosts: [member-dev]

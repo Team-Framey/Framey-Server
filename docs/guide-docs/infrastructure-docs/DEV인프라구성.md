@@ -1,7 +1,8 @@
 # DEV 인프라·CI·배포 운영
 
-> 작성일: 2026.12.20
+> 작성일: 2026.12.20 <br>
 > 작성자: [@young0311](https://github.com/young0311) <br>
+> 현행화: 2026.12.27 — Redis·인증 설정 반영
 
 `dev` 브랜치에 코드가 Push되면(PR 병합 포함) GitHub Actions가 CI를 다시 확인한 뒤 DEV 서버(AWS EC2 한 대)에 자동 배포한다. 변경 경로를 분석해 필요한 서비스만 다시 빌드·교체한다.
 
@@ -30,16 +31,21 @@
 
 ## 2. DEV 인프라 구성
 
-Compose 프로젝트는 둘이며 외부 Docker 네트워크 `framey-dev`를 공유한다(없으면 배포 스크립트가 생성).
+Compose 프로젝트는 셋이며 외부 Docker 네트워크 `framey-dev`를 공유한다(없으면 배포 스크립트가 생성).
 
 | 프로젝트 | 구성 | 비고 |
 | --- | --- | --- |
 | `framey-dev` | Member 8081, Collage 8082, Archive 8083, Swagger UI 8080, Nginx 80/443 | 외부 진입점은 Nginx뿐 |
 | `framey-dev-rabbitmq` | RabbitMQ (AMQP 5672 내부 전용, 관리 UI `127.0.0.1:15672`) | 앱과 독립 배포 |
+| `framey-dev-redis` | Redis 7 (6379 내부 전용, 호스트 포트 없음, AOF, `noeviction`) | 앱과 독립 배포. 현재 Redis를 사용하는 서비스는 없다 |
 
 - PostgreSQL은 Compose 밖에 있으며 `DEV_DB_*`로 접속한다. 서비스는 Nginx → 앱(HTTP), 앱 → RabbitMQ(AMQP)로만 연결된다.
 - 이미지는 EC2에서 직접 빌드한다(레지스트리 없음). Dockerfile은 JDK 빌드 → JRE 런타임 멀티스테이지이며 태그는 배포 SHA다. 외부 베이스 이미지는 digest로 고정한다.
-- 환경변수는 Actions가 SSH 세션으로 넘기고 배포 스크립트의 셸에서 Compose `${...}`로 주입한다. 서버의 별도 env 파일은 읽지 않는다. 키는 `DEV_DB_*`, `DEV_RABBITMQ_*`, `DEV_HTTP_USER/PASSWORD`이다.
+- 환경변수는 Actions가 SSH 세션으로 넘기고 배포 스크립트의 셸에서 Compose `${...}`로 주입한다. 서버의 별도 env 파일은 읽지 않는다. 키는 `DEV_DB_*`, `DEV_RABBITMQ_*`, `DEV_REDIS_PASSWORD`, `DEV_INTERNAL_API_SECRET`, `DEV_JWT_PUBLIC_KEY`, `DEV_JWT_PRIVATE_KEY`, `DEV_HTTP_USER/PASSWORD`이다.
+- collage·archive는 member의 내부 API로 세션을 확인하지만 member에 해당 API가 아직 없어, 인증이 필요한 요청은 현재 처리되지 않는다. 앱 Health 검증은 이를 확인하지 않는다.
+- **세션 확인의 평문 HTTP는 DEV에 한해 정책 예외로 관리한다**: collage·archive는 member 내부 API(`http://member-dev:8081`)에 TLS 없이 `X-Internal-Secret`과 비회원 Bearer 토큰을 보낸다. 이 구간은 EC2 한 대의 `framey-dev` 네트워크 안에 있고 Nginx가 `/internal/*`을 외부에 연결하지 않아 예외로 둔다. 같은 네트워크의 컨테이너가 장악되거나 호스트 권한을 빼앗기면 노출될 수 있다.
+  - 평문 HTTP는 `framey.auth.session-check.allow-insecure-http: true`(기본값 `false`)와 `allowed-insecure-hosts`에 호스트가 명시된 경우에만 허용된다. DEV는 `allowed-insecure-hosts: [member-dev]`로 대상을 제한한다.
+  - `prod` 프로필에서 `allow-insecure-http`를 설정하거나 HTTPS가 아닌 base-url을 쓰면 애플리케이션 시작이 실패한다. 운영 환경이나 호스트를 넘는 구성에는 HTTPS 같은 암호화 채널을 먼저 정한다.
 - DEV Profile: Swagger UI 비활성(통합 Swagger 사용), Actuator `health,info`, `ddl-auto: validate`, Flyway 사용. 앱 컨테이너는 UID 10001, `cap_drop=ALL`, `no-new-privileges`, 메모리 768MB 기본이다(`DEV_APP_MEMORY_LIMIT`, `DEV_APP_CPUS`).
 - 마이그레이션: Entity 변경 시 같은 PR에 새 `V{n}` 파일을 추가하고, 병합된 파일은 수정하지 않으며, DEV DB에 수동 DDL을 적용하지 않는다. 누락하면 기동 후 Health 실패로 배포가 중단된다.
 
@@ -49,7 +55,7 @@ Compose 프로젝트는 둘이며 외부 Docker 네트워크 `framey-dev`를 공
 
 | Job | 내용 |
 | --- | --- |
-| `build` | Checkstyle, JUnit, ArchUnit, JaCoCo, SonarCloud Quality Gate (PostgreSQL·RabbitMQ 서비스 컨테이너) |
+| `build` | Checkstyle, JUnit, ArchUnit, JaCoCo, SonarCloud Quality Gate (PostgreSQL·RabbitMQ·Redis 서비스 컨테이너) |
 | `docker-build` | 3개 서비스를 DEV와 같은 Dockerfile·`.dockerignore`로 `docker build` (`out/` 제외 규칙이 소스를 빼먹는 문제를 잡는다) |
 | `infrastructure` | `framey-infrastructure/tests` 회귀 테스트와 셸 문법 검사 |
 
@@ -81,7 +87,7 @@ Compose 프로젝트는 둘이며 외부 Docker 네트워크 `framey-dev`를 공
 
 - CI가 실패하면 `deploy`는 배포 step을 건너뛰고 알림을 보낸 뒤 실패로 끝난다. 알림 step은 `continue-on-error`라 알림 실패가 배포 결과를 바꾸지 않는다.
 - `concurrency: dev-deploy`(진행 중 배포는 취소하지 않음), job 60분 제한. `.claude/reports/**`만 바뀐 Push는 배포를 트리거하지 않는다.
-- 필요한 설정: Secrets `DEV_EC2_HOST/USER/SSH_KEY/SSH_FINGERPRINT`, `DEV_DB_*`, `DEV_RABBITMQ_USER/PASSWORD`, `DEV_HTTP_USER/PASSWORD`, `DISCORD_DEPLOY_WEBHOOK_URL`(없으면 외부 전송만 생략), Variables `DEV_RABBITMQ_HOST/PORT`.
+- 필요한 설정: Secrets `DEV_EC2_HOST/USER/SSH_KEY/SSH_FINGERPRINT`, `DEV_DB_*`, `DEV_RABBITMQ_USER/PASSWORD`, `DEV_REDIS_PASSWORD`, `DEV_INTERNAL_API_SECRET`, `DEV_JWT_PUBLIC_KEY/PRIVATE_KEY`, `DEV_HTTP_USER/PASSWORD`, `DISCORD_DEPLOY_WEBHOOK_URL`(없으면 외부 전송만 생략), Variables `DEV_RABBITMQ_HOST/PORT`.
 
 ### 4-2 서버 실행 구조
 
@@ -106,26 +112,27 @@ Compose 프로젝트는 둘이며 외부 Docker 네트워크 `framey-dev`를 공
 | `framey-common/*`, `framey-monitoring/*`, 루트 `build.gradle`·`settings.gradle`·`gradle.properties`·`gradle/*`·`gradlew*`·`.dockerignore` | Member, Collage, Archive |
 | `framey-infrastructure/swagger-dev/*` / `nginx/*` | Swagger / Nginx |
 | `framey-infrastructure/docker/dev/docker-compose-rabbitmq.yml` | RabbitMQ만 (`docker/dev/*`보다 먼저 매칭) |
+| `framey-infrastructure/docker/dev/docker-compose-redis.yml` | Redis만 (`docker/dev/*`보다 먼저 매칭) |
 | `framey-infrastructure/docker/dev/*`, `.github/workflows/cd-dev.yml` | 앱 3개 + Swagger + Nginx |
 | `.github/*`, `.claude/*`, `docs/**`, `*.md`, `.githooks/*`, `docker/local/*`, `scripts/*`, `systemd/*`, `tests/*` 등 | 없음 (이미지에 영향 없음, 필요하면 `FORCE_FULL=true`) |
-| 어떤 규칙에도 없는 파일 | 경고만 출력하고 배포 대상 아님 → 새 디렉터리를 추가하면 규칙도 함께 추가 |
+| 어떤 규칙에도 없는 파일 | 경고 후 전체 배포 → 새 디렉터리를 추가하면 규칙도 함께 추가 |
 
-- 전체 배포(앱 3개 + Swagger + Nginx + RabbitMQ): `FORCE_FULL=true`, 성공 SHA 유실, 비선형 이력, 롤백 pending 마커가 있을 때.
+- 전체 배포(앱 3개 + Swagger + Nginx + RabbitMQ + Redis): `FORCE_FULL=true`, 성공 SHA 유실, 비선형 이력, dirty 표식이나 롤백 pending 마커가 있을 때.
 - 서비스는 기본 순차 빌드(`DEV_BUILD_PARALLELISM=1`)로 Gradle 메모리 피크를 낮추고, `docker compose up -d --no-build --no-deps`로 선택한 서비스만 교체한다. Blue/Green은 없어 교체 중 해당 서비스 요청이 잠시 끊길 수 있다.
 
 ### 4-4 실행 순서와 검증
 
-1. `framey-dev` 네트워크 확인, Compose 설정과 필수 환경변수 검증(RabbitMQ 4개, 앱 배포 시 DB 3개), 인증 파일(`/etc/framey/dev.htpasswd`) 확인
+1. `framey-dev` 네트워크 확인, Compose 설정과 필수 환경변수 검증(RabbitMQ 4개, `DEV_REDIS_PASSWORD`, 앱 배포 시 DB 3개와 `DEV_INTERNAL_API_SECRET`·`DEV_JWT_PUBLIC_KEY`·`DEV_JWT_PRIVATE_KEY`), 인증 파일(`/etc/framey/dev.htpasswd`) 확인
 2. 롤백 스냅샷 생성
-3. RabbitMQ 기동·`healthy` 확인·계정 검증(`rabbitmqctl authenticate_user`) — 앱이 뜨기 전에 매번 실행
+3. RabbitMQ 기동·`healthy` 확인·계정 검증(`rabbitmqctl authenticate_user`), 이어서 Redis 기동·`healthy` 확인·인증 검증 — 앱이 뜨기 전에 매번 실행
 4. 앱·Swagger 빌드와 교체 → 앱 `/actuator/health` 최상위 `"UP"` 폴링
 5. Nginx 변경 시 임시 컨테이너에서 `nginx -t` 통과 후 `--force-recreate`(단일 파일 bind mount는 checkout으로 inode가 바뀌면 이전 설정을 계속 볼 수 있음), 이후 `nginx -t` + reload
 6. Nginx `/health`, Swagger, 외부 HTTPS(`https://dev-swagger.framey.kr/`), 인증 없는 요청 401, OpenAPI 구조, `X-Trace-Id` 전달과 access log 기록, member 런타임 설정(Outbox) 검증
-7. RabbitMQ만 바뀐 배포는 교체하지 않은 앱의 Health를 추가 확인
+7. RabbitMQ가 바뀐 배포는 교체하지 않은 앱의 Health를, Redis가 바뀐 배포는 교체하지 않은 member의 Health를 추가 확인
 8. 모두 통과하면 성공 SHA 기록, 오래된 스냅샷·로그·미사용 Docker 리소스 정리 (정리 실패는 배포 결과에 영향 없음)
 
-- Compose `healthcheck`: 앱 `/actuator/health`, Swagger `:8080/`, Nginx `/health`, RabbitMQ `check_running`. Health·OpenAPI 검증은 기동과 접근 가능 여부만 보며 기능 정상 동작을 보장하지 않는다.
-- Nginx: HTTPS 서버 전체(Swagger, `/api-docs/*`, `/api/v1/*`)에 Basic Auth, `/health`와 HTTP ACME 경로는 인증 없음, `server_tokens off`. `X-Trace-Id`는 `^[A-Za-z0-9_-]{1,64}$`만 이어받고 아니면 `$request_id`를 쓰며 응답 헤더는 Nginx가 한 번만 내려준다. 설정 파일은 `default.conf`(HTTPS)와 `bootstrap.conf`(인증서 없는 초기 환경용 HTTP 전용).
+- Compose `healthcheck`: 앱 `/actuator/health`, Swagger `:8080/`, Nginx `/health`, RabbitMQ `check_running`, Redis `redis-cli ping`. Health·OpenAPI 검증은 기동과 접근 가능 여부만 보며 기능 정상 동작을 보장하지 않는다.
+- Nginx: Swagger UI와 `/api-docs/*`에 Basic Auth, `/api/v1/{collages,archives}`는 Bearer 토큰을 받기 위해 Basic Auth 없이 앱 인증만 적용, `/api/v1/members`는 member-service에 앱 인증이 생길 때까지 Basic Auth 유지(인증을 구현하면 `auth_basic off`와 `test_release_hardening.py`를 함께 바꾼다), `/health`와 HTTP ACME 경로는 인증 없음, `server_tokens off`. `X-Trace-Id`는 `^[A-Za-z0-9_-]{1,64}$`만 이어받고 아니면 `$request_id`를 쓰며 응답 헤더는 Nginx가 한 번만 내려준다. 설정 파일은 `default.conf`(HTTPS)와 `bootstrap.conf`(인증서 없는 초기 환경용 HTTP 전용).
 - 인증서: 호스트 certbot + systemd timer(하루 2회, deploy-hook으로 nginx reload). 서버 최초 설정: `sudo cp framey-infrastructure/systemd/framey-certbot-renew.{service,timer} /etc/systemd/system/` 후 `sudo systemctl daemon-reload && sudo systemctl enable --now framey-certbot-renew.timer`.
 - 통합 Swagger: `swagger-dev/swagger-config.json`의 `urls`가 Nginx `/api-docs/{member,collage,archive}`(→ 각 서비스 `/v3/api-docs`)를 가리킨다. 서비스를 추가·변경하면 `urls`, Nginx 라우팅, 이름·포트, OpenAPI `servers` URL을 함께 맞춘다.
 
@@ -160,7 +167,8 @@ Compose 프로젝트는 둘이며 외부 Docker 네트워크 `framey-dev`를 공
   - Dispatcher가 Checkout 전에 확보한 이전 Compose·Nginx 설정을 쓴다. **마지막 성공 SHA가 현재 HEAD일 때만** 확보하며(`PREVIOUS_DEPLOYMENT_SHA`가 BASE와 일치), 아니면 스냅샷을 만들지 않고 경고 후 넘어간다. 5개 서비스가 모두 담긴 완전한 스냅샷만 롤백에 쓴다.
 - **수동 롤백**(EC2): `ROLLBACK_SCHEMA_COMPATIBLE=true bash framey-infrastructure/scripts/rollback/rollback-dev.sh /home/ec2-user/Framey-Server/.git/framey-dev-rollbacks/<snapshot-id>`. 이미지 태그·ID를 먼저 검증하고 `--no-build --pull never`로 복원하며 성공 SHA는 바꾸지 않는다. 시작 시 pending 마커를 남겨 다음 배포를 전체 배포로 만든다.
 - **자동 롤백은 기본 OFF**다. DB 호환성을 검토한 배포에만 `AUTO_ROLLBACK=true`와 `ROLLBACK_SCHEMA_COMPATIBLE=true`를 함께 지정한다. 복구해도 Actions 결과는 실패로 남는다.
-- **복원하지 않는 것**: RabbitMQ(이미지·계정·볼륨·메시지)와 DB 스키마. 롤백은 RabbitMQ가 healthy일 때만 진행하고, 적용된 마이그레이션은 되돌리지 않으므로 비호환 마이그레이션은 forward fix가 원칙이다. 인증 적용 전 스냅샷으로 롤백하면 이전 Nginx에 인증이 없어 접근 제한 검증이 실패할 수 있다.
+- **시크릿 주의**: 스냅샷은 당시 환경변수를 그대로 보관한다. JWT 키나 `DEV_INTERNAL_API_SECRET`을 교체한 뒤 그 전 스냅샷으로 롤백하면 이전 값이 다시 적용되므로, 교체 사유가 유출이라면 그 스냅샷을 쓰지 않는다.
+- **복원하지 않는 것**: RabbitMQ(이미지·계정·볼륨·메시지), Redis(이미지·볼륨·데이터)와 DB 스키마. 롤백은 RabbitMQ가 healthy일 때만 진행하고, 적용된 마이그레이션은 되돌리지 않으므로 비호환 마이그레이션은 forward fix가 원칙이다. 인증 적용 전 스냅샷으로 롤백하면 이전 Nginx에 인증이 없어 접근 제한 검증이 실패할 수 있다.
 
 ### 보존 정책
 
@@ -202,7 +210,7 @@ Compose 프로젝트는 둘이며 외부 Docker 네트워크 `framey-dev`를 공
 ## 9. 로컬 테스트와 Hooks
 
 - Gradle `Test` 태스크는 외부 `TEST_*` env를 우선하고 없으면 로컬 기본값(DB `localhost:5434/framey_test`, RabbitMQ `localhost:5673`, 계정 `test`/`test12345`)을 주입한다. IDE에서 Gradle을 거치지 않고 실행하면 같은 env를 실행 구성에 넣는다. 테스트 전용 값을 DEV 자격증명으로 재사용하지 않는다.
-- pre-commit은 staged Java가 속한 모듈의 Checkstyle만 실행한다. pre-push는 로컬 테스트 DB·RabbitMQ를 `--wait`로 기동하고(`TEST_INFRA_MODE=external`이면 TEST 접속값 전체 필요), 작업 트리가 깨끗하고 push 대상이 HEAD일 때만 진행한다. `dev`/`main`은 `clean check`, 그 외 브랜치는 `check`다.
+- pre-commit은 staged Java가 속한 모듈의 Checkstyle만 실행한다. pre-push는 로컬 테스트 DB·RabbitMQ·Redis(`localhost:6380`)를 `--wait`로 기동하고(`TEST_INFRA_MODE=external`이면 TEST 접속값 전체 필요), 작업 트리가 깨끗하고 push 대상이 HEAD일 때만 진행한다. `dev`/`main`은 `clean check`, 그 외 브랜치는 `check`다.
 - 인프라 회귀 테스트: `python3 -B -m unittest discover -s framey-infrastructure/tests -p 'test_*.py'`. Compound 테스트는 PyYAML이 필요해 없으면 건너뛰며 CI(ubuntu)에서는 실행된다.
 - `framey-env/{local,test,dev}.env.example`만 추적하고 실제 env 파일은 제외한다. 예시에 실제 비밀번호·주소·Webhook·키를 넣지 않는다.
 
@@ -226,7 +234,8 @@ GitHub Actions annotation(`::error::`, `::warning::`)은 줄 맨 앞에서 시�
 
 | 증상 | 확인 사항 |
 | --- | --- |
-| 환경변수 검증 단계에서 중단 | Secrets/Variables의 `DEV_DB_*`, `DEV_RABBITMQ_*`, `DEV_HTTP_*` 등록 여부 |
+| 환경변수 검증 단계에서 중단 | Secrets/Variables의 `DEV_DB_*`, `DEV_RABBITMQ_*`, `DEV_REDIS_PASSWORD`, `DEV_INTERNAL_API_SECRET`, `DEV_JWT_*`, `DEV_HTTP_*` 등록 여부 |
+| Redis 인증 검증 실패 | 실행 중인 컨테이너의 비밀번호와 `DEV_REDIS_PASSWORD` 불일치 |
 | 앱 기동 후 Health 실패 | 해당 서비스 로그, Flyway `V{n}` 누락 또는 `validate` 실패 |
 | RabbitMQ 계정 검증 실패 | 볼륨의 기존 계정과 `DEV_RABBITMQ_USER/PASSWORD` 불일치 → 5절 절차 |
 | Nginx 변경 후 중단 | `nginx -t` 실패 → `default.conf` 문법, 인증서·htpasswd 경로 |

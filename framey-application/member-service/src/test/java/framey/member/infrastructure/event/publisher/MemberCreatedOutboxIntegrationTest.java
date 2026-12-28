@@ -1,38 +1,34 @@
 package framey.member.infrastructure.event.publisher;
 
-import framey.member.application.port.out.MemberEventPublisher;
-import framey.member.domain.model.Member;
-import framey.messaging.domain.constant.OutboxStatus;
-import framey.messaging.domain.model.OutboxEvent;
-import framey.messaging.infrastructure.persistence.OutboxEventJpaRepository;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
-import org.springframework.amqp.core.AmqpAdmin;
-import org.springframework.amqp.core.Binding;
-import org.springframework.amqp.core.Message;
-import org.springframework.amqp.core.Queue;
-import org.springframework.amqp.core.QueueBuilder;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.transaction.IllegalTransactionStateException;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import java.time.Duration;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.awaitility.Awaitility.await;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.amqp.core.*;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import framey.member.domain.model.account.Member;
+import framey.member.application.port.out.event.MemberEventPublisher;
+import framey.messaging.domain.constant.OutboxStatus;
+import framey.messaging.domain.model.OutboxEvent;
+import framey.messaging.infrastructure.persistence.OutboxEventJpaRepository;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -109,9 +105,7 @@ class MemberCreatedOutboxIntegrationTest {
 
         assertThat(received).isNotNull();
 
-        final UUID eventId = UUID.fromString(
-                received.getMessageProperties().getMessageId()
-        );
+        final UUID eventId = UUID.fromString(received.getMessageProperties().getMessageId());
 
         final OutboxEvent event = jpaRepository.findByEventId(eventId)
                 .orElseThrow();
@@ -169,13 +163,6 @@ class MemberCreatedOutboxIntegrationTest {
     }
 
     private Member createMember(final Long memberId) {
-        final Member member = Member.of(
-                UUID.randomUUID().toString(),
-                null
-        );
-
-        ReflectionTestUtils.setField(member, "memberId", memberId);
-
-        return member;
+        return Member.create(memberId, null, null, false, null);
     }
 }
