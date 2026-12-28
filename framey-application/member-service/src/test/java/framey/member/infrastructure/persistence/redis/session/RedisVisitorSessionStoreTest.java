@@ -11,12 +11,15 @@ import org.springframework.core.retry.RetryTemplate;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.data.redis.core.script.RedisScript;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -41,7 +44,8 @@ class RedisVisitorSessionStoreTest {
     @DisplayName("일시적인 연결 실패는 재시도해서 결과를 돌려준다")
     void retriesTransientFailure() {
         final UUID visitorId = UUID.randomUUID();
-        when(values.getAndExpire(KEY, TTL))
+        when(redisTemplate.execute(org.mockito.ArgumentMatchers.<RedisScript<String>>any(),
+                eq(List.of(KEY)), eq(Long.toString(TTL.toMillis()))))
                 .thenThrow(new RedisConnectionFailureException("down"))
                 .thenReturn(visitorId.toString());
 
@@ -54,7 +58,8 @@ class RedisVisitorSessionStoreTest {
         final RedisConnectionFailureException outage = new RedisConnectionFailureException("down");
         final UUID visitorId = UUID.randomUUID();
         when(values.get(KEY)).thenThrow(outage);
-        when(values.getAndExpire(KEY, TTL)).thenThrow(outage);
+        when(redisTemplate.execute(org.mockito.ArgumentMatchers.<RedisScript<String>>any(),
+                eq(List.of(KEY)), eq(Long.toString(TTL.toMillis())))).thenThrow(outage);
         doThrow(outage).when(values).set(KEY, visitorId.toString(), TTL);
 
         assertUnavailable(() -> store.checkSessionState("hash"));
@@ -90,7 +95,8 @@ class RedisVisitorSessionStoreTest {
     @Test
     @DisplayName("만료된 세션을 인증하면 빈 결과를 반환한다")
     void returnsEmptyWhenSessionExpired() {
-        when(values.getAndExpire(KEY, TTL)).thenReturn(null);
+        when(redisTemplate.execute(org.mockito.ArgumentMatchers.<RedisScript<String>>any(),
+                eq(List.of(KEY)), eq(Long.toString(TTL.toMillis())))).thenReturn(null);
 
         assertThat(store.findAndExtend("hash", TTL)).isEmpty();
     }
@@ -106,7 +112,8 @@ class RedisVisitorSessionStoreTest {
     @Test
     @DisplayName("세션 인증 중 손상된 식별자가 조회되면 서비스 이용 불가로 처리한다")
     void rejectsCorruptedVisitorIdWhenAuthenticating() {
-        when(values.getAndExpire(KEY, TTL)).thenReturn("broken");
+        when(redisTemplate.execute(org.mockito.ArgumentMatchers.<RedisScript<String>>any(),
+                eq(List.of(KEY)), eq(Long.toString(TTL.toMillis())))).thenReturn("broken");
 
         assertUnavailable(() -> store.findAndExtend("hash", TTL));
     }

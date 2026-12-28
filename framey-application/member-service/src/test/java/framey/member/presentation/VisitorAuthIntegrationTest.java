@@ -9,6 +9,8 @@ import jakarta.servlet.Filter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -161,6 +163,47 @@ class VisitorAuthIntegrationTest {
                 .andExpect(jsonPath(issuePath + "['200']").exists())
                 .andExpect(jsonPath(issuePath + "['429']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/visitor/internal/verify']").doesNotExist());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "broken", "1-1-1-1-1", "00000000-0000-0000-0000-00000000000g",
+            "000000000000-0000-0000-00000000", "00000000-0000-0000-0000-000000000000\n"
+    })
+    void preservesCorruptedSessionExpiration(final String value) throws Exception {
+        final String token = issueToken();
+        final String sessionKey = key(token);
+        redisTemplate.opsForValue().set(sessionKey, value, Duration.ofMinutes(1));
+        final Long expiration = redisTemplate.getExpire(sessionKey, TimeUnit.MILLISECONDS);
+
+        try {
+            for (int attempt = 0; attempt < 2; attempt++) {
+                mockMvc.perform(post("/api/v1/visitor/internal/verify")
+                                .header("X-Internal-Secret", internalSecret)
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                        .andExpect(status().isServiceUnavailable());
+                assertThat(redisTemplate.getExpire(sessionKey, TimeUnit.MILLISECONDS))
+                        .isPositive().isLessThanOrEqualTo(expiration);
+                assertThat(redisTemplate.opsForValue().get(sessionKey)).isEqualTo(value);
+            }
+        } finally {
+            redisTemplate.delete(sessionKey);
+        }
+    }
+
+    @Test
+    void extendsUppercaseVisitorId() throws Exception {
+        final String token = issueToken();
+        final UUID visitorId = UUID.fromString("abcdefab-cdef-abcd-efab-cdefabcdefab");
+        redisTemplate.opsForValue().set(key(token), "ABCDEFAB-CDEF-ABCD-EFAB-CDEFABCDEFAB", Duration.ofMinutes(1));
+
+        try {
+            assertThat(remoteValidator(internalSecret).authenticate(token).map(visitor -> visitor.visitorId()))
+                    .contains(visitorId);
+            assertThat(timeToLive(token)).isBetween(1790L, 1800L);
+        } finally {
+            redisTemplate.delete(key(token));
+        }
     }
 
     private String issueToken() throws Exception {

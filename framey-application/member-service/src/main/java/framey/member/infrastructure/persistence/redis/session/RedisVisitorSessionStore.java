@@ -7,9 +7,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.retry.*;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Repository;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -18,6 +20,19 @@ import java.util.UUID;
 public class RedisVisitorSessionStore implements VisitorSessionStore {
 
     private static final String KEY_PREFIX = "auth:visitor:";
+    private static final DefaultRedisScript<String> FIND_AND_EXTEND = new DefaultRedisScript<>("""
+            local value = redis.call('GET', KEYS[1])
+            if not value then
+                return nil
+            end
+            local pattern = '^' .. string.rep('%x', 8) .. '%-' .. string.rep('%x', 4)
+                .. '%-' .. string.rep('%x', 4) .. '%-' .. string.rep('%x', 4)
+                .. '%-' .. string.rep('%x', 12) .. '$'
+            if not string.match(value, pattern) then
+                return value
+            end
+            return redis.call('GETEX', KEYS[1], 'PX', ARGV[1])
+            """, String.class);
 
     private final StringRedisTemplate redisTemplate;
     private final RetryTemplate retryTemplate;
@@ -58,8 +73,8 @@ public class RedisVisitorSessionStore implements VisitorSessionStore {
     @Override
     public Optional<UUID> findAndExtend(final String tokenHash, final Duration timeToLive) {
         final String key = sessionKey(tokenHash);
-        final String value = executeWithRetry("GETEX",
-                () -> redisTemplate.opsForValue().getAndExpire(key, timeToLive));
+        final String value = executeWithRetry("EVAL",
+                () -> redisTemplate.execute(FIND_AND_EXTEND, List.of(key), Long.toString(timeToLive.toMillis())));
 
         return parseVisitorId(value);
     }
