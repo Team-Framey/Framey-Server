@@ -13,6 +13,12 @@ spring:
     username: ${TEST_RABBITMQ_USER}
     password: ${TEST_RABBITMQ_PASSWORD}
 
+  data:
+    redis:
+      host: ${TEST_REDIS_HOST}
+      port: ${TEST_REDIS_PORT}
+      password: ${TEST_REDIS_PASSWORD}
+
   jpa:
     show-sql: true
     properties:
@@ -21,6 +27,11 @@ spring:
 
 # 테스트 중 Outbox 스케줄러 자동 실행 방지
 framey:
+  auth:
+    internal:
+      secret: ${TEST_INTERNAL_API_SECRET}
+    jwt:
+      public-key: ${TEST_JWT_PUBLIC_KEY}
   messaging:
     outbox:
       scheduling:

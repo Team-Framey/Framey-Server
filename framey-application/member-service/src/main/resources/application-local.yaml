@@ -8,10 +8,16 @@ spring:
 
   # 로컬 RabbitMQ 연결
   rabbitmq:
-    host: ${LOCAL_RABBITMQ_HOST:localhost}
-    port: ${LOCAL_RABBITMQ_PORT:5672}
+    host: ${LOCAL_RABBITMQ_HOST}
+    port: ${LOCAL_RABBITMQ_PORT}
     username: ${LOCAL_RABBITMQ_USER}
     password: ${LOCAL_RABBITMQ_PASSWORD}
+
+  data:
+    redis:
+      host: ${LOCAL_REDIS_HOST}
+      port: ${LOCAL_REDIS_PORT}
+      password: ${LOCAL_REDIS_PASSWORD}
 
   # SQL 출력 및 가독성 설정
   jpa:
@@ -24,3 +30,10 @@ spring:
 springdoc:
   swagger-ui:
     enabled: true
+
+framey:
+  auth:
+    internal:
+      secret: ${LOCAL_INTERNAL_API_SECRET}
+    jwt:
+      public-key: ${LOCAL_JWT_PUBLIC_KEY}
