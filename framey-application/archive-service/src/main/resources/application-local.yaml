@@ -33,3 +33,5 @@ framey:
       public-key: ${LOCAL_JWT_PUBLIC_KEY}
     session-check:
       base-url: http://localhost:8081
+      allow-insecure-http: true
+      allowed-insecure-hosts: [localhost]

@@ -43,3 +43,5 @@ framey:
       public-key: ${DEV_JWT_PUBLIC_KEY}
     session-check:
       base-url: http://member-dev:8081
+      allow-insecure-http: true
+      allowed-insecure-hosts: [member-dev]
