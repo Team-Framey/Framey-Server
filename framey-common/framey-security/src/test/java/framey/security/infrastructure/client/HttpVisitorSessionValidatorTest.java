@@ -20,8 +20,8 @@ import framey.web.exception.CommonErrorCode;
 
 class HttpVisitorSessionValidatorTest {
 
-    private static final String STATUS_URL = "http://member/internal/v1/visitor-session";
-    private static final String VERIFY_URL = "http://member/internal/v1/visitor-sessions/verify";
+    private static final String STATUS_URL = "http://member/api/v1/visitor/internal/session/status";
+    private static final String VERIFY_URL = "http://member/api/v1/visitor/internal/verify";
 
     private final RestClient.Builder builder = RestClient.builder().baseUrl("http://member");
     private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
@@ -71,6 +71,6 @@ class HttpVisitorSessionValidatorTest {
     }
 
     private String body(final String data) {
-        return "{\"code\":\"SC-001\",\"message\":\"ok\",\"data\":" + data + "}";
+        return "{\"data\":" + data + "}";
     }
 }
