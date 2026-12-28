@@ -66,7 +66,7 @@ services:
     environment:
       REDISCLI_AUTH: ${TEST_REDIS_PASSWORD}
 
-    command: [ "sh", "-c", "exec redis-server --requirepass \"$$REDISCLI_AUTH\" --appendonly yes" ]
+    command: [ "sh", "-c", ": \"$${REDISCLI_AUTH:?TEST_REDIS_PASSWORD must not be empty}\"; exec redis-server --requirepass \"$$REDISCLI_AUTH\" --appendonly yes" ]
 
     volumes:
       - framey-test-redis-data:/data
