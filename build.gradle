@@ -1,3 +1,5 @@
+import java.security.KeyPairGenerator
+
 plugins {
 	id 'jacoco-report-aggregation'
 	id 'org.springframework.boot' version '4.1.0' apply false
@@ -5,12 +7,43 @@ plugins {
 	id 'org.sonarqube' version '7.6.0.18749'
 }
 
-dependencyManagement {
-    imports {
-        mavenBom org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES
-    }
+// 공통 버전
+def javaVersion = 21
+def checkstyleVersion = '10.26.1'
+def archUnitVersion = '1.5.1'
+
+// Checkstyle 설정 경로
+def checkstyleDirectory = rootProject.layout.projectDirectory.dir('framey-common/checkstyle')
+
+// 통합 테스트 커버리지 보고서 경로
+def coverageReport = rootProject.layout.buildDirectory.file(
+	'reports/jacoco/testCodeCoverageReport/testCodeCoverageReport.xml'
+)
+
+// 테스트 환경 기본값
+def testEnvironmentDefaults = [
+	TEST_DB_URL             : 'jdbc:postgresql://localhost:5434/framey_test',
+	TEST_DB_USER            : 'test',
+	TEST_DB_PASSWORD        : 'test12345',
+
+	TEST_RABBITMQ_HOST      : 'localhost',
+	TEST_RABBITMQ_PORT      : '5673',
+	TEST_RABBITMQ_USER      : 'test',
+	TEST_RABBITMQ_PASSWORD  : 'test12345',
+
+	TEST_REDIS_HOST         : 'localhost',
+	TEST_REDIS_PORT         : '6380',
+	TEST_REDIS_PASSWORD     : 'test12345',
+
+	TEST_INTERNAL_API_SECRET: 'test-internal-only'
+]
+
+// 외부 환경변수를 우선 적용
+def testEnvironment = testEnvironmentDefaults.collectEntries { key, defaultValue ->
+	[(key): System.getenv(key) ?: defaultValue]
 }
 
+// 전체 프로젝트 공통 설정
 allprojects {
 	group = 'com.framey'
 	version = '0.0.1-SNAPSHOT'
@@ -18,90 +51,133 @@ allprojects {
 	repositories {
 		mavenCentral()
 	}
-}
 
-tasks.register('installGitHooks') {
-	group = 'git hooks'
-	description = 'git core.hooksPath 를 .githooks 로 설정한다 (.git 이 없으면 건너뜀)'
-
-	def gitDir = layout.projectDirectory.dir('.git').asFile
-	def rootDir = layout.projectDirectory.asFile
-	def hooksDir = layout.projectDirectory.dir('.githooks').asFile
-
-	onlyIf { gitDir.exists() && hooksDir.isDirectory() }
-
-	doLast {
-		try {
-			def current = new ProcessBuilder('git', 'config', '--get', 'core.hooksPath')
-					.directory(rootDir).redirectErrorStream(true).start()
-			def value = current.inputStream.text.trim()
-			current.waitFor()
-
-			if (value != '.githooks') {
-				def set = new ProcessBuilder('git', 'config', 'core.hooksPath', '.githooks')
-						.directory(rootDir).start()
-				def exit = set.waitFor()
-				if (exit == 0) {
-					logger.lifecycle('Git hooks 활성화: core.hooksPath=.githooks')
-				} else {
-					logger.warn("Git hooks 설정 실패 (exit=${exit}): ${set.errorStream.text.trim()}")
-				}
-			}
-
-			hooksDir.listFiles()?.each { it.setExecutable(true) }
-		} catch (IOException e) {
-			logger.warn("Git hooks 설정 건너뜀: ${e.message}")
-		}
-	}
-}
-
-subprojects {
-	apply plugin: 'java'
-	apply plugin: 'checkstyle'
-	apply plugin: 'jacoco'
 	apply plugin: 'io.spring.dependency-management'
 
-	java {
-		toolchain {
-			languageVersion = JavaLanguageVersion.of(21)
-		}
-	}
+	// BOM 관리 버전 중 취약점 패치 버전으로 고정
+	ext['commons-lang3.version'] = '3.22.0'
+	ext['hibernate-validator.version'] = '9.1.6.Final'
 
 	dependencyManagement {
 		imports {
 			mavenBom org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES
 		}
 	}
+}
+
+// Git Hooks 자동 등록
+def installGitHooks = tasks.register('installGitHooks') {
+	group = 'git hooks'
+	description = '프로젝트의 Git Hooks 경로를 .githooks로 설정한다.'
+
+	def projectDirectory = layout.projectDirectory.asFile
+	def gitDirectory = layout.projectDirectory.dir('.git').asFile
+	def hooksDirectory = layout.projectDirectory.dir('.githooks').asFile
+
+	onlyIf {
+		gitDirectory.exists() && hooksDirectory.isDirectory()
+	}
+
+	doLast {
+		try {
+			def currentProcess = new ProcessBuilder(
+				'git', 'config', '--get', 'core.hooksPath'
+			)
+				.directory(projectDirectory)
+				.redirectErrorStream(true)
+				.start()
+
+			def currentPath = currentProcess.inputStream.text.trim()
+			def currentExitCode = currentProcess.waitFor()
+
+			if (currentExitCode > 1) {
+				logger.warn("Git Hooks 설정 조회 실패: ${currentPath}")
+				return
+			}
+
+			if (currentPath != '.githooks') {
+				def configProcess = new ProcessBuilder(
+					'git', 'config', '--local', 'core.hooksPath', '.githooks'
+				)
+					.directory(projectDirectory)
+					.redirectErrorStream(true)
+					.start()
+
+				def output = configProcess.inputStream.text.trim()
+				def exitCode = configProcess.waitFor()
+
+				if (exitCode != 0) {
+					logger.warn("Git Hooks 설정 실패 (exit=${exitCode}): ${output}")
+					return
+				}
+
+				logger.lifecycle('Git Hooks 활성화: core.hooksPath=.githooks')
+			}
+
+			['pre-commit', 'pre-push'].each { hookName ->
+				def hook = new File(hooksDirectory, hookName)
+
+				if (hook.isFile() && !hook.canExecute() && !hook.setExecutable(true)) {
+					logger.warn("Git Hook 실행 권한 설정 실패: ${hookName}")
+				}
+			}
+		} catch (IOException e) {
+			logger.warn("Git Hooks 설정 건너뜀: ${e.message}")
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt()
+			throw new GradleException('Git Hooks 설정이 중단되었습니다.', e)
+		}
+	}
+}
+
+// 하위 모듈 공통 설정
+subprojects {
+	apply plugin: 'java'
+	apply plugin: 'checkstyle'
+	apply plugin: 'jacoco'
+
+	java {
+		toolchain {
+			languageVersion = JavaLanguageVersion.of(javaVersion)
+		}
+	}
 
 	dependencies {
+		// Lombok
 		compileOnly 'org.projectlombok:lombok'
 		annotationProcessor 'org.projectlombok:lombok'
 
 		testCompileOnly 'org.projectlombok:lombok'
 		testAnnotationProcessor 'org.projectlombok:lombok'
 
+		// JUnit
 		testImplementation 'org.springframework.boot:spring-boot-starter-test'
 		testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
-		testImplementation 'com.tngtech.archunit:archunit-junit5:1.5.1'
+		// ArchUnit
+		testImplementation "com.tngtech.archunit:archunit-junit5:${archUnitVersion}"
 	}
 
-	checkstyle {
-		toolVersion = '10.26.1'
+	// Git Hooks 활성화
+	tasks.named('compileJava') {
+		dependsOn installGitHooks
+	}
 
-		configFile = rootProject.file(
-				'framey-common/checkstyle/naver-checkstyle-rules.xml'
-		)
+	// Checkstyle
+	checkstyle {
+		toolVersion = checkstyleVersion
+
+		configFile = checkstyleDirectory.file('naver-checkstyle-rules.xml').asFile
+
+		configProperties = [
+			suppressionFile: checkstyleDirectory
+				.file('naver-checkstyle-suppressions.xml')
+				.asFile.absolutePath
+		]
 
 		maxWarnings = 0
 		maxErrors = 0
 		ignoreFailures = false
-
-		configProperties = [
-				'suppressionFile': rootProject
-						.file('framey-common/checkstyle/naver-checkstyle-suppressions.xml')
-						.absolutePath
-		]
 	}
 
 	tasks.withType(Checkstyle).configureEach {
@@ -111,100 +187,111 @@ subprojects {
 		}
 	}
 
+	// 테스트 환경 설정
 	tasks.withType(Test).configureEach {
-		def keyPairGenerator = java.security.KeyPairGenerator.getInstance('RSA')
-		keyPairGenerator.initialize(2048)
-		def testJwtKeyPair = keyPairGenerator.generateKeyPair()
 		useJUnitPlatform()
+
+		environment testEnvironment
+
 		finalizedBy tasks.named('jacocoTestReport')
-		environment 'TEST_DB_URL',
-				System.getenv('TEST_DB_URL') ?: 'jdbc:postgresql://localhost:5434/framey_test'
-		environment 'TEST_DB_USER', System.getenv('TEST_DB_USER') ?: 'test'
-		environment 'TEST_DB_PASSWORD', System.getenv('TEST_DB_PASSWORD') ?: 'test12345'
-		environment 'TEST_RABBITMQ_HOST', System.getenv('TEST_RABBITMQ_HOST') ?: 'localhost'
-		environment 'TEST_RABBITMQ_PORT', System.getenv('TEST_RABBITMQ_PORT') ?: '5673'
-		environment 'TEST_RABBITMQ_USER', System.getenv('TEST_RABBITMQ_USER') ?: 'test'
-		environment 'TEST_RABBITMQ_PASSWORD', System.getenv('TEST_RABBITMQ_PASSWORD') ?: 'test12345'
-		environment 'TEST_REDIS_HOST', System.getenv('TEST_REDIS_HOST') ?: 'localhost'
-		environment 'TEST_REDIS_PORT', System.getenv('TEST_REDIS_PORT') ?: '6380'
-		environment 'TEST_REDIS_PASSWORD', System.getenv('TEST_REDIS_PASSWORD') ?: 'test12345'
-		environment 'TEST_JWT_PUBLIC_KEY',
-				System.getenv('TEST_JWT_PUBLIC_KEY') ?: testJwtKeyPair.public.encoded.encodeBase64().toString()
-		environment 'TEST_JWT_PRIVATE_KEY',
-				System.getenv('TEST_JWT_PRIVATE_KEY') ?: testJwtKeyPair.private.encoded.encodeBase64().toString()
+
+		// 테스트 실행 시 JWT 키가 설정되지 않은 경우에만 임시 RSA 키 쌍을 생성한다.
+		doFirst { testTask ->
+			def publicKey = System.getenv('TEST_JWT_PUBLIC_KEY')
+			def privateKey = System.getenv('TEST_JWT_PRIVATE_KEY')
+
+			if (!publicKey && !privateKey) {
+				def generator = KeyPairGenerator.getInstance('RSA')
+				generator.initialize(2048)
+
+				def keyPair = generator.generateKeyPair()
+
+				publicKey = keyPair.public.encoded.encodeBase64().toString()
+				privateKey = keyPair.private.encoded.encodeBase64().toString()
+			}
+
+			if (publicKey) {
+				testTask.environment 'TEST_JWT_PUBLIC_KEY', publicKey
+			}
+
+			if (privateKey) {
+				testTask.environment 'TEST_JWT_PRIVATE_KEY', privateKey
+			}
+		}
 	}
 
+	// 모듈별 JaCoCo 커버리지 보고서
 	tasks.named('jacocoTestReport', JacocoReport) {
-		dependsOn tasks.withType(Test)
+		dependsOn tasks.named('test')
 
 		reports {
 			xml.required = true
-			xml.outputLocation = layout.buildDirectory
-					.file('reports/jacoco/test/jacocoTestReport.xml')
 			html.required = false
+
+			xml.outputLocation = layout.buildDirectory.file(
+				'reports/jacoco/test/jacocoTestReport.xml'
+			)
 		}
 	}
 
 	tasks.named('check') {
 		dependsOn tasks.named('jacocoTestReport')
 	}
-
-	tasks.named('compileJava') {
-		dependsOn rootProject.tasks.named('installGitHooks')
-	}
 }
 
+// 전체 하위 모듈의 테스트 커버리지 집계
 dependencies {
-    subprojects.each { module ->
-        jacocoAggregation project(module.path)
-    }
+	subprojects.each { module ->
+		jacocoAggregation project(module.path)
+	}
 }
 
 reporting {
-    reports {
-        testCodeCoverageReport(JacocoCoverageReport) {
-            testSuiteName = 'test'
-        }
-    }
+	reports {
+		testCodeCoverageReport(JacocoCoverageReport) { JacocoCoverageReport report ->
+			report.testSuiteName = 'test'
+		}
+	}
 }
 
+// 통합 JaCoCo 커버리지 보고서
 tasks.named('testCodeCoverageReport', JacocoReport) {
-    reports {
-        xml.required = true
-        html.required = true
-    }
+	reports {
+		xml.required = true
+		html.required = true
+
+		xml.outputLocation = coverageReport
+	}
 }
 
+// SonarCloud 공통 커버리지 설정
 allprojects {
-    sonar {
-        properties {
-            property 'sonar.coverage.jacoco.xmlReportPaths',
-                    rootProject.layout.buildDirectory.file(
-                            'reports/jacoco/testCodeCoverageReport/testCodeCoverageReport.xml'
-                    ).get().asFile.absolutePath
-        }
-    }
+	sonar {
+		properties {
+			property 'sonar.coverage.jacoco.xmlReportPaths',
+				coverageReport.get().asFile.absolutePath
+		}
+	}
 }
 
-tasks.named('sonar') {
-    dependsOn tasks.named('testCodeCoverageReport')
-}
-
+// SonarCloud 프로젝트 설정
 sonar {
 	properties {
 		property 'sonar.projectKey',
-				System.getenv('SONAR_PROJECT_KEY') ?: 'Team-Framey_Framey-Server'
+			System.getenv('SONAR_PROJECT_KEY') ?: 'Team-Framey_Framey-Server'
 
 		property 'sonar.organization',
-				System.getenv('SONAR_ORGANIZATION') ?: 'team-framey'
+			System.getenv('SONAR_ORGANIZATION') ?: 'team-framey'
 
 		property 'sonar.host.url',
-				System.getenv('SONAR_HOST_URL') ?: 'https://sonarcloud.io'
+			System.getenv('SONAR_HOST_URL') ?: 'https://sonarcloud.io'
 
-		property 'sonar.coverage.jacoco.xmlReportPaths',
-				rootProject.layout.buildDirectory.file(
-                        'reports/jacoco/testCodeCoverageReport/testCodeCoverageReport.xml'
-                ).get().asFile.absolutePath
-		property 'sonar.exclusions', '.github/**,framey-infrastructure/**,.githooks/**'
+		property 'sonar.exclusions',
+			'.github/**,framey-infrastructure/**,.githooks/**'
 	}
+}
+
+// 코드 품질 분석 전 통합 커버리지 보고서 생성
+tasks.named('sonar') {
+	dependsOn tasks.named('testCodeCoverageReport')
 }
