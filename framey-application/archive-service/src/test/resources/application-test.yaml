@@ -22,7 +22,7 @@ spring:
 framey:
   auth:
     internal:
-      secret: ${TEST_INTERNAL_API_SECRET:test-internal-only}
+      secret: ${TEST_INTERNAL_API_SECRET}
     jwt:
       public-key: ${TEST_JWT_PUBLIC_KEY}
     session-check:

@@ -18,7 +18,7 @@ services:
         max-file: '5'
 
     environment:
-      REDISCLI_AUTH: ${DEV_REDIS_PASSWORD:?DEV_REDIS_PASSWORD is required}
+      REDISCLI_AUTH: ${DEV_REDIS_PASSWORD}
 
     command: [ "sh", "-c", "exec redis-server --requirepass \"$$REDISCLI_AUTH\" --appendonly yes --maxmemory 128mb --maxmemory-policy noeviction" ]
 

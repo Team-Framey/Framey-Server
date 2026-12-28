@@ -55,7 +55,7 @@ public class AuthAutoConfiguration {
             "/error"
     );
 
-    private static final String INTERNAL_PATH = "/internal/**";
+    private static final List<String> INTERNAL_PATHS = List.of("/internal/**", "/api/v1/*/internal/**");
 
     @Bean
     @ConditionalOnMissingBean(SecretProvider.class)
@@ -76,7 +76,7 @@ public class AuthAutoConfiguration {
             @Qualifier("handlerExceptionResolver") final HandlerExceptionResolver exceptionResolver
     ) {
         final RequestMatcher publicPaths = publicPaths(properties);
-        final RequestMatcher internalPaths = matcher(Stream.of(INTERNAL_PATH));
+        final RequestMatcher internalPaths = matcher(INTERNAL_PATHS.stream());
 
         final AuthFailureHandler failureHandler = new AuthFailureHandler(exceptionResolver);
         final InternalApiAuthenticationFilter internalApiAuthenticationFilter = new InternalApiAuthenticationFilter(
@@ -106,7 +106,7 @@ public class AuthAutoConfiguration {
                 .authorizeHttpRequests(authorize -> authorize
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(publicPaths).permitAll()
-                        // /internal/**은 InternalApiAuthenticationFilter가 시크릿으로 인증
+                        // 내부 경로는 InternalApiAuthenticationFilter가 시크릿으로 인증
                         .requestMatchers(internalPaths).permitAll()
                         .anyRequest().authenticated()
                 )

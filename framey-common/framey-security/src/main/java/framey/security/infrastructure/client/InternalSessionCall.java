@@ -12,7 +12,6 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import framey.web.exception.BusinessException;
 import framey.web.exception.CommonErrorCode;
-import framey.web.response.SuccessCode;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,7 +32,6 @@ final class InternalSessionCall {
                     .body(type);
 
             if (response == null
-                    || !SuccessCode.OK.getValue().equals(response.code())
                     || response.data() == null
                     || !complete.test(response.data())) {
                 throw new BusinessException(CommonErrorCode.SERVICE_UNAVAILABLE);
@@ -54,6 +52,6 @@ final class InternalSessionCall {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record Payload<T>(String code, T data) {
+    record Payload<T>(T data) {
     }
 }

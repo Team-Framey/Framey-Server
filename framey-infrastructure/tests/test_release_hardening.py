@@ -76,9 +76,10 @@ class BasicAuthTest(unittest.TestCase):
         unprotected = re.findall(r'location (?:=|\^~) (\S+) \{\s+auth_basic off;', https)
         self.assertEqual(
             ['/health'] + [f'/api/v1/{name}{suffix}'
-                           for name in ('collages', 'archives') for suffix in ('', '/')],
+                           for name in ('members', 'visitor', 'collages', 'archives') for suffix in ('', '/')],
             unprotected)
         self.assertEqual(len(unprotected), https.count('auth_basic off;'))
+        self.assertRegex(https, r'location \^~ /api/v1/visitor/internal/ \{\s+return 404;\s+\}')
 
 class ReleaseConfigurationTest(unittest.TestCase):
     def test_all_base_images_are_digest_pinned(self):

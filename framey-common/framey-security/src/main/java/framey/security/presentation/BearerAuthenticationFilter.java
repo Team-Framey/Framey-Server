@@ -1,8 +1,8 @@
 package framey.security.presentation;
 
 import java.io.IOException;
+import java.util.Collections;
 import java.util.List;
-import java.util.regex.Pattern;
 
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpHeaders;
@@ -34,8 +34,6 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class BearerAuthenticationFilter extends OncePerRequestFilter {
 
-    private static final Pattern BEARER_TOKEN = Pattern.compile("(?i:Bearer) +([a-zA-Z0-9._~+/-]+=*)");
-
     private final JwtDecoder jwtDecoder;
     private final MemberSessionValidator memberSessionValidator;
     private final RequestMatcher publicPaths;
@@ -55,7 +53,9 @@ public class BearerAuthenticationFilter extends OncePerRequestFilter {
             final FilterChain filterChain
     ) throws ServletException, IOException {
         try {
-            final String token = resolveToken(request);
+            final var headers = Collections.list(request.getHeaders(HttpHeaders.AUTHORIZATION));
+            final String token = BearerTokenResolver.resolve(headers)
+                    .orElseThrow(() -> new BusinessException(CommonErrorCode.AUTHENTICATION_REQUIRED));
             final AuthPrincipal principal = VisitorTokenFormat.matches(token)
                     ? authenticateVisitor(request, token)
                     : authenticateMember(token);
@@ -89,19 +89,6 @@ public class BearerAuthenticationFilter extends OncePerRequestFilter {
         }
         return visitorSessionValidator.authenticate(token)
                 .orElseThrow(() -> new BusinessException(AuthErrorCode.VISITOR_SESSION_INVALID));
-    }
-
-    private String resolveToken(final HttpServletRequest request) {
-        final var headers = request.getHeaders(HttpHeaders.AUTHORIZATION);
-        if (!headers.hasMoreElements()) {
-            throw new BusinessException(CommonErrorCode.AUTHENTICATION_REQUIRED);
-        }
-
-        final var matcher = BEARER_TOKEN.matcher(headers.nextElement());
-        if (headers.hasMoreElements() || !matcher.matches()) {
-            throw new BusinessException(CommonErrorCode.AUTHENTICATION_REQUIRED);
-        }
-        return matcher.group(1);
     }
 
     private AuthenticatedMember decode(final String token) {

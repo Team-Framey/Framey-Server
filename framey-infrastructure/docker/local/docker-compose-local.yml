@@ -61,9 +61,9 @@ services:
       - "127.0.0.1:6379:6379"
 
     environment:
-      REDISCLI_AUTH: ${LOCAL_REDIS_PASSWORD:?LOCAL_REDIS_PASSWORD is required}
+      REDISCLI_AUTH: ${LOCAL_REDIS_PASSWORD}
 
-    command: [ "sh", "-c", "exec redis-server --requirepass \"$$REDISCLI_AUTH\" --appendonly yes" ]
+    command: [ "sh", "-c", ": \"$${REDISCLI_AUTH:?LOCAL_REDIS_PASSWORD must not be empty}\"; exec redis-server --requirepass \"$$REDISCLI_AUTH\" --appendonly yes" ]
 
     volumes:
       - framey-redis-data:/data

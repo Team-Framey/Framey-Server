@@ -58,8 +58,9 @@ class HttpMemberSessionValidatorTest {
     }
 
     @Test
-    void rejectsErrorCodeEvenWithActiveSession() {
-        final String response = body(true).replace("SC-001", "CM-007");
+    @DisplayName("오류 응답 본문이 200으로 와도 서비스 이용 불가로 처리한다")
+    void rejectsErrorBody() {
+        final String response = "{\"status\":503,\"code\":\"CM-007\",\"message\":\"unavailable\"}";
         server.expect(requestTo(URL)).andRespond(withSuccess(response, MediaType.APPLICATION_JSON));
         assertThatThrownBy(() -> validator.isActive(MEMBER))
                 .isInstanceOf(BusinessException.class)
@@ -68,7 +69,7 @@ class HttpMemberSessionValidatorTest {
 
     private String body(final boolean active) {
         return """
-                {"code":"SC-001","message":"ok","data":{"active":%s}}
+                {"data":{"active":%s}}
                 """.formatted(active);
     }
 }

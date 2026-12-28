@@ -2,7 +2,7 @@
 
 > 작성일: 2026.12.20 <br>
 > 작성자: [@young0311](https://github.com/young0311) <br>
-> 현행화: 2026.12.27 — Redis·인증 설정 반영
+> 현행화: 2026.12.29 — 비회원 세션 인증 반영
 
 `dev` 브랜치에 코드가 Push되면(PR 병합 포함) GitHub Actions가 CI를 다시 확인한 뒤 DEV 서버(AWS EC2 한 대)에 자동 배포한다. 변경 경로를 분석해 필요한 서비스만 다시 빌드·교체한다.
 
@@ -37,7 +37,7 @@ Compose 프로젝트는 셋이며 외부 Docker 네트워크 `framey-dev`를 공
 | --- | --- | --- |
 | `framey-dev` | Member 8081, Collage 8082, Archive 8083, Swagger UI 8080, Nginx 80/443 | 외부 진입점은 Nginx뿐 |
 | `framey-dev-rabbitmq` | RabbitMQ (AMQP 5672 내부 전용, 관리 UI `127.0.0.1:15672`) | 앱과 독립 배포 |
-| `framey-dev-redis` | Redis 7 (6379 내부 전용, 호스트 포트 없음, AOF, `noeviction`) | 앱과 독립 배포. 현재 Redis를 사용하는 서비스는 없다 |
+| `framey-dev-redis` | Redis 7 (6379 내부 전용, 호스트 포트 없음, AOF, `noeviction`) | 앱과 독립 배포. member가 비회원 세션과 발급 횟수 제한에 사용한다 |
 
 - PostgreSQL은 Compose 밖에 있으며 `DEV_DB_*`로 접속한다. 서비스는 Nginx → 앱(HTTP), 앱 → RabbitMQ(AMQP)로만 연결된다.
 - 이미지는 EC2에서 직접 빌드한다(레지스트리 없음). Dockerfile은 JDK 빌드 → JRE 런타임 멀티스테이지이며 태그는 배포 SHA다. 외부 베이스 이미지는 digest로 고정한다.
@@ -132,7 +132,7 @@ Compose 프로젝트는 셋이며 외부 Docker 네트워크 `framey-dev`를 공
 8. 모두 통과하면 성공 SHA 기록, 오래된 스냅샷·로그·미사용 Docker 리소스 정리 (정리 실패는 배포 결과에 영향 없음)
 
 - Compose `healthcheck`: 앱 `/actuator/health`, Swagger `:8080/`, Nginx `/health`, RabbitMQ `check_running`, Redis `redis-cli ping`. Health·OpenAPI 검증은 기동과 접근 가능 여부만 보며 기능 정상 동작을 보장하지 않는다.
-- Nginx: Swagger UI와 `/api-docs/*`에 Basic Auth, `/api/v1/{collages,archives}`는 Bearer 토큰을 받기 위해 Basic Auth 없이 앱 인증만 적용, `/api/v1/members`는 member-service에 앱 인증이 생길 때까지 Basic Auth 유지(인증을 구현하면 `auth_basic off`와 `test_release_hardening.py`를 함께 바꾼다), `/health`와 HTTP ACME 경로는 인증 없음, `server_tokens off`. `X-Trace-Id`는 `^[A-Za-z0-9_-]{1,64}$`만 이어받고 아니면 `$request_id`를 쓰며 응답 헤더는 Nginx가 한 번만 내려준다. 설정 파일은 `default.conf`(HTTPS)와 `bootstrap.conf`(인증서 없는 초기 환경용 HTTP 전용).
+- Nginx: Swagger UI와 `/api-docs/*`에 Basic Auth, `/api/v1/{members,visitor,collages,archives}`는 Bearer 토큰을 받기 위해 Basic Auth 없이 앱 인증만 적용(비회원 토큰 발급 `/api/v1/visitor/auth`는 공개하고 IP별 횟수를 제한한다. 서비스 간 API `/api/v1/visitor/internal/**`는 외부 요청에 404를 반환한다), `/health`와 HTTP ACME 경로는 인증 없음, `server_tokens off`. `X-Trace-Id`는 `^[A-Za-z0-9_-]{1,64}$`만 이어받고 아니면 `$request_id`를 쓰며 응답 헤더는 Nginx가 한 번만 내려준다. 설정 파일은 `default.conf`(HTTPS)와 `bootstrap.conf`(인증서 없는 초기 환경용 HTTP 전용).
 - 인증서: 호스트 certbot + systemd timer(하루 2회, deploy-hook으로 nginx reload). 서버 최초 설정: `sudo cp framey-infrastructure/systemd/framey-certbot-renew.{service,timer} /etc/systemd/system/` 후 `sudo systemctl daemon-reload && sudo systemctl enable --now framey-certbot-renew.timer`.
 - 통합 Swagger: `swagger-dev/swagger-config.json`의 `urls`가 Nginx `/api-docs/{member,collage,archive}`(→ 각 서비스 `/v3/api-docs`)를 가리킨다. 서비스를 추가·변경하면 `urls`, Nginx 라우팅, 이름·포트, OpenAPI `servers` URL을 함께 맞춘다.
 
@@ -169,6 +169,7 @@ Compose 프로젝트는 셋이며 외부 Docker 네트워크 `framey-dev`를 공
 - **자동 롤백은 기본 OFF**다. DB 호환성을 검토한 배포에만 `AUTO_ROLLBACK=true`와 `ROLLBACK_SCHEMA_COMPATIBLE=true`를 함께 지정한다. 복구해도 Actions 결과는 실패로 남는다.
 - **시크릿 주의**: 스냅샷은 당시 환경변수를 그대로 보관한다. JWT 키나 `DEV_INTERNAL_API_SECRET`을 교체한 뒤 그 전 스냅샷으로 롤백하면 이전 값이 다시 적용되므로, 교체 사유가 유출이라면 그 스냅샷을 쓰지 않는다.
 - **복원하지 않는 것**: RabbitMQ(이미지·계정·볼륨·메시지), Redis(이미지·볼륨·데이터)와 DB 스키마. 롤백은 RabbitMQ가 healthy일 때만 진행하고, 적용된 마이그레이션은 되돌리지 않으므로 비호환 마이그레이션은 forward fix가 원칙이다. 인증 적용 전 스냅샷으로 롤백하면 이전 Nginx에 인증이 없어 접근 제한 검증이 실패할 수 있다.
+- **비회원 세션 주의**: 비회원 세션 도입 전 버전으로 롤백하면 이미 발급한 비회원 토큰을 검증할 수 없다. 호환 버전을 다시 배포하면 만료되지 않은 세션은 다시 쓸 수 있고, 마지막 이용 후 30분이 지난 비회원은 토큰을 새로 발급받아야 하며 비회원 식별자도 바뀐다. 롤백 성공 여부와 별도로 비회원 인증 동작을 확인한다.
 
 ### 보존 정책
 
@@ -209,7 +210,7 @@ Compose 프로젝트는 셋이며 외부 Docker 네트워크 `framey-dev`를 공
 
 ## 9. 로컬 테스트와 Hooks
 
-- Gradle `Test` 태스크는 외부 `TEST_*` env를 우선하고 없으면 로컬 기본값(DB `localhost:5434/framey_test`, RabbitMQ `localhost:5673`, 계정 `test`/`test12345`)을 주입한다. IDE에서 Gradle을 거치지 않고 실행하면 같은 env를 실행 구성에 넣는다. 테스트 전용 값을 DEV 자격증명으로 재사용하지 않는다.
+- Gradle `Test` 태스크는 외부 `TEST_*` env를 우선하고 없으면 로컬 기본값(DB `localhost:5434/framey_test`, RabbitMQ `localhost:5673`, Redis `localhost:6380`, DB·RabbitMQ 계정 `test`/`test12345`)을 주입한다. IDE에서 Gradle을 거치지 않고 실행하면 같은 env를 실행 구성에 넣는다. 테스트 전용 값을 DEV 자격증명으로 재사용하지 않는다.
 - pre-commit은 staged Java가 속한 모듈의 Checkstyle만 실행한다. pre-push는 로컬 테스트 DB·RabbitMQ·Redis(`localhost:6380`)를 `--wait`로 기동하고(`TEST_INFRA_MODE=external`이면 TEST 접속값 전체 필요), 작업 트리가 깨끗하고 push 대상이 HEAD일 때만 진행한다. `dev`/`main`은 `clean check`, 그 외 브랜치는 `check`다.
 - 인프라 회귀 테스트: `python3 -B -m unittest discover -s framey-infrastructure/tests -p 'test_*.py'`. Compound 테스트는 PyYAML이 필요해 없으면 건너뛰며 CI(ubuntu)에서는 실행된다.
 - `framey-env/{local,test,dev}.env.example`만 추적하고 실제 env 파일은 제외한다. 예시에 실제 비밀번호·주소·Webhook·키를 넣지 않는다.

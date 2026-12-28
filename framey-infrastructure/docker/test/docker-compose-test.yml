@@ -9,9 +9,9 @@ services:
       - "127.0.0.1:5434:5432"
 
     environment:
-      POSTGRES_DB: ${TEST_DB_NAME:?TEST_DB_NAME is required}
-      POSTGRES_USER: ${TEST_DB_USER:?TEST_DB_USER is required}
-      POSTGRES_PASSWORD: ${TEST_DB_PASSWORD:?TEST_DB_PASSWORD is required}
+      POSTGRES_DB: ${TEST_DB_NAME}
+      POSTGRES_USER: ${TEST_DB_USER}
+      POSTGRES_PASSWORD: ${TEST_DB_PASSWORD}
 
     volumes:
       - framey-test-postgres-data:/var/lib/postgresql/data
@@ -37,8 +37,8 @@ services:
       - "127.0.0.1:15673:15672"
 
     environment:
-      RABBITMQ_DEFAULT_USER: ${TEST_RABBITMQ_USER:?TEST_RABBITMQ_USER is required}
-      RABBITMQ_DEFAULT_PASS: ${TEST_RABBITMQ_PASSWORD:?TEST_RABBITMQ_PASSWORD is required}
+      RABBITMQ_DEFAULT_USER: ${TEST_RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${TEST_RABBITMQ_PASSWORD}
 
     volumes:
       - framey-test-rabbitmq-data:/var/lib/rabbitmq
@@ -64,9 +64,9 @@ services:
       - "127.0.0.1:6380:6379"
 
     environment:
-      REDISCLI_AUTH: ${TEST_REDIS_PASSWORD:?TEST_REDIS_PASSWORD is required}
+      REDISCLI_AUTH: ${TEST_REDIS_PASSWORD}
 
-    command: [ "sh", "-c", "exec redis-server --requirepass \"$$REDISCLI_AUTH\" --appendonly yes" ]
+    command: [ "sh", "-c", ": \"$${REDISCLI_AUTH:?TEST_REDIS_PASSWORD must not be empty}\"; exec redis-server --requirepass \"$$REDISCLI_AUTH\" --appendonly yes" ]
 
     volumes:
       - framey-test-redis-data:/data
