@@ -35,7 +35,7 @@ public class ApiResponse<T> {
     ) {
         return new ApiResponse<>(
                 successCode.getValue(), //code
-               successCode.getMessage(), //message
+                successCode.getMessage(), //message
                 //null 비허용
                 Objects.requireNonNull(data, "응답 데이터 Null 일수 없습니다.")
         );
