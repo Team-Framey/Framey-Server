@@ -43,6 +43,9 @@ Compose 프로젝트는 셋이며 외부 Docker 네트워크 `framey-dev`를 공
 - 이미지는 EC2에서 직접 빌드한다(레지스트리 없음). Dockerfile은 JDK 빌드 → JRE 런타임 멀티스테이지이며 태그는 배포 SHA다. 외부 베이스 이미지는 digest로 고정한다.
 - 환경변수는 Actions가 SSH 세션으로 넘기고 배포 스크립트의 셸에서 Compose `${...}`로 주입한다. 서버의 별도 env 파일은 읽지 않는다. 키는 `DEV_DB_*`, `DEV_RABBITMQ_*`, `DEV_REDIS_PASSWORD`, `DEV_INTERNAL_API_SECRET`, `DEV_JWT_PUBLIC_KEY`, `DEV_JWT_PRIVATE_KEY`, `DEV_HTTP_USER/PASSWORD`이다.
 - collage·archive는 member의 내부 API로 세션을 확인하지만 member에 해당 API가 아직 없어, 인증이 필요한 요청은 현재 처리되지 않는다. 앱 Health 검증은 이를 확인하지 않는다.
+- **세션 확인의 평문 HTTP는 DEV에 한해 정책 예외로 관리한다**: collage·archive는 member 내부 API(`http://member-dev:8081`)에 TLS 없이 `X-Internal-Secret`과 비회원 Bearer 토큰을 보낸다. 이 구간은 EC2 한 대의 `framey-dev` 네트워크 안에 있고 Nginx가 `/internal/*`을 외부에 연결하지 않아 예외로 둔다. 같은 네트워크의 컨테이너가 장악되거나 호스트 권한을 빼앗기면 노출될 수 있다.
+  - 평문 HTTP는 `framey.auth.session-check.allow-insecure-http: true`(기본값 `false`)와 `allowed-insecure-hosts`에 호스트가 명시된 경우에만 허용된다. DEV는 `allowed-insecure-hosts: [member-dev]`로 대상을 제한한다.
+  - `prod` 프로필에서 `allow-insecure-http`를 설정하거나 HTTPS가 아닌 base-url을 쓰면 애플리케이션 시작이 실패한다. 운영 환경이나 호스트를 넘는 구성에는 HTTPS 같은 암호화 채널을 먼저 정한다.
 - DEV Profile: Swagger UI 비활성(통합 Swagger 사용), Actuator `health,info`, `ddl-auto: validate`, Flyway 사용. 앱 컨테이너는 UID 10001, `cap_drop=ALL`, `no-new-privileges`, 메모리 768MB 기본이다(`DEV_APP_MEMORY_LIMIT`, `DEV_APP_CPUS`).
 - 마이그레이션: Entity 변경 시 같은 PR에 새 `V{n}` 파일을 추가하고, 병합된 파일은 수정하지 않으며, DEV DB에 수동 DDL을 적용하지 않는다. 누락하면 기동 후 Health 실패로 배포가 중단된다.
 
