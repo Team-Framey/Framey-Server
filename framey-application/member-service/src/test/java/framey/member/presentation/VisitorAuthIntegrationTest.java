@@ -170,6 +170,7 @@ class VisitorAuthIntegrationTest {
             "broken", "1-1-1-1-1", "00000000-0000-0000-0000-00000000000g",
             "000000000000-0000-0000-00000000", "00000000-0000-0000-0000-000000000000\n"
     })
+    @DisplayName("손상된 세션을 검증하면 503으로 응답하고 만료 시간을 연장하지 않는다")
     void preservesCorruptedSessionExpiration(final String value) throws Exception {
         final String token = issueToken();
         final String sessionKey = key(token);
@@ -192,6 +193,7 @@ class VisitorAuthIntegrationTest {
     }
 
     @Test
+    @DisplayName("대문자로 저장된 비회원 식별자도 인증하고 만료 시간을 30분으로 연장한다")
     void extendsUppercaseVisitorId() throws Exception {
         final String token = issueToken();
         final UUID visitorId = UUID.fromString("abcdefab-cdef-abcd-efab-cdefabcdefab");
