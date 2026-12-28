@@ -46,13 +46,13 @@ server/
 │   ├── framey-web          # 공통 응답, 예외 처리, Swagger
 │   ├── framey-jpa          # JPA 공통 기반
 │   ├── framey-messaging    # RabbitMQ, Transactional Outbox
-│   ├── framey-redis        # Redis 연결 자동 구성
+│   ├── framey-redis        # Redis 재시도 자동 구성
 │   └── framey-security     # 토큰 검증, 세션 확인, 요청 제한
 │
 ├── framey-monitoring/      # 모니터링 및 로깅
 │
 ├── framey-application/
-│   ├── member-service      # 회원, 약관, 세션 (8081)
+│   ├── member-service      # 회원, 약관, 세션, 비회원 토큰 (8081)
 │   ├── collage-service     # 테마, 프레임, 사진 슬롯 (8082)
 │   └── archive-service     # 콜라주 보관함 (8083)
 │
@@ -66,8 +66,9 @@ member-service  ──┐
 collage-service ──┼──▶ framey-web, framey-jpa, framey-monitoring
 archive-service ──┘
 
-member-service                   ──▶ framey-messaging ──▶ framey-jpa
-collage-service, archive-service ──▶ framey-security  ──▶ framey-web ──▶ framey-exception
+member-service ──▶ framey-messaging ──▶ framey-jpa
+member-service ──▶ framey-redis
+모든 서비스    ──▶ framey-security  ──▶ framey-web ──▶ framey-exception
 ```
 
 * 각 서비스는 독립적으로 실행 및 배포합니다.

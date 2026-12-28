@@ -2,7 +2,7 @@
 
 > 작성일: 2026.11.13 <br>
 > 작성자: [@young0311](https://github.com/young0311) <br>
-> 현행화: 2026.12.27 — 팀 공통 규칙 및 현재 테스트 배치 기준
+> 현행화: 2026.12.29 — member 내부 API 규칙과 테스트 인프라 반영
 
 ## 역할과 운영 정책
 
@@ -47,7 +47,7 @@ Spring 트랜잭션 추상화(`@Transactional`, `TransactionOperations`)는 허�
 
 - `JpaArchitectureTest`: `framey.jpa`는 서비스 패키지 및 `framey.web`, `framey.monitoring`에 의존하지 않는다.
 - `MessagingArchitectureTest`: messaging은 서비스 패키지 및 `framey.web`, `framey.monitoring`에 의존하지 않는다. application은 infrastructure/config에, domain은 바깥 계층에 의존하지 않는다. domain/application에서 Spring AMQP·RabbitMQ Client를 참조하지 않는다. 위 공통 규칙 5·6도 적용한다.
-- `MemberLayerArchitectureTest`: application/domain의 의존 방향, 출력 Port가 인터페이스임, Adapter와 이벤트 Publisher의 출력 Port 구현 등을 검증한다. 다른 서비스에 member 전용 규칙을 무조건 복사하지 않는다.
+- `MemberLayerArchitectureTest`: application/domain의 의존 방향, 출력 Port가 인터페이스임, Adapter와 이벤트 Publisher의 출력 Port 구현, `presentation.internal`에 있는 `@RestController`의 `@Hidden` 선언 등을 검증한다. 같은 패키지의 DTO에는 `@Hidden`을 요구하지 않는다. 다른 서비스에 member 전용 규칙을 무조건 복사하지 않는다.
 - `CollageLayerArchitectureTest`·`ArchiveLayerArchitectureTest`: domain은 바깥 계층과 HTTP 상태·웹 기술에 의존하지 않고, 값 객체(`vo`)는 영속 엔티티에 의존하지 않는다.
 - `ExceptionArchitectureTest`: `framey-exception`은 Spring·Jakarta에 의존하지 않는다.
 - `SecurityArchitectureTest`: `framey.security`는 서비스 패키지에 의존하지 않는다.
@@ -80,7 +80,7 @@ static final ArchRule SCHEDULED_METHODS_BELONG_TO_SCHEDULERS = methods()
 
 ## 실행
 
-ArchUnit 자체는 Spring 컨텍스트나 DB·RabbitMQ를 사용하지 않는다. 전체 서비스 테스트에는 통합 테스트가 포함되므로 PostgreSQL 5434·RabbitMQ 5673이 필요하다. Gradle의 JaCoCo 후속 태스크 의존성으로 필터 실행에서도 추가 테스트가 실행될 수 있으므로 인프라 없는 환경에서는 실행 태스크 구성을 확인한다.
+ArchUnit 자체는 Spring 컨텍스트나 DB·RabbitMQ를 사용하지 않는다. 전체 서비스 테스트에는 통합 테스트가 포함되므로 PostgreSQL 5434·RabbitMQ 5673이 필요하고, member는 Redis 6380도 필요하다. Gradle의 JaCoCo 후속 태스크 의존성으로 필터 실행에서도 추가 테스트가 실행될 수 있으므로 인프라 없는 환경에서는 실행 태스크 구성을 확인한다.
 
 ```bash
 ./gradlew :framey-application:member-service:test --tests 'framey.member.architecture.*'
