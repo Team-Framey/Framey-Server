@@ -2,7 +2,7 @@
 
 > 작성일: 2026.12.20 <br>
 > 작성자: [@young0311](https://github.com/young0311) <br>
-> 현행화: 2026.12.29 — 비회원 세션 인증 반영
+> 현행화: 2026.12.30 — 회원·비회원 세션 인증 반영
 
 `dev` 브랜치에 코드가 Push되면(PR 병합 포함) GitHub Actions가 CI를 다시 확인한 뒤 DEV 서버(AWS EC2 한 대)에 자동 배포한다. 변경 경로를 분석해 필요한 서비스만 다시 빌드·교체한다.
 
@@ -42,8 +42,8 @@ Compose 프로젝트는 셋이며 외부 Docker 네트워크 `framey-dev`를 공
 - PostgreSQL은 Compose 밖에 있으며 `DEV_DB_*`로 접속한다. 서비스는 Nginx → 앱(HTTP), 앱 → RabbitMQ(AMQP)로만 연결된다.
 - 이미지는 EC2에서 직접 빌드한다(레지스트리 없음). Dockerfile은 JDK 빌드 → JRE 런타임 멀티스테이지이며 태그는 배포 SHA다. 외부 베이스 이미지는 digest로 고정한다.
 - 환경변수는 Actions가 SSH 세션으로 넘기고 배포 스크립트의 셸에서 Compose `${...}`로 주입한다. 서버의 별도 env 파일은 읽지 않는다. 키는 `DEV_DB_*`, `DEV_RABBITMQ_*`, `DEV_REDIS_PASSWORD`, `DEV_INTERNAL_API_SECRET`, `DEV_JWT_PUBLIC_KEY`, `DEV_JWT_PRIVATE_KEY`, `DEV_HTTP_USER/PASSWORD`이다.
-- collage·archive는 member의 내부 API로 세션을 확인하지만 member에 해당 API가 아직 없어, 인증이 필요한 요청은 현재 처리되지 않는다. 앱 Health 검증은 이를 확인하지 않는다.
-- **세션 확인의 평문 HTTP는 DEV에 한해 정책 예외로 관리한다**: collage·archive는 member 내부 API(`http://member-dev:8081`)에 TLS 없이 `X-Internal-Secret`과 비회원 Bearer 토큰을 보낸다. 이 구간은 EC2 한 대의 `framey-dev` 네트워크 안에 있고 Nginx가 `/internal/*`을 외부에 연결하지 않아 예외로 둔다. 같은 네트워크의 컨테이너가 장악되거나 호스트 권한을 빼앗기면 노출될 수 있다.
+- collage·archive는 member의 내부 API로 회원·비회원 세션을 확인하므로 member가 응답하지 않으면 인증이 필요한 요청을 처리하지 못한다. 앱 Health 검증은 이를 확인하지 않는다. 소셜 로그인이 아직 없어 회원 토큰을 처음 발급하는 API는 없다.
+- **세션 확인의 평문 HTTP는 DEV에 한해 정책 예외로 관리한다**: collage·archive는 member 내부 API(`http://member-dev:8081`)에 TLS 없이 `X-Internal-Secret`과 비회원 Bearer 토큰을 보낸다. 이 구간은 EC2 한 대의 `framey-dev` 네트워크 안에 있고 Nginx가 내부 API(`/internal/*`, `/api/v1/member/internal/*`, `/api/v1/visitor/internal/*`)를 외부에 연결하지 않아 예외로 둔다. 같은 네트워크의 컨테이너가 장악되거나 호스트 권한을 빼앗기면 노출될 수 있다.
   - 평문 HTTP는 `framey.auth.session-check.allow-insecure-http: true`(기본값 `false`)와 `allowed-insecure-hosts`에 호스트가 명시된 경우에만 허용된다. DEV는 `allowed-insecure-hosts: [member-dev]`로 대상을 제한한다.
   - `prod` 프로필에서 `allow-insecure-http`를 설정하거나 HTTPS가 아닌 base-url을 쓰면 애플리케이션 시작이 실패한다. 운영 환경이나 호스트를 넘는 구성에는 HTTPS 같은 암호화 채널을 먼저 정한다.
 - DEV Profile: Swagger UI 비활성(통합 Swagger 사용), Actuator `health,info`, `ddl-auto: validate`, Flyway 사용. 앱 컨테이너는 UID 10001, `cap_drop=ALL`, `no-new-privileges`, 메모리 768MB 기본이다(`DEV_APP_MEMORY_LIMIT`, `DEV_APP_CPUS`).
@@ -132,7 +132,7 @@ Compose 프로젝트는 셋이며 외부 Docker 네트워크 `framey-dev`를 공
 8. 모두 통과하면 성공 SHA 기록, 오래된 스냅샷·로그·미사용 Docker 리소스 정리 (정리 실패는 배포 결과에 영향 없음)
 
 - Compose `healthcheck`: 앱 `/actuator/health`, Swagger `:8080/`, Nginx `/health`, RabbitMQ `check_running`, Redis `redis-cli ping`. Health·OpenAPI 검증은 기동과 접근 가능 여부만 보며 기능 정상 동작을 보장하지 않는다.
-- Nginx: Swagger UI와 `/api-docs/*`에 Basic Auth, `/api/v1/{members,visitor,collages,archives}`는 Bearer 토큰을 받기 위해 Basic Auth 없이 앱 인증만 적용(비회원 토큰 발급 `/api/v1/visitor/auth`는 공개하고 IP별 횟수를 제한한다. 서비스 간 API `/api/v1/visitor/internal/**`는 외부 요청에 404를 반환한다), `/health`와 HTTP ACME 경로는 인증 없음, `server_tokens off`. `X-Trace-Id`는 `^[A-Za-z0-9_-]{1,64}$`만 이어받고 아니면 `$request_id`를 쓰며 응답 헤더는 Nginx가 한 번만 내려준다. 설정 파일은 `default.conf`(HTTPS)와 `bootstrap.conf`(인증서 없는 초기 환경용 HTTP 전용).
+- Nginx: Swagger UI와 `/api-docs/*`에 Basic Auth, `/api/v1/{members,visitor,collages,archives}`는 Bearer 토큰을 받기 위해 Basic Auth 없이 앱 인증만 적용(비회원 토큰 발급 `/api/v1/visitor/auth`는 공개하고 IP별 횟수를 제한한다. 회원 토큰 재발급 `/api/v1/members/auth/reissue`는 Access Token 없이 호출하며 Refresh Token으로 확인한다. 서비스 간 API `/api/v1/visitor/internal/**`는 외부 요청에 404를 반환한다), `/health`와 HTTP ACME 경로는 인증 없음, `server_tokens off`. `X-Trace-Id`는 `^[A-Za-z0-9_-]{1,64}$`만 이어받고 아니면 `$request_id`를 쓰며 응답 헤더는 Nginx가 한 번만 내려준다. 설정 파일은 `default.conf`(HTTPS)와 `bootstrap.conf`(인증서 없는 초기 환경용 HTTP 전용).
 - 인증서: 호스트 certbot + systemd timer(하루 2회, deploy-hook으로 nginx reload). 서버 최초 설정: `sudo cp framey-infrastructure/systemd/framey-certbot-renew.{service,timer} /etc/systemd/system/` 후 `sudo systemctl daemon-reload && sudo systemctl enable --now framey-certbot-renew.timer`.
 - 통합 Swagger: `swagger-dev/swagger-config.json`의 `urls`가 Nginx `/api-docs/{member,collage,archive}`(→ 각 서비스 `/v3/api-docs`)를 가리킨다. 서비스를 추가·변경하면 `urls`, Nginx 라우팅, 이름·포트, OpenAPI `servers` URL을 함께 맞춘다.
 

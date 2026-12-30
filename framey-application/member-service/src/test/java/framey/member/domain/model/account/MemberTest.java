@@ -14,7 +14,13 @@ class MemberTest {
     @Test
     @DisplayName("회원은 전달한 값을 그대로 담는다")
     void createsMemberFromValues() {
-        final Member member = Member.create(1L, "nickname", "profile", true, NOW);
+        final Member member = Member.create(
+                1L,
+                "nickname",
+                "profile",
+                true,
+                NOW
+        );
 
         assertThat(member.getMemberId()).isEqualTo(1L);
         assertThat(member.getNickname()).isEqualTo("nickname");
@@ -42,13 +48,21 @@ class MemberTest {
         final Member member = newMember();
 
         member.withdraw(NOW);
+
         assertThat(member.getDeletedAt()).isEqualTo(NOW);
 
         member.restore();
+
         assertThat(member.isDeleted()).isFalse();
     }
 
     private static Member newMember() {
-        return Member.create(null, null, null, false, null);
+        return Member.create(
+                null,
+                null,
+                null,
+                false,
+                null
+        );
     }
 }

@@ -17,6 +17,9 @@ public final class BearerTokenResolver {
         }
 
         final var matcher = BEARER_TOKEN.matcher(headers.getFirst());
-        return matcher.matches() ? Optional.of(matcher.group(1)) : Optional.empty();
+
+        return matcher.matches()
+                ? Optional.of(matcher.group(1))
+                : Optional.empty();
     }
 }

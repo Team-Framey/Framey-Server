@@ -7,6 +7,7 @@ import framey.security.domain.model.AuthenticatedVisitor;
 import framey.security.infrastructure.token.SecureSecretProvider;
 import framey.web.exception.CommonErrorCode;
 import framey.web.exception.TooManyRequestsException;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -40,7 +41,12 @@ class VisitorSessionServiceTest {
     private final VisitorSessionStore store = mock(VisitorSessionStore.class);
     private final VisitorTokenIssueLimiter limiter = mock(VisitorTokenIssueLimiter.class);
     private final VisitorSessionService service =
-            new VisitorSessionService(store, new SecureSecretProvider(), limiter, PROPERTIES);
+            new VisitorSessionService(
+                    store,
+                    new SecureSecretProvider(),
+                    limiter,
+                    PROPERTIES
+            );
 
     @Test
     @DisplayName("발급한 토큰은 원문이 아닌 해시로 30분 동안 저장한다")
@@ -49,6 +55,7 @@ class VisitorSessionServiceTest {
 
         final ArgumentCaptor<String> hash = ArgumentCaptor.forClass(String.class);
         verify(store).saveAsVisitorId(hash.capture(), any(UUID.class), eq(IDLE_TIMEOUT));
+
         assertThat(token.value()).startsWith("visitor_");
         assertThat(token.idleTimeout()).isEqualTo(IDLE_TIMEOUT);
         assertThat(hash.getValue()).matches("[0-9a-f]{64}").doesNotContain(token.value());

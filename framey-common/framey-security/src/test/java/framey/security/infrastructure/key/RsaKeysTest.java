@@ -32,6 +32,7 @@ class RsaKeysTest {
         assertThatThrownBy(() -> RsaKeys.publicKey(" "))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage(AuthErrorCode.RSA_KEY_NOT_CONFIGURED.getMessage());
+
         assertThatThrownBy(() -> RsaKeys.privateKey("bad"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage(AuthErrorCode.RSA_PRIVATE_KEY_INVALID.getMessage());

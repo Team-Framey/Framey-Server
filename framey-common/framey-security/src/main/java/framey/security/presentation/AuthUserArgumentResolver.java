@@ -1,7 +1,10 @@
 package framey.security.presentation;
 
-import java.util.Set;
-
+import framey.security.domain.exception.AuthErrorCode;
+import framey.security.domain.model.AuthPrincipal;
+import framey.security.domain.model.AuthenticatedMember;
+import framey.web.exception.BusinessException;
+import framey.web.exception.CommonErrorCode;
 import org.springframework.core.MethodParameter;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -10,11 +13,7 @@ import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 
-import framey.security.domain.exception.AuthErrorCode;
-import framey.security.domain.model.AuthPrincipal;
-import framey.security.domain.model.AuthenticatedMember;
-import framey.web.exception.BusinessException;
-import framey.web.exception.CommonErrorCode;
+import java.util.Set;
 
 public class AuthUserArgumentResolver implements HandlerMethodArgumentResolver {
 
@@ -43,11 +42,13 @@ public class AuthUserArgumentResolver implements HandlerMethodArgumentResolver {
         if (!(principal instanceof AuthenticatedMember member)) {
             throw new BusinessException(AuthErrorCode.MEMBER_REQUIRED);
         }
+
         return type == Long.class ? member.memberId() : member;
     }
 
     private AuthPrincipal currentPrincipal() {
         final Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+
         if (authentication == null
                 || !authentication.isAuthenticated()
                 || !(authentication.getPrincipal() instanceof AuthPrincipal principal)) {

@@ -55,9 +55,16 @@ class MemberLayerArchitectureTest {
     static final ArchRule DOMAIN_DOES_NOT_KNOW_HTTP = noClasses()
             .that().resideInAPackage("..domain..")
             .should().dependOnClassesThat()
-            .resideInAnyPackage("..presentation..", "framey.web.advice..", "framey.web.swagger..",
-                    "org.springframework..", "framey.messaging..", "framey.redis..",
-                    "framey.security..", "java.net.http..")
+            .resideInAnyPackage(
+                    "..presentation..",
+                    "framey.web.advice..",
+                    "framey.web.swagger..",
+                    "org.springframework..",
+                    "framey.messaging..",
+                    "framey.redis..",
+                    "framey.security..",
+                    "java.net.http.."
+            )
             .because("Domain은 HTTP 상태를 모르고 오류의 종류만 ErrorCode로 정한다")
             .allowEmptyShould(true);
 

@@ -7,6 +7,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.NullMarked;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -14,6 +15,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
+@NullMarked
 @RequiredArgsConstructor
 public class InternalApiAuthenticationFilter extends OncePerRequestFilter {
 
@@ -35,8 +37,11 @@ public class InternalApiAuthenticationFilter extends OncePerRequestFilter {
             final FilterChain filterChain
     ) throws ServletException, IOException {
         if (!isAuthorized(request)) {
-            failureHandler.reject(request, response,
-                    new BusinessException(AuthErrorCode.INTERNAL_API_UNAUTHORIZED));
+            failureHandler.reject(
+                    request,
+                    response,
+                    new BusinessException(AuthErrorCode.INTERNAL_API_UNAUTHORIZED)
+            );
             return;
         }
         filterChain.doFilter(request, response);

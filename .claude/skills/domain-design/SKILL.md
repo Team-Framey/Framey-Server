@@ -12,7 +12,7 @@ description: Review FRAMEY entities and domain models for DDD principles, packag
 - `@Setter` / `@Data` 사용 금지 — 상태 변경은 의도 있는 도메인 메서드로 수행
 - 생성은 생성자 또는 정적 팩터리 메서드로 제한한다
 - 시각 필드는 `Instant`(DB `TIMESTAMPTZ`)를 사용하고 `LocalDateTime`을 쓰지 않는다 — 현재 시각은 메서드 인자로 받아 테스트 가능하게 한다 (`Instant.now()`는 Service/Adapter에서 만든다)
-- Entity는 필드와 생성 팩터리만 간단하게 둔다. `@NoArgsConstructor(access = PROTECTED)`와 `@AllArgsConstructor(access = PRIVATE)`를 붙이고 `of(...)`/`create(...)`는 ID를 포함한 필드를 모두 인자로 받아 전체 인자 생성자를 호출한다(팩터리에서 `null`·기본값을 채우지 않고, 새 객체의 ID는 호출하는 쪽이 `null`을 넘긴다. 예외로 `PhotoSlot`·`CollageArchive`의 `of`는 ID(와 `@Version`)를 받지 않고, 전체 값은 `restore`가 받는다). 상태를 바꾸는 메서드는 필드 대입만 하고, 필수값과 업무 규칙은 Service에서 검증한다(위반 시 `BusinessException` + 도메인 `ErrorCode`).
+- Entity는 필드와 생성 팩터리만 간단하게 둔다. `@NoArgsConstructor(access = PROTECTED)`와 `@AllArgsConstructor(access = PRIVATE)`를 붙이고 `of(...)`/`create(...)`는 ID를 포함한 필드를 모두 인자로 받아 전체 인자 생성자를 호출한다(팩터리에서 `null`·기본값을 채우지 않고, 새 객체의 ID는 호출하는 쪽이 `null`을 넘긴다. 예외로 `PhotoSlot`·`CollageArchive`의 `of`는 ID(와 `@Version`)를 받지 않고, 전체 값은 `restore`가 받는다). 상태를 바꾸는 메서드는 필드 대입만 하고, 필수값과 업무 규칙은 Service에서 검증한다(위반 시 `BusinessException` + 도메인 `ErrorCode`). 회원 세션(`MemberSession`·`UsedRefreshToken`·`RefreshToken`)은 예외로 도메인이 스스로 규칙을 지킨다(`CLAUDE.md`의 "회원 토큰 정책").
 - Entity를 추가·변경하면 Flyway 마이그레이션(`src/main/resources/db/migration/{service}/V{n}__*.sql`)을 함께 추가한다. `ddl-auto`는 `validate`라서 Entity와 SQL이 불일치하면 기동이 실패한다. 병합된 마이그레이션은 수정하지 않는다.
 
 ## 패키지

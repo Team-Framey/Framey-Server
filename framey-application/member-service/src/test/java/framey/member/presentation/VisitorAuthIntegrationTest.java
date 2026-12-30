@@ -1,11 +1,14 @@
 package framey.member.presentation;
 
 import com.jayway.jsonpath.JsonPath;
+
 import framey.security.application.port.out.token.SecretProvider;
 import framey.security.infrastructure.client.HttpVisitorSessionValidator;
 import framey.web.exception.BusinessException;
 import framey.web.exception.CommonErrorCode;
+
 import jakarta.servlet.Filter;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -132,6 +135,7 @@ class VisitorAuthIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTH-010"));
+
         assertThatThrownBy(() -> remoteValidator("wrong").authenticate(token))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", CommonErrorCode.SERVICE_UNAVAILABLE);
@@ -183,8 +187,10 @@ class VisitorAuthIntegrationTest {
                                 .header("X-Internal-Secret", internalSecret)
                                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                         .andExpect(status().isServiceUnavailable());
+
                 assertThat(redisTemplate.getExpire(sessionKey, TimeUnit.MILLISECONDS))
                         .isPositive().isLessThanOrEqualTo(expiration);
+
                 assertThat(redisTemplate.opsForValue().get(sessionKey)).isEqualTo(value);
             }
         } finally {
@@ -202,6 +208,7 @@ class VisitorAuthIntegrationTest {
         try {
             assertThat(remoteValidator(internalSecret).authenticate(token).map(visitor -> visitor.visitorId()))
                     .contains(visitorId);
+
             assertThat(timeToLive(token)).isBetween(1790L, 1800L);
         } finally {
             redisTemplate.delete(key(token));
