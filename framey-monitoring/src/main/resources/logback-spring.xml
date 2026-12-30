@@ -22,8 +22,10 @@
 			name="CONSOLE"
 			class="ch.qos.logback.core.ConsoleAppender">
 
-		<encoder>
-			<pattern>${CONSOLE_LOG_PATTERN}</pattern>
+		<encoder class="ch.qos.logback.core.encoder.LayoutWrappingEncoder">
+			<layout class="framey.monitoring.logging.MaskingPatternLayout">
+				<pattern>${CONSOLE_LOG_PATTERN}</pattern>
+			</layout>
 			<charset>UTF-8</charset>
 		</encoder>
 
@@ -48,8 +50,10 @@
 
 		</rollingPolicy>
 
-		<encoder>
-			<pattern>${FILE_LOG_PATTERN}</pattern>
+		<encoder class="ch.qos.logback.core.encoder.LayoutWrappingEncoder">
+			<layout class="framey.monitoring.logging.MaskingPatternLayout">
+				<pattern>${FILE_LOG_PATTERN}</pattern>
+			</layout>
 			<charset>UTF-8</charset>
 		</encoder>
 
@@ -57,6 +61,7 @@
 
 	<springProfile name="local,test">
 		<logger name="framey" level="DEBUG"/>
+		<logger name="org.hibernate.SQL" level="DEBUG"/>
 	</springProfile>
 
 	<root level="INFO">
