@@ -12,10 +12,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import static framey.messaging.infrastructure.persistence.query.OutboxEventQueries.DELETE_PUBLISHED_BEFORE;
-import static framey.messaging.infrastructure.persistence.query.OutboxEventQueries.FIND_CLAIMED_BY_ID_FOR_UPDATE;
-import static framey.messaging.infrastructure.persistence.query.OutboxEventQueries.FIND_DUE_BY_ID_FOR_UPDATE;
-import static framey.messaging.infrastructure.persistence.query.OutboxEventQueries.FIND_DUE_IDS;
+import static framey.messaging.infrastructure.persistence.query.OutboxEventQueries.*;
 
 // Outbox 이벤트의 JPA 기반 영속성 처리
 public interface OutboxEventJpaRepository

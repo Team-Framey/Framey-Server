@@ -7,6 +7,7 @@ import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -30,14 +31,18 @@ class AuthPropertiesTest {
 
     @Test
     void allowsMissingBaseUrlAndMinimumTimeout() {
-        assertThatCode(() -> new AuthProperties.SessionCheck(null, MIN_TIMEOUT, MIN_TIMEOUT))
+        assertThatCode(() -> new AuthProperties.SessionCheck(
+                null, MIN_TIMEOUT, MIN_TIMEOUT, false, List.of()
+        ))
                 .doesNotThrowAnyException();
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"", " ", "\t"})
     void rejectsConfiguredBlankBaseUrl(final String baseUrl) {
-        assertThatThrownBy(() -> new AuthProperties.SessionCheck(baseUrl, MIN_TIMEOUT, MIN_TIMEOUT))
+        assertThatThrownBy(() -> new AuthProperties.SessionCheck(
+                baseUrl, MIN_TIMEOUT, MIN_TIMEOUT, false, List.of()
+        ))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("base-url");
     }
@@ -45,10 +50,14 @@ class AuthPropertiesTest {
     @ParameterizedTest
     @MethodSource("invalidTimeouts")
     void rejectsInvalidTimeouts(final Duration timeout) {
-        assertThatThrownBy(() -> new AuthProperties.SessionCheck(null, timeout, MIN_TIMEOUT))
+        assertThatThrownBy(() -> new AuthProperties.SessionCheck(
+                null, timeout, MIN_TIMEOUT, false, List.of()
+        ))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("connect-timeout");
-        assertThatThrownBy(() -> new AuthProperties.SessionCheck(null, MIN_TIMEOUT, timeout))
+        assertThatThrownBy(() -> new AuthProperties.SessionCheck(
+                null, MIN_TIMEOUT, timeout, false, List.of()
+        ))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("read-timeout");
     }

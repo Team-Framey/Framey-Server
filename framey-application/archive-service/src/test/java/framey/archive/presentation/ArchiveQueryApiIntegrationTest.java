@@ -45,7 +45,6 @@ class ArchiveQueryApiIntegrationTest extends ArchiveApiTestSupport {
         mockMvc.perform(get("/api/v1/archives").param("size", "2")
                         .header(HttpHeaders.AUTHORIZATION, bearer(memberId)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value("SC-001"))
                 .andExpect(jsonPath("$.data.items.length()").value(2))
                 .andExpect(jsonPath("$.data.items[0].archiveId").value(third))
                 .andExpect(jsonPath("$.data.items[0].themeName").value("Theme 3"))

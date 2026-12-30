@@ -8,8 +8,8 @@ spring:
 
   # 로컬 RabbitMQ 연결
   rabbitmq:
-    host: ${LOCAL_RABBITMQ_HOST:localhost}
-    port: ${LOCAL_RABBITMQ_PORT:5672}
+    host: ${LOCAL_RABBITMQ_HOST}
+    port: ${LOCAL_RABBITMQ_PORT}
     username: ${LOCAL_RABBITMQ_USER}
     password: ${LOCAL_RABBITMQ_PASSWORD}
 
@@ -40,6 +40,8 @@ framey:
       public-key: ${LOCAL_JWT_PUBLIC_KEY}
     session-check:
       base-url: http://localhost:8081
+      allow-insecure-http: true
+      allowed-insecure-hosts: [localhost]
   archive:
     s3:
       bucket: ${LOCAL_S3_BUCKET}

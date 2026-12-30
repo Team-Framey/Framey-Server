@@ -71,9 +71,9 @@ class MemberLayerArchitectureTest {
     @ArchTest
     static final ArchRule INTERNAL_CONTROLLERS_ARE_HIDDEN = classes()
             .that().resideInAPackage("..presentation.internal..")
+            .and().areAnnotatedWith("org.springframework.web.bind.annotation.RestController")
             .should().beAnnotatedWith("io.swagger.v3.oas.annotations.Hidden")
-            .because("서비스 간 내부 API는 외부 문서에 노출하지 않는다")
-            .allowEmptyShould(true);
+            .because("서비스 간 내부 API는 외부 문서에 노출하지 않는다");
 
     @ArchTest
     static final ArchRule VALUE_OBJECTS_DO_NOT_REFERENCE_ENTITIES = noClasses()

@@ -15,8 +15,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class HttpVisitorSessionValidator implements VisitorSessionValidator {
 
-    private static final String STATUS_PATH = "/internal/v1/visitor-session";
-    private static final String VERIFY_PATH = "/internal/v1/visitor-sessions/verify";
+    private static final String STATUS_PATH = "/api/v1/visitor/internal/session/status";
+    private static final String VERIFY_PATH = "/api/v1/visitor/internal/verify";
 
     private final RestClient restClient;
 

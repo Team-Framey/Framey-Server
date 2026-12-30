@@ -13,7 +13,7 @@ import framey.archive.presentation.dto.response.SaveArchiveResponse;
 import framey.archive.presentation.dto.response.UploadUrlResponse;
 import framey.security.domain.exception.AuthErrorCode;
 import framey.web.exception.CommonErrorCode;
-import framey.web.response.ApiResponse;
+import framey.web.response.SuccessResponse;
 import framey.web.swagger.annotation.ApiErrorCodeExample;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -26,7 +26,7 @@ public interface ArchiveApiDocs {
     @ApiErrorCodeExample(value = CommonErrorCode.class,
             include = {"INVALID_REQUEST_PARAMETER", "AUTHENTICATION_REQUIRED", "SERVICE_UNAVAILABLE"})
     @ApiErrorCodeExample(value = AuthErrorCode.class, include = "MEMBER_REQUIRED")
-    ResponseEntity<ApiResponse<ArchivePageResponse>> getArchives(
+    ResponseEntity<SuccessResponse<ArchivePageResponse>> getArchives(
             Long memberId,
             @Parameter(description = "이전 응답의 nextCursor. 첫 페이지는 생략") String cursor,
             @Parameter(description = "페이지 크기(1~50)", example = "20") int size
@@ -37,7 +37,7 @@ public interface ArchiveApiDocs {
     @ApiErrorCodeExample(value = CommonErrorCode.class,
             include = {"INVALID_REQUEST_PARAMETER", "AUTHENTICATION_REQUIRED", "SERVICE_UNAVAILABLE"})
     @ApiErrorCodeExample(value = AuthErrorCode.class, include = "MEMBER_REQUIRED")
-    ResponseEntity<ApiResponse<ArchiveDetailResponse>> getArchive(
+    ResponseEntity<SuccessResponse<ArchiveDetailResponse>> getArchive(
             Long memberId,
             @Parameter(description = "보관함 항목 ID", example = "1", required = true) Long archiveId
     );
@@ -51,7 +51,7 @@ public interface ArchiveApiDocs {
             include = {"INVALID_REQUEST_PARAMETER", "AUTHENTICATION_REQUIRED", "TOO_MANY_REQUESTS",
                     "SERVICE_UNAVAILABLE"})
     @ApiErrorCodeExample(value = AuthErrorCode.class, include = "MEMBER_REQUIRED")
-    ResponseEntity<ApiResponse<UploadUrlResponse>> createUploadUrls(Long memberId, CreateUploadUrlRequest request);
+    ResponseEntity<SuccessResponse<UploadUrlResponse>> createUploadUrls(Long memberId, CreateUploadUrlRequest request);
 
     @Operation(summary = "보관함 저장·교체", description = """
             업로드한 파일을 보관함에 저장한다. 새 작업은 201, 같은 작업의 교체는 200이다. \
@@ -61,7 +61,7 @@ public interface ArchiveApiDocs {
     @ApiErrorCodeExample(value = CommonErrorCode.class,
             include = {"INVALID_REQUEST_PARAMETER", "AUTHENTICATION_REQUIRED", "SERVICE_UNAVAILABLE"})
     @ApiErrorCodeExample(value = AuthErrorCode.class, include = "MEMBER_REQUIRED")
-    ResponseEntity<ApiResponse<SaveArchiveResponse>> saveArchive(
+    ResponseEntity<SuccessResponse<SaveArchiveResponse>> saveArchive(
             Long memberId,
             @Parameter(description = "작업 ID", required = true) UUID workId,
             SaveArchiveRequest request
@@ -73,7 +73,7 @@ public interface ArchiveApiDocs {
     @ApiErrorCodeExample(value = CommonErrorCode.class,
             include = {"INVALID_REQUEST_PARAMETER", "AUTHENTICATION_REQUIRED", "SERVICE_UNAVAILABLE"})
     @ApiErrorCodeExample(value = AuthErrorCode.class, include = "MEMBER_REQUIRED")
-    ResponseEntity<ApiResponse<Void>> deleteArchive(
+    ResponseEntity<SuccessResponse<Void>> deleteArchive(
             Long memberId,
             @Parameter(description = "보관함 항목 ID", example = "1", required = true) Long archiveId
     );

@@ -1,11 +1,11 @@
 # Swagger 적용 가이드
 > 작성일: 2026.09.27 <br>
 > 작성자: [@young0311](https://github.com/young0311) <br>
-> 현행화: 2026.12.27 — 실제 서비스 설정·통합 Swagger·공통 예외 문서화 기준 <br>
+> 현행화: 2026.12.29 — 응답 형식 분리와 member 외부·내부 API 패키지 반영 <br>
 
 ## 1. 구성과 의존성
 
-- Swagger 공통 코드는 `framey-common/framey-web`의 `framey.web.config.SwaggerConfig`, `framey.web.swagger.ErrorCodeExampleCustomizer`, `framey.web.swagger.annotation`에 있다.
+- Swagger 공통 코드는 `framey-common/framey-web`의 `framey.web.config.SwaggerConfig`, `framey.web.swagger.customizer`, `framey.web.swagger.annotation`에 있다.
 - 서비스 모듈은 `framey-web`에 의존하면 된다. 기존 3개 서비스는 이미 의존하고 있으므로 springdoc이나 공통 설정 빈을 중복 등록하지 않는다.
 - `framey-web`은 독립 실행 앱이 아니므로 자체 Swagger 접속 주소는 없다.
 
@@ -22,14 +22,15 @@ dependencies {
 ```groovy
 api 'org.springframework.boot:spring-boot-starter-web'
 implementation 'org.springframework.boot:spring-boot-starter-validation'
-api 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.1'
+api 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.1'
 ```
 
 `SwaggerConfig`는 `springdoc.api-docs.enabled=true`일 때 자동 구성된다. 속성을 생략해도 공통 구성이 활성화된다고 가정하지 않는다. 다음을 등록한다.
 
 - 공통 OpenAPI 정보: 제목 `Framey API`, 버전 `1.0.0`.
 - HTTP bearer/JWT 보안 스키마 `bearerAuth`와 전역 보안 요구사항.
-- `@PublicApi` 및 `@ApiErrorCodeExample`을 처리하는 `ErrorCodeExampleCustomizer`.
+- `@PublicApi`가 붙은 API의 인증 표시를 제거하는 `PublicApiCustomizer`.
+- `@ApiErrorCodeExample`로 오류 응답 예제를 추가하는 `ErrorCodeExampleCustomizer`.
 
 ## 2. 환경별 실제 설정
 
@@ -90,20 +91,22 @@ springdoc 기본 진입점 `/swagger-ui.html`도 사용할 수 있다. `server.p
           └─ /api-docs/archive  → archive-dev:8083/v3/api-docs
 ```
 
-- `framey-infrastructure/swagger-dev/Dockerfile`은 `swaggerapi/swagger-ui:v5.31.0`을 사용하며 `CONFIG_URL=/swagger-config.json`으로 구성한다.
+- `framey-infrastructure/swagger-dev/Dockerfile`은 `swaggerapi/swagger-ui:v5.36.0`을 사용하며 `CONFIG_URL=/swagger-config.json`으로 구성한다.
 - `swagger-config.json`의 `urls`가 위 세 문서를 등록하고 기본 선택은 `Member Service`다. 실행 시간 표시·메서드/태그 정렬·인증 값 유지도 이 파일에서 설정한다. 서비스 UI 설정과 혼동하지 않는다.
-- Nginx는 `/api/v1/members`, `/api/v1/collages`, `/api/v1/archives` 및 하위 경로를 각 서비스로 전달한다. 새 API 루트가 생기면 Try it out 요청 경로도 프록시되는지 확인한다.
+- Nginx는 `/api/v1/members`, `/api/v1/visitor`, `/api/v1/collages`, `/api/v1/archives` 및 하위 경로를 각 서비스로 전달한다. 새 API 루트가 생기면 Try it out 요청 경로도 프록시되는지 확인한다.
 - 서비스 추가·경로 변경 시 `swagger-config.json`, Nginx 라우팅, 배포 compose 및 서비스 포트를 함께 점검한다.
 
 ## 3. 문서화 인터페이스와 Controller 분리
 
 Swagger 어노테이션(`@Tag`, `@Operation`, `@Parameter`, `@ApiResponse`, `@ApiErrorCodeExample`)은 별도 `{Domain}ApiDocs` 인터페이스에 선언하고 Controller가 구현한다. Controller에는 요청 매핑·검증·Service 위임 등 실행 책임을 둔다. 인터페이스의 메서드명과 파라미터 타입은 구현과 일치해야 한다.
 
+member-service는 앱이 호출하는 API를 `presentation.external`, 다른 서비스가 호출하는 API를 `presentation.internal`에 둔다. 문서화 인터페이스는 `presentation.external.docs`에 작성한다(실제 예: `VisitorAuthApiDocs` → `VisitorAuthController`). 내부 API는 문서에 노출하지 않으므로 문서화 인터페이스를 만들지 않고 Controller에 `@Hidden`을 붙인다.
+
 다음은 작성 형식 예시이며 현재 회원 탈퇴 Controller가 구현되어 있다는 의미는 아니다. 예시의 `SOCIAL_ACCOUNT_EXISTS`는 형식 설명용 이름이며 현재 `MemberErrorCode`에 없다. 실제 적용할 때는 enum에 있는 상수 이름을 적는다.
 
 ```java
 import framey.member.domain.exception.MemberErrorCode;
-import framey.web.response.ApiResponse;
+import framey.web.response.SuccessResponse;
 import framey.web.swagger.annotation.ApiErrorCodeExample;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -118,7 +121,7 @@ public interface MemberApiDocs {
             value = MemberErrorCode.class,
             include = "SOCIAL_ACCOUNT_EXISTS"
     )
-    ResponseEntity<ApiResponse<Void>> withdraw(
+    ResponseEntity<SuccessResponse<Void>> withdraw(
             @Parameter(description = "회원 ID", example = "1", required = true) final Long memberId
     );
 }
@@ -126,23 +129,22 @@ public interface MemberApiDocs {
 
 - 구현 Controller는 `@RestController`, `@RequestMapping`, `@DeleteMapping` 등 실행 매핑을 선언하고 `implements MemberApiDocs`로 연결한다. 경로 변수는 `@PathVariable("memberId")`처럼 이름을 명시한다.
 - Query Parameter는 구현 메서드의 `@RequestParam`과 문서 인터페이스의 `@Parameter` 설명·기본값이 일치하게 작성한다.
-- 반환형은 `ResponseEntity<ApiResponse<T>>`다. Entity나 raw Map을 직접 반환하지 않으며 Controller는 Service 호출과 Application Result → Response DTO 변환만 담당한다.
-- 성공 응답은 `success(SuccessCode)` 또는 `successWithData(SuccessCode, data)`를 static import한다. 데이터가 없으면 전자, 있으면 후자를 사용한다. HTTP 상태는 `ResponseEntity`에서 정하며 SuccessCode만 바꿔도 201로 변경되지는 않는다.
+- 반환형은 `ResponseEntity<SuccessResponse<T>>`다. Entity나 raw Map을 직접 반환하지 않으며 Controller는 Service 호출과 Application Result → Response DTO 변환만 담당한다.
+- 성공 응답은 데이터가 있으면 `SuccessResponse.of(data)` 또는 `of(data, message)`, 없으면 `of(message)`를 사용한다. HTTP 상태는 `ResponseEntity`에서 정한다.
 - 예외 응답은 Controller에서 try-catch로 만들지 않고 `CommonExceptionHandler`에 맡긴다.
 
 ## 4. Request·Response DTO
 
 DTO는 Java record를 사용한다. Request의 Jakarta Validation 제약은 실제 입력 검증용이며 Controller의 `@Valid`와 연결한다. `@Schema`는 문서 설명이지 검증을 수행하는 어노테이션이 아니다.
 
-Response DTO의 각 필드에는 `@Schema(description = ..., requiredMode = Schema.RequiredMode.REQUIRED)`를 작성한다. DTO 수준 `@Schema`는 인터페이스 분리 규칙과 무관하게 허용한다. Result → Response 변환은 DTO의 `from(final XxxResult result)`에서 수행한다.
+`@Schema`는 이름과 타입만으로 의미를 알 수 없는 필드에만 작성한다. 단위(초·밀리초), 기준 시점, 허용 값, `null`의 의미가 해당한다. `@Schema`가 없어도 필드 이름과 타입은 문서에 표시되므로 이름을 풀어 쓰기만 하는 설명은 적지 않는다. Result → Response 변환은 DTO의 `from(final XxxResult result)`에서 수행한다.
 
 ```java
 import io.swagger.v3.oas.annotations.media.Schema;
 
-@Schema(description = "회원 프로필 응답")
 public record MemberProfileResponse(
-        @Schema(description = "회원 ID", example = "1", requiredMode = Schema.RequiredMode.REQUIRED) Long memberId,
-        @Schema(description = "닉네임", example = "framey", requiredMode = Schema.RequiredMode.REQUIRED) String nickname
+        Long memberId,
+        @Schema(description = "닉네임. 정하지 않은 회원은 null", example = "framey") String nickname
 ) {
 }
 ```
@@ -153,7 +155,7 @@ public record MemberProfileResponse(
 
 - 기본 OpenAPI 보안 요구사항은 `bearerAuth`다. Swagger의 Authorize에는 Access Token 값만 입력하면 `Authorization: Bearer ...`가 구성된다.
 - 이는 Swagger 문서·요청 UI 설정이지 서버의 JWT 검증이나 접근 제어를 구현하는 기능이 아니다.
-- 공개 API는 문서화 인터페이스의 메서드에 `@PublicApi`를 선언한다. Customizer는 메서드 어노테이션을 읽어 해당 operation의 security를 비운다. 실제 인증 허용 정책은 별도로 적용해야 한다.
+- 공개 API는 문서화 인터페이스의 메서드에 `@PublicApi`를 선언한다. `PublicApiCustomizer`는 메서드 어노테이션을 읽어 해당 operation의 security를 비운다. 실제 인증 허용 정책은 별도로 적용해야 한다.
 - 모든 메서드가 공개라면 **구현 Controller 클래스**에 `@PublicApi`를 붙일 수 있다. 현재 클래스 단위 검사는 실제 bean 타입의 `isAnnotationPresent`를 사용하므로 인터페이스 타입 선언만으로 적용된다고 가정하지 않는다.
 - 통합 UI는 `persistAuthorization=true`다. 공용 PC에서 사용한 인증 정보는 정리한다.
 
@@ -187,6 +189,7 @@ public record MemberProfileResponse(
 ### 필터링·반복 선언·여러 enum
 
 - `include`는 `"SOCIAL_ACCOUNT_EXISTS"`처럼 enum 이름이다. `"MEMBER-016"` 같은 코드값이 아니다. 필터는 내부 오류의 CM-003 치환 전 원래 enum에 적용된다.
+- `include`에 `value`의 어느 enum에도 없는 이름을 적으면 문서 생성이 `IllegalArgumentException`으로 실패한다. 오류 메시지에서 잘못된 이름과 enum 타입을 확인한다. 같은 이름을 중복해서 적는 것은 허용한다.
 - 상태가 다른 코드도 한 선언에 함께 적을 수 있다. enum마다 다른 `include`가 필요할 때 `@ApiErrorCodeExample`을 반복 선언한다.
 - 한 선언의 `value = {CommonErrorCode.class, MemberErrorCode.class}`로 여러 enum을 지정할 수도 있다.
 - 도메인 enum에는 요청 오류와 서버 내부 오류가 함께 있을 수 있으므로 실제로 노출할 코드만 `include`로 제한한다.
@@ -242,7 +245,7 @@ CommonErrorCode는 종류에 따라 400(CM-001·CM-005), 401(CM-006), 404(CM-004
 - dev의 Failed to load API definition은 `/api-docs/{서비스}` 응답과 Nginx upstream·서비스 상태를 확인한다. Try it out 실패는 실제 API 경로의 프록시와 인증을 별도로 확인한다.
 - 새 서비스를 등록할 때는 통합 UI 목록과 문서 프록시뿐 아니라 API 프록시도 함께 추가한다.
 
-`ErrorCodeExampleCustomizerTest`는 공통 코드 상태·종류별 도메인 상태·내부 오류 병합·인터페이스 어노테이션·기존 예제 보존을 검증한다. `CommonExceptionHandlerHttpTest`는 실제 HTTP 예외 응답을 MockMvc standalone으로 검증한다. 둘 다 외부 DB·RabbitMQ 없이 실행된다.
+`ErrorCodeExampleCustomizerTest`는 공통 코드 상태·종류별 도메인 상태·내부 오류 병합·인터페이스 어노테이션·기존 예제 보존·`include` 이름 검증을, `PublicApiCustomizerTest`는 공개 API의 인증 표시 제거를 검증한다. `CommonExceptionHandlerHttpTest`는 실제 HTTP 예외 응답을 MockMvc standalone으로 검증한다. 모두 외부 DB·RabbitMQ 없이 실행된다.
 
 ```bash
 ./gradlew :framey-common:framey-web:test

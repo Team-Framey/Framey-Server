@@ -1,12 +1,15 @@
 package framey.web.advice;
 
-import static framey.web.response.ApiResponse.fail;
+import java.util.List;
+import java.util.stream.Stream;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.BindException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeException;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
@@ -24,8 +27,8 @@ import framey.web.exception.BusinessException;
 import framey.web.exception.CommonErrorCode;
 import framey.web.exception.ErrorHttpStatus;
 import framey.web.exception.TooManyRequestsException;
-import framey.web.response.ApiResponse;
 import framey.web.response.ErrorCode;
+import framey.web.response.ErrorResponse;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 
@@ -34,29 +37,29 @@ import lombok.extern.slf4j.Slf4j;
 public class CommonExceptionHandler {
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-    public ResponseEntity<ApiResponse<Void>> handleMethodNotAllowedException(
+    public ResponseEntity<ErrorResponse> handleMethodNotAllowedException(
             final HttpRequestMethodNotSupportedException e
     ) {
         log.warn("{} 발생!", e.getClass().getSimpleName(), e);
         return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
                 .headers(e.getHeaders())
-                .body(fail(CommonErrorCode.METHOD_NOT_ALLOWED));
+                .body(ErrorResponse.of(CommonErrorCode.METHOD_NOT_ALLOWED));
     }
 
     @ExceptionHandler({HttpMediaTypeNotSupportedException.class, HttpMediaTypeNotAcceptableException.class})
-    public ResponseEntity<ApiResponse<Void>> handleMediaTypeException(final HttpMediaTypeException e) {
+    public ResponseEntity<ErrorResponse> handleMediaTypeException(final HttpMediaTypeException e) {
         log.warn("{} 발생!", e.getClass().getSimpleName(), e);
         return ResponseEntity.status(e.getStatusCode())
                 .headers(e.getHeaders())
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(fail(CommonErrorCode.INVALID_REQUEST));
+                .body(ErrorResponse.of(CommonErrorCode.INVALID_REQUEST, e.getStatusCode().value()));
     }
 
     @ExceptionHandler(NoResourceFoundException.class)
-    public ResponseEntity<ApiResponse<Void>> handleNoResourceFoundException(final NoResourceFoundException e) {
+    public ResponseEntity<ErrorResponse> handleNoResourceFoundException(final NoResourceFoundException e) {
         log.warn("{} 발생!", e.getClass().getSimpleName(), e);
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(fail(CommonErrorCode.NOT_FOUND));
+                .body(ErrorResponse.of(CommonErrorCode.NOT_FOUND));
     }
 
     @ExceptionHandler({
@@ -67,26 +70,26 @@ public class CommonExceptionHandler {
             MissingRequestHeaderException.class,
             MethodArgumentTypeMismatchException.class
     })
-    public ResponseEntity<ApiResponse<Void>> handleValidationException(final Exception e) {
+    public ResponseEntity<ErrorResponse> handleValidationException(final Exception e) {
         if (e instanceof HandlerMethodValidationException validationException
                 && validationException.isForReturnValue()) {
             return handleException(e);
         }
         log.warn("{} 발생!", e.getClass().getSimpleName(), e);
         return ResponseEntity.badRequest()
-                .body(fail(CommonErrorCode.INVALID_REQUEST_PARAMETER));
+                .body(ErrorResponse.of(CommonErrorCode.INVALID_REQUEST_PARAMETER, toFieldErrors(e)));
     }
 
     @ExceptionHandler(TooManyRequestsException.class)
-    public ResponseEntity<ApiResponse<Void>> handleTooManyRequestsException(final TooManyRequestsException e) {
+    public ResponseEntity<ErrorResponse> handleTooManyRequestsException(final TooManyRequestsException e) {
         log.warn("{} 발생! errorCode={}", e.getClass().getSimpleName(), e.getErrorCode().getValue());
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.getRetryAfterSeconds()))
-                .body(fail(e.getErrorCode()));
+                .body(ErrorResponse.of(e.getErrorCode()));
     }
 
     @ExceptionHandler(BusinessException.class)
-    public ResponseEntity<ApiResponse<Void>> handleBusinessException(final BusinessException e) {
+    public ResponseEntity<ErrorResponse> handleBusinessException(final BusinessException e) {
         final ErrorCode errorCode = e.getErrorCode();
         final HttpStatus status = ErrorHttpStatus.from(errorCode.getType());
 
@@ -97,22 +100,58 @@ public class CommonExceptionHandler {
         }
 
         return ResponseEntity.status(status)
-                .body(fail(status == HttpStatus.INTERNAL_SERVER_ERROR
+                .body(ErrorResponse.of(status == HttpStatus.INTERNAL_SERVER_ERROR
                         ? CommonErrorCode.INTERNAL_SERVER_ERROR : errorCode));
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
-    public ResponseEntity<ApiResponse<Void>> handleConstraintViolationException(final ConstraintViolationException e) {
+    public ResponseEntity<ErrorResponse> handleConstraintViolationException(final ConstraintViolationException e) {
         log.warn("{} 발생!", e.getClass().getSimpleName(), e);
         return ResponseEntity.badRequest()
-                .body(fail(CommonErrorCode.INVALID_REQUEST_PARAMETER));
+                .body(ErrorResponse.of(CommonErrorCode.INVALID_REQUEST_PARAMETER, toFieldErrors(e)));
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiResponse<Void>> handleException(final Exception e) {
+    public ResponseEntity<ErrorResponse> handleException(final Exception e) {
         log.error("{} 발생!", e.getClass().getSimpleName(), e);
 
         return ResponseEntity.internalServerError()
-                .body(fail(CommonErrorCode.INTERNAL_SERVER_ERROR));
+                .body(ErrorResponse.of(CommonErrorCode.INTERNAL_SERVER_ERROR));
+    }
+
+    private List<ErrorResponse.FieldError> toFieldErrors(final Exception e) {
+        if (e instanceof BindException bindException) {
+            return bindException.getFieldErrors().stream()
+                    .map(this::toFieldError)
+                    .toList();
+        }
+        if (e instanceof HandlerMethodValidationException validationException) {
+            return Stream.concat(
+                    validationException.getBeanResults().stream()
+                            .flatMap(result -> result.getFieldErrors().stream())
+                            .map(this::toFieldError),
+                    validationException.getValueResults().stream()
+                            .flatMap(result -> result.getResolvableErrors().stream()
+                                    .map(error -> new ErrorResponse.FieldError(
+                                            result.getMethodParameter().getParameterName(),
+                                            error.getDefaultMessage())))
+            ).toList();
+        }
+        return List.of();
+    }
+
+    private List<ErrorResponse.FieldError> toFieldErrors(final ConstraintViolationException e) {
+        return e.getConstraintViolations().stream()
+                .map(violation -> {
+                    final String path = violation.getPropertyPath().toString();
+                    return new ErrorResponse.FieldError(
+                            path.substring(path.lastIndexOf('.') + 1), violation.getMessage());
+                })
+                .toList();
+    }
+
+    private ErrorResponse.FieldError toFieldError(final FieldError error) {
+        return new ErrorResponse.FieldError(error.getField(), error.isBindingFailure()
+                ? CommonErrorCode.INVALID_REQUEST_PARAMETER.getMessage() : error.getDefaultMessage());
     }
 }

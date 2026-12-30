@@ -1,9 +1,7 @@
 package framey.security.config;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -11,16 +9,14 @@ import java.security.NoSuchAlgorithmException;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -205,15 +201,17 @@ class AuthSecurityTest {
                 .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"));
     }
 
-    @Test
-    void internalPathRequiresExactlyOneSecret() throws Exception {
-        mockMvc.perform(get("/internal/probe").header(HttpHeaders.AUTHORIZATION, bearer(ACTIVE)))
+    @ParameterizedTest
+    @ValueSource(strings = {"/internal/probe", "/api/v1/probe/internal/session"})
+    @DisplayName("내부 경로는 로그인 토큰이 있어도 내부 시크릿이 정확히 하나일 때만 허용한다")
+    void internalPathRequiresExactlyOneSecret(final String path) throws Exception {
+        mockMvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, bearer(ACTIVE)))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTH-010"))
                 .andExpect(header().doesNotExist(HttpHeaders.WWW_AUTHENTICATE));
-        mockMvc.perform(get("/internal/probe").header("X-Internal-Secret", "test-internal-secret", "duplicate"))
+        mockMvc.perform(get(path).header("X-Internal-Secret", "test-internal-secret", "duplicate"))
                 .andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/internal/probe").header("X-Internal-Secret", "test-internal-secret"))
+        mockMvc.perform(get(path).header("X-Internal-Secret", "test-internal-secret"))
                 .andExpect(status().isOk());
     }
 
@@ -315,7 +313,7 @@ class AuthSecurityTest {
     @RestController
     static class ProbeController {
 
-        @GetMapping("/internal/probe")
+        @GetMapping({"/internal/probe", "/api/v1/probe/internal/session"})
         String internal() {
             return "ok";
         }

@@ -40,14 +40,12 @@ class ArchiveSaveApiIntegrationTest extends ArchiveApiTestSupport {
         mockMvc.perform(save(workId, UploadId.issue(BASE.plusSeconds(1)).value(), "Simple")
                         .header(HttpHeaders.AUTHORIZATION, bearer(memberId)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.code").value("SC-002"))
                 .andExpect(jsonPath("$.data.archiveId").isNumber())
                 .andExpect(jsonPath("$.data.savedAt").value("2026-12-27T00:00:01Z"));
 
         mockMvc.perform(save(workId, UploadId.issue(BASE.plusSeconds(2)).value(), "Simple")
                         .header(HttpHeaders.AUTHORIZATION, bearer(memberId)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value("SC-001"))
                 .andExpect(jsonPath("$.data.savedAt").value("2026-12-27T00:00:02Z"));
     }
 
@@ -65,7 +63,9 @@ class ArchiveSaveApiIntegrationTest extends ArchiveApiTestSupport {
         mockMvc.perform(save(UUID.randomUUID(), uploadId, "a\\u0000b")
                         .header(HttpHeaders.AUTHORIZATION, bearer(memberId)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("CM-005"));
+                .andExpect(jsonPath("$.code").value("CM-005"))
+                .andExpect(jsonPath("$.errors[0].field").value("themeName"))
+                .andExpect(jsonPath("$.errors[0].reason").value("사용할 수 없는 문자가 있습니다."));
         mockMvc.perform(save(UUID.randomUUID(), "broken", "Simple").header(HttpHeaders.AUTHORIZATION,
                         bearer(memberId)))
                 .andExpect(status().isBadRequest())

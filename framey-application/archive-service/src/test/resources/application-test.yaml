@@ -29,11 +29,13 @@ spring:
 framey:
   auth:
     internal:
-      secret: ${TEST_INTERNAL_API_SECRET:test-internal-only}
+      secret: ${TEST_INTERNAL_API_SECRET}
     jwt:
       public-key: ${TEST_JWT_PUBLIC_KEY}
     session-check:
       base-url: http://localhost:8081
+      allow-insecure-http: true
+      allowed-insecure-hosts: [localhost]
   # 테스트는 실제 S3에 연결하지 않는다. 서명·클라이언트 생성에 필요한 값만 둔다
   archive:
     # 정리 작업은 테스트가 직접 호출한다

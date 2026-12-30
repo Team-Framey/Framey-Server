@@ -1,8 +1,5 @@
 package framey.archive.presentation;
 
-import static framey.web.response.ApiResponse.success;
-import static framey.web.response.ApiResponse.successWithData;
-
 import java.util.UUID;
 
 import jakarta.validation.Valid;
@@ -33,8 +30,7 @@ import framey.archive.presentation.dto.response.ArchivePageResponse;
 import framey.archive.presentation.dto.response.SaveArchiveResponse;
 import framey.archive.presentation.dto.response.UploadUrlResponse;
 import framey.security.presentation.AuthUser;
-import framey.web.response.ApiResponse;
-import framey.web.response.SuccessCode;
+import framey.web.response.SuccessResponse;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -49,38 +45,38 @@ public class ArchiveController implements ArchiveApiDocs {
 
     @Override
     @GetMapping
-    public ResponseEntity<ApiResponse<ArchivePageResponse>> getArchives(
+    public ResponseEntity<SuccessResponse<ArchivePageResponse>> getArchives(
             @AuthUser final Long memberId,
             @RequestParam(name = "cursor", required = false) final String cursor,
             @RequestParam(name = "size", defaultValue = "20") final int size
     ) {
         final var result = queryService.getPage(new GetArchivePageCommand(memberId, cursor, size));
-        return ResponseEntity.ok(successWithData(SuccessCode.OK, ArchivePageResponse.from(result)));
+        return ResponseEntity.ok(SuccessResponse.of(ArchivePageResponse.from(result)));
     }
 
     @Override
     @GetMapping("/{archiveId}")
-    public ResponseEntity<ApiResponse<ArchiveDetailResponse>> getArchive(
+    public ResponseEntity<SuccessResponse<ArchiveDetailResponse>> getArchive(
             @AuthUser final Long memberId,
             @PathVariable("archiveId") final Long archiveId
     ) {
         final var result = queryService.getDetail(memberId, archiveId);
-        return ResponseEntity.ok(successWithData(SuccessCode.OK, ArchiveDetailResponse.from(result)));
+        return ResponseEntity.ok(SuccessResponse.of(ArchiveDetailResponse.from(result)));
     }
 
     @Override
     @PostMapping("/upload-urls")
-    public ResponseEntity<ApiResponse<UploadUrlResponse>> createUploadUrls(
+    public ResponseEntity<SuccessResponse<UploadUrlResponse>> createUploadUrls(
             @AuthUser final Long memberId,
             @Valid @RequestBody final CreateUploadUrlRequest request
     ) {
         final var result = uploadService.createUploadUrls(request.toCommand(memberId));
-        return ResponseEntity.ok(successWithData(SuccessCode.OK, UploadUrlResponse.from(result)));
+        return ResponseEntity.ok(SuccessResponse.of(UploadUrlResponse.from(result)));
     }
 
     @Override
     @PutMapping("/works/{workId}")
-    public ResponseEntity<ApiResponse<SaveArchiveResponse>> saveArchive(
+    public ResponseEntity<SuccessResponse<SaveArchiveResponse>> saveArchive(
             @AuthUser final Long memberId,
             @PathVariable("workId") final UUID workId,
             @Valid @RequestBody final SaveArchiveRequest request
@@ -88,18 +84,18 @@ public class ArchiveController implements ArchiveApiDocs {
         final SaveArchiveResult result = saveService.save(request.toCommand(memberId, workId));
         final SaveArchiveResponse response = SaveArchiveResponse.from(result);
         if (result.outcome() == SaveOutcome.CREATED) {
-            return ResponseEntity.status(HttpStatus.CREATED).body(successWithData(SuccessCode.CREATED, response));
+            return ResponseEntity.status(HttpStatus.CREATED).body(SuccessResponse.of(response));
         }
-        return ResponseEntity.ok(successWithData(SuccessCode.OK, response));
+        return ResponseEntity.ok(SuccessResponse.of(response));
     }
 
     @Override
     @DeleteMapping("/{archiveId}")
-    public ResponseEntity<ApiResponse<Void>> deleteArchive(
+    public ResponseEntity<SuccessResponse<Void>> deleteArchive(
             @AuthUser final Long memberId,
             @PathVariable("archiveId") final Long archiveId
     ) {
         deleteService.delete(memberId, archiveId);
-        return ResponseEntity.ok(success(SuccessCode.DELETED));
+        return ResponseEntity.ok(SuccessResponse.of("보관함 항목이 삭제되었습니다."));
     }
 }

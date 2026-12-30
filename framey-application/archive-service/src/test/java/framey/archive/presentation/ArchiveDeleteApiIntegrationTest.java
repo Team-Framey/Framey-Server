@@ -18,14 +18,15 @@ class ArchiveDeleteApiIntegrationTest extends ArchiveApiTestSupport {
     private static final Instant BASE = Instant.parse("2026-12-27T00:00:00Z");
 
     @Test
-    @DisplayName("자기 항목을 지우면 200 SC-004로 응답하고 다시 지우면 404 ARCHIVE-001이다")
+    @DisplayName("자기 항목을 지우면 200과 안내 메시지로 응답하고 다시 지우면 404 ARCHIVE-001이다")
     void deletesOwnArchive() throws Exception {
         final long archiveId = rows.insert(memberId, 1, BASE);
 
         mockMvc.perform(delete("/api/v1/archives/{archiveId}", archiveId)
                         .header(HttpHeaders.AUTHORIZATION, bearer(memberId)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value("SC-004"));
+                .andExpect(jsonPath("$.message").value("보관함 항목이 삭제되었습니다."))
+                .andExpect(jsonPath("$.data").doesNotExist());
         mockMvc.perform(delete("/api/v1/archives/{archiveId}", archiveId)
                         .header(HttpHeaders.AUTHORIZATION, bearer(memberId)))
                 .andExpect(status().isNotFound())

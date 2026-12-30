@@ -2,9 +2,7 @@ package framey.security.infrastructure.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.*;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import java.util.UUID;
@@ -22,8 +20,8 @@ import framey.web.exception.CommonErrorCode;
 
 class HttpVisitorSessionValidatorTest {
 
-    private static final String STATUS_URL = "http://member/internal/v1/visitor-session";
-    private static final String VERIFY_URL = "http://member/internal/v1/visitor-sessions/verify";
+    private static final String STATUS_URL = "http://member/api/v1/visitor/internal/session/status";
+    private static final String VERIFY_URL = "http://member/api/v1/visitor/internal/verify";
 
     private final RestClient.Builder builder = RestClient.builder().baseUrl("http://member");
     private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
@@ -73,6 +71,6 @@ class HttpVisitorSessionValidatorTest {
     }
 
     private String body(final String data) {
-        return "{\"code\":\"SC-001\",\"message\":\"ok\",\"data\":" + data + "}";
+        return "{\"data\":" + data + "}";
     }
 }

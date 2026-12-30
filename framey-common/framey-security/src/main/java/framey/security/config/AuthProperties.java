@@ -37,7 +37,9 @@ public record AuthProperties(
     public record SessionCheck(
             String baseUrl,
             @DefaultValue("1s") Duration connectTimeout,
-            @DefaultValue("2s") Duration readTimeout
+            @DefaultValue("2s") Duration readTimeout,
+            @DefaultValue("false") boolean allowInsecureHttp,
+            @DefaultValue List<String> allowedInsecureHosts
     ) {
         public SessionCheck {
             if (baseUrl != null) {

@@ -2,8 +2,8 @@ package framey.web.advice;
 
 import framey.web.exception.BusinessException;
 import framey.web.exception.CommonErrorCode;
-import framey.web.response.ApiResponse;
 import framey.web.response.ErrorCode;
+import framey.web.response.ErrorResponse;
 import framey.web.response.ErrorType;
 import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.DisplayName;
@@ -76,13 +76,14 @@ class CommonExceptionHandlerTest {
                 HttpStatus.INTERNAL_SERVER_ERROR, CommonErrorCode.INTERNAL_SERVER_ERROR);
     }
 
-    private void assertResponse(final ResponseEntity<ApiResponse<Void>> response,
+    private void assertResponse(final ResponseEntity<ErrorResponse> response,
                                 final HttpStatus status, final CommonErrorCode errorCode) {
         assertThat(response.getStatusCode()).isEqualTo(status);
         assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().getCode()).isEqualTo(errorCode.getValue());
         assertThat(response.getBody().getMessage()).isEqualTo(errorCode.getMessage());
-        assertThat(response.getBody().getData()).isNull();
+        assertThat(response.getBody().getStatus()).isEqualTo(status.value());
+        assertThat(response.getBody().getErrors()).isEmpty();
     }
 
     private record TypedError(ErrorType type) implements ErrorCode {
