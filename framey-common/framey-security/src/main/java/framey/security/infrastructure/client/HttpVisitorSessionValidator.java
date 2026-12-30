@@ -36,7 +36,7 @@ public class HttpVisitorSessionValidator implements VisitorSessionValidator {
                 restClient.post()
                         .uri(VERIFY_PATH)
                         .headers(headers -> headers.setBearerAuth(token)),
-                new ParameterizedTypeReference<InternalSessionCall.Payload<Verification>>() {
+                new ParameterizedTypeReference<>() {
                 },
                 result -> result.active() != null
                         && (!result.active() || result.visitorId() != null)

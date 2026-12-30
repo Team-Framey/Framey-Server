@@ -5,6 +5,8 @@ import framey.security.domain.model.AuthPrincipal;
 import framey.security.domain.model.AuthenticatedMember;
 import framey.web.exception.BusinessException;
 import framey.web.exception.CommonErrorCode;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.springframework.core.MethodParameter;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -15,6 +17,7 @@ import org.springframework.web.method.support.ModelAndViewContainer;
 
 import java.util.Set;
 
+@NullMarked
 public class AuthUserArgumentResolver implements HandlerMethodArgumentResolver {
 
     private static final Set<Class<?>> SUPPORTED_TYPES =
@@ -29,9 +32,9 @@ public class AuthUserArgumentResolver implements HandlerMethodArgumentResolver {
     @Override
     public Object resolveArgument(
             final MethodParameter parameter,
-            final ModelAndViewContainer mavContainer,
+            final @Nullable ModelAndViewContainer mavContainer,
             final NativeWebRequest webRequest,
-            final WebDataBinderFactory binderFactory
+            final @Nullable WebDataBinderFactory binderFactory
     ) {
         final AuthPrincipal principal = currentPrincipal();
         final Class<?> type = parameter.getParameterType();

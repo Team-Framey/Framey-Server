@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -22,7 +23,7 @@ public class InternalApiAuthenticationFilter extends OncePerRequestFilter {
     public static final String SECRET_HEADER = "X-Internal-Secret";
 
     private final RequestMatcher internalPaths;
-    private final String secret;
+    private final @Nullable String secret;
     private final AuthFailureHandler failureHandler;
 
     @Override
