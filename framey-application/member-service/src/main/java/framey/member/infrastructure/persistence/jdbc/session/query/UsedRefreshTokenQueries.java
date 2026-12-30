@@ -34,9 +34,24 @@ public final class UsedRefreshTokenQueries {
             """;
 
     public static final String CLEAR_EXPIRED_RESPONSES = """
-            update used_refresh_tokens
+            with cleanup_sessions as materialized (
+                select session.session_id
+                from member_sessions session
+                where exists (
+                    select 1
+                    from used_refresh_tokens used_token
+                    where used_token.session_id = session.session_id
+                      and used_token.encrypted_response is not null
+                      and used_token.retry_until <= :now
+                )
+                order by session.session_id
+                for update of session skip locked
+            )
+            update used_refresh_tokens used_token
             set encrypted_response = null
-            where encrypted_response is not null
-              and retry_until <= :now
+            from cleanup_sessions session
+            where used_token.session_id = session.session_id
+              and used_token.encrypted_response is not null
+              and used_token.retry_until <= :now
             """;
 }

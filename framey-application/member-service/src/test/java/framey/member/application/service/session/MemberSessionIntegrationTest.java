@@ -3,6 +3,8 @@ package framey.member.application.service.session;
 import com.jayway.jsonpath.JsonPath;
 
 import framey.member.application.dto.session.IssuedMemberToken;
+import framey.member.application.port.out.session.MemberSessionStore;
+import framey.member.application.port.out.session.UsedRefreshTokenStore;
 import framey.member.infrastructure.scheduler.ReissueResponseCleanupScheduler;
 import framey.security.domain.model.AuthenticatedMember;
 import framey.security.infrastructure.client.HttpMemberSessionValidator;
@@ -20,12 +22,14 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
@@ -64,6 +68,15 @@ class MemberSessionIntegrationTest {
 
     @LocalServerPort
     private int port;
+
+    @Autowired
+    private MemberSessionStore sessionStore;
+
+    @Autowired
+    private UsedRefreshTokenStore usedTokenStore;
+
+    @Autowired
+    private TransactionTemplate transactionTemplate;
 
     private MockMvc mockMvc;
     private Long memberId;
@@ -298,6 +311,37 @@ class MemberSessionIntegrationTest {
         assertThat(storedResponses(issued)).isZero();
         assertInactive(issued.refreshToken(), requestId);
         assertThat(revokeReason(issued)).isEqualTo("TOKEN_REUSED");
+    }
+
+    @Test
+    @DisplayName("정리는 재발급이 잠근 세션을 건너뛰고 다른 세션만 처리하여 최초 응답을 보존한다")
+    void preservesRetryResponseWhileSessionIsLocked() {
+        final IssuedMemberToken issued = service.issueMemberToken(memberId);
+        final UUID requestId = UUID.randomUUID();
+        final IssuedMemberToken first = service.reissueMemberToken(issued.refreshToken(), requestId);
+        final IssuedMemberToken other = service.issueMemberToken(memberId);
+        service.reissueMemberToken(other.refreshToken(), UUID.randomUUID());
+        final Instant cleanupAt = Instant.now().plusSeconds(30);
+
+        final IssuedMemberToken retried = transactionTemplate.execute(status -> {
+            assertThat(sessionStore.findByIdForUpdate(sessionId(issued))).isPresent();
+
+            final CompletableFuture<Integer> cleanup = CompletableFuture.supplyAsync(() ->
+                    transactionTemplate.execute(cleanupStatus -> usedTokenStore.clearExpiredResponses(cleanupAt)));
+            assertThat(cleanup.orTimeout(5, TimeUnit.SECONDS).join()).isPositive();
+            assertThat(storedResponses(issued)).isEqualTo(1);
+            assertThat(storedResponses(other)).isZero();
+
+            return service.reissueMemberToken(issued.refreshToken(), requestId);
+        });
+
+        assertThat(retried).isEqualTo(first);
+        assertThat(revokeReason(issued)).isNull();
+        assertThat(service.isActive(sessionId(issued), memberId)).isTrue();
+
+        transactionTemplate.executeWithoutResult(status -> usedTokenStore.clearExpiredResponses(cleanupAt));
+
+        assertThat(storedResponses(issued)).isZero();
     }
 
     private ResultActions logout(final IssuedMemberToken token) throws Exception {
