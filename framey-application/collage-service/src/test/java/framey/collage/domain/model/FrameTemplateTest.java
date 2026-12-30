@@ -1,6 +1,7 @@
 package framey.collage.domain.model;
 
 import framey.collage.domain.model.constant.SlotShapeType;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -11,7 +12,14 @@ class FrameTemplateTest {
     @Test
     @DisplayName("프레임은 전달한 값을 그대로 담는다")
     void createsTemplateFromValues() {
-        final FrameTemplate template = FrameTemplate.of(2L, 1L, 6, "background", "sticker", false);
+        final FrameTemplate template = FrameTemplate.of(
+                2L,
+                1L,
+                6,
+                "background",
+                "sticker",
+                false
+        );
 
         assertThat(template.getFrameId()).isEqualTo(2L);
         assertThat(template.getThemeId()).isEqualTo(1L);
@@ -25,7 +33,18 @@ class FrameTemplateTest {
     @DisplayName("슬롯은 위치와 모양, 마스크 키를 담는다")
     void createsSlot() {
         final PhotoSlot slot = PhotoSlot.restore(
-                5L, 1L, 2, 1, 2, 3, 4, -60, SlotShapeType.MASK, "masks/heart.png", 3);
+                5L,
+                1L,
+                2,
+                1,
+                2,
+                3,
+                4,
+                -60,
+                SlotShapeType.MASK,
+                "masks/heart.png",
+                3
+        );
 
         assertThat(slot.getFrameSlotId()).isEqualTo(5L);
         assertThat(slot.getFrameId()).isEqualTo(1L);
@@ -43,7 +62,18 @@ class FrameTemplateTest {
     @Test
     @DisplayName("새 슬롯은 ID 없이 전달한 값으로 만든다")
     void createsNewSlotWithoutId() {
-        final PhotoSlot slot = PhotoSlot.of(1L, 2, 1, 2, 3, 4, -60, SlotShapeType.RECTANGLE, null, 3);
+        final PhotoSlot slot = PhotoSlot.of(
+                1L,
+                2,
+                1,
+                2,
+                3,
+                4,
+                -60,
+                SlotShapeType.RECTANGLE,
+                null,
+                3
+        );
 
         assertThat(slot.getFrameSlotId()).isNull();
         assertThat(slot.getFrameId()).isEqualTo(1L);

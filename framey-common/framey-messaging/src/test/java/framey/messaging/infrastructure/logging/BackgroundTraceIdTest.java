@@ -44,11 +44,13 @@ class BackgroundTraceIdTest {
     @Test
     void restoresPreviousTraceWhenTaskFails() {
         MDC.put("traceId", "request");
+
         assertThatThrownBy(() -> {
             try (var ignored = BackgroundTraceId.open("failure")) {
                 throw new IllegalStateException("boom");
             }
         }).isInstanceOf(IllegalStateException.class);
+
         assertThat(MDC.get("traceId")).isEqualTo("request");
     }
 }

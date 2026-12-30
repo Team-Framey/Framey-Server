@@ -2,6 +2,7 @@ package framey.messaging.infrastructure.serializer;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.core.JacksonException;
 
@@ -18,7 +19,12 @@ class JacksonJsonPayloadSerializerTest {
     @DisplayName("페이로드를 별도 감싸기 없이 JSON으로 직렬화한다")
     @Test
     void serializesPayloadWithoutEnvelope() {
-        final var payload = Map.of("schemaVersion", 1, "name", "테스트");
+        final var payload = Map.of(
+                "schemaVersion",
+                1,
+                "name",
+                "테스트"
+        );
 
         assertThat(mapper.readTree(serializer.serialize(payload)))
                 .isEqualTo(mapper.valueToTree(payload));

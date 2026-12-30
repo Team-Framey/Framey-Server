@@ -13,13 +13,16 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / 'framey-infrastructure/scripts'
 DAY = 86400
 
+
 def load(name, path):
     spec = importlib.util.spec_from_file_location(name, ROOT / path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
+
 deploy_logs = load('deploy_logs', 'framey-infrastructure/scripts/maintenance/prune-deploy-logs.py')
+
 
 class ScriptKindTest(unittest.TestCase):
     """파일 확장자와 shebang이 일치해야 한다 (다른 스크립트 내용으로 덮어쓰인 사고 방지)."""
@@ -37,6 +40,7 @@ class ScriptKindTest(unittest.TestCase):
             if path.name == 'deployment-lock.sh':
                 continue
             self.assertTrue(first.startswith('#!') and expected in first, f'{path.relative_to(ROOT)}: {first}')
+
 
 class DeploymentLockTest(unittest.TestCase):
     """dispatcher가 잡은 Lock은 fd 9로 상속되고, 실제 점유 여부까지 확인해야 재사용된다."""
@@ -70,6 +74,7 @@ sys.exit(subprocess.run([sys.executable, {str(SCRIPTS / 'lib/deployment_lock.py'
     def test_fd_for_another_file_is_not_trusted(self):
         self.assertEqual(1, self.check(
             'fd = os.open(other, os.O_RDWR | os.O_CREAT); os.dup2(fd, 9); fcntl.flock(9, fcntl.LOCK_EX)'))
+
 
 class FakeDocker:
     """framey-rollback/* 태그 상태를 파일로 유지하는 docker 스텁."""
@@ -111,6 +116,7 @@ elif args[:2] == ['image', 'rm']:
     def env(self, **extra):
         return dict(os.environ, PATH=f'{self.bin}:{os.environ["PATH"]}', FAKE_DOCKER_STATE=str(self.state), **extra)
 
+
 class PruneRollbacksTest(unittest.TestCase):
     SERVICES = ('member-dev', 'nginx')
 
@@ -132,7 +138,8 @@ class PruneRollbacksTest(unittest.TestCase):
         tags = [f'framey-rollback/{service}:{name}' for service in self.SERVICES]
         if manifest:
             (path / 'manifest.json').write_text(json.dumps({'images': {
-                service: {'tag': f'framey-rollback/{service}:{name}', 'image_id': 'sha256:x'} for service in self.SERVICES}}))
+                service: {'tag': f'framey-rollback/{service}:{name}', 'image_id': 'sha256:x'} for service in
+                self.SERVICES}}))
         (path / 'compose.json').write_text('{}')
         os.utime(path, (time.time() - age_days * DAY, time.time() - age_days * DAY))
         self.docker.add(*tags)
@@ -204,6 +211,7 @@ class PruneRollbacksTest(unittest.TestCase):
         self.assertEqual(0, self.prune('--keep', '2').returncode)
         self.assertIn('manual-notes', self.names())
 
+
 class PruneDeployLogsTest(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
@@ -266,6 +274,7 @@ class PruneDeployLogsTest(unittest.TestCase):
         deploy_logs.prune_legacy(self.root, 7, time.time(), set())
         self.assertEqual({'framey-deploy.new', 'unrelated'}, self.names())
 
+
 class NginxTraceIdContractTest(unittest.TestCase):
     """Nginx가 허용하는 TraceId 형식·응답 헤더는 TraceIdFilter와 일치해야 한다."""
 
@@ -280,6 +289,7 @@ class NginxTraceIdContractTest(unittest.TestCase):
 
     def test_generated_trace_id_is_within_the_accepted_format(self):
         self.assertRegex(self.nginx, r'default\s+\$request_id;')
+
 
 class DispatcherPreviousStateTest(unittest.TestCase):
     """checkout 전에 이전 Compose와 실행 중인 Nginx 설정을 확보해 deploy 스크립트에 넘긴다."""
@@ -343,6 +353,7 @@ esac
         self.assertEqual('running nginx config', (self.server / 'captured-nginx').read_text())
         self.assertEqual('name: next\n', (self.server / 'checked-out-compose').read_text())
         self.assertEqual(self.second, self.git(self.server, 'rev-parse', 'HEAD'))
+
 
 if __name__ == '__main__':
     unittest.main()

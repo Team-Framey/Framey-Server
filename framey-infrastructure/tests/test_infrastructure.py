@@ -11,15 +11,18 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 
+
 def load(name, path):
     spec = importlib.util.spec_from_file_location(name, ROOT / path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
+
 changes = load('changes', '.github/scripts/ai/compound/compound-changes.py')
 runtime = load('runtime', 'framey-infrastructure/scripts/verification/verify-runtime.py')
 snapshot = load('snapshot', 'framey-infrastructure/scripts/rollback/snapshot-dev.py')
+
 
 class CompoundChangesTest(unittest.TestCase):
     def setUp(self):
@@ -76,6 +79,7 @@ class CompoundChangesTest(unittest.TestCase):
         self.commit()
         self.assertEqual([], self.paths())
 
+
 class GradleRetryTest(unittest.TestCase):
     def execute(self, mode):
         with tempfile.TemporaryDirectory() as directory:
@@ -119,6 +123,7 @@ exit 7
     def test_429_bounded(self):
         self.assertEqual((7, 3), self.execute('rate-limit'))
 
+
 class RuntimeTest(unittest.TestCase):
     def valid(self):
         return {'frameyMessaging': {
@@ -145,6 +150,7 @@ class RuntimeTest(unittest.TestCase):
         data['frameyMessaging']['schedulingEnabled'] = False
         with self.assertRaises(ValueError):
             runtime.verify(data)
+
 
 class SnapshotTest(unittest.TestCase):
     TARGET = 'a' * 40
@@ -186,11 +192,13 @@ class SnapshotTest(unittest.TestCase):
             command.assert_any_call('image', 'tag', self.IMAGE, tag)
 
     def test_rollback_requires_schema_approval_before_docker(self):
-        result = subprocess.run(['bash', str(ROOT / 'framey-infrastructure/scripts/rollback/rollback-dev.sh'), '/invalid'],
-                                capture_output=True, text=True,
-                                env=dict(os.environ, ROLLBACK_SCHEMA_COMPATIBLE='false'))
+        result = subprocess.run(
+            ['bash', str(ROOT / 'framey-infrastructure/scripts/rollback/rollback-dev.sh'), '/invalid'],
+            capture_output=True, text=True,
+            env=dict(os.environ, ROLLBACK_SCHEMA_COMPATIBLE='false'))
         self.assertNotEqual(0, result.returncode)
         self.assertIn('ROLLBACK_SCHEMA_COMPATIBLE=true', result.stderr)
+
 
 class BadgeTest(unittest.TestCase):
     SHA = 'c' * 40
@@ -204,11 +212,12 @@ class BadgeTest(unittest.TestCase):
 if [[ "$*" == *PATCH* ]]; then cat >"$FIXTURE/patched.json"; else cat "$FIXTURE/pull.json"; fi
 ''')
             (root / 'gh').chmod(0o700)
-            process = subprocess.run([sys.executable, '-I', str(ROOT / '.github/scripts/ai/compound/update-compound-badge.py')],
-                                     capture_output=True, text=True,
-                                     env=dict(os.environ, PATH=f'{root}:{os.environ["PATH"]}', FIXTURE=str(root),
-                                              GH_TOKEN='fixture', REPO='test/repo', PR_NUMBER='1',
-                                              HEAD_SHA=self.SHA, BASE_SHA=self.SHA, RESULT=result))
+            process = subprocess.run(
+                [sys.executable, '-I', str(ROOT / '.github/scripts/ai/compound/update-compound-badge.py')],
+                capture_output=True, text=True,
+                env=dict(os.environ, PATH=f'{root}:{os.environ["PATH"]}', FIXTURE=str(root),
+                         GH_TOKEN='fixture', REPO='test/repo', PR_NUMBER='1',
+                         HEAD_SHA=self.SHA, BASE_SHA=self.SHA, RESULT=result))
             self.assertEqual(0, process.returncode, process.stderr)
             path = root / 'patched.json'
             return json.loads(path.read_text())['body'] if path.exists() else body
@@ -226,6 +235,7 @@ if [[ "$*" == *PATCH* ]]; then cat >"$FIXTURE/patched.json"; else cat "$FIXTURE/
         self.assertNotIn('compound-engineering-badge:start', removed)
         self.assertIn('Description', removed)
         self.assertIn('## CodeRabbit Summary\nDetails', removed)
+
 
 if __name__ == '__main__':
     unittest.main()

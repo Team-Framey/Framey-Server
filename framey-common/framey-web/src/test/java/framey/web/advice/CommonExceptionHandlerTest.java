@@ -5,7 +5,9 @@ import framey.web.exception.CommonErrorCode;
 import framey.web.response.ErrorCode;
 import framey.web.response.ErrorResponse;
 import framey.web.response.ErrorType;
+
 import jakarta.validation.ConstraintViolationException;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -58,7 +60,7 @@ class CommonExceptionHandlerTest {
     @DisplayName("서버 오류 종류의 비즈니스 예외는 도메인 코드 대신 공통 코드로 응답한다")
     void hidesInternalErrorCode() {
         assertResponse(handler.handleBusinessException(
-                new BusinessException(new TypedError(ErrorType.INTERNAL_SERVER_ERROR))),
+                        new BusinessException(new TypedError(ErrorType.INTERNAL_SERVER_ERROR))),
                 HttpStatus.INTERNAL_SERVER_ERROR, CommonErrorCode.INTERNAL_SERVER_ERROR);
     }
 
@@ -77,7 +79,7 @@ class CommonExceptionHandlerTest {
     }
 
     private void assertResponse(final ResponseEntity<ErrorResponse> response,
-                                final HttpStatus status, final CommonErrorCode errorCode) {
+            final HttpStatus status, final CommonErrorCode errorCode) {
         assertThat(response.getStatusCode()).isEqualTo(status);
         assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().getCode()).isEqualTo(errorCode.getValue());

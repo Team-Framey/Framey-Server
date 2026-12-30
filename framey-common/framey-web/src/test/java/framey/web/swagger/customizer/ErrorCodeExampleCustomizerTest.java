@@ -14,6 +14,7 @@ import framey.web.response.ErrorCode;
 import framey.web.response.ErrorResponse;
 import framey.web.response.ErrorType;
 import framey.web.swagger.annotation.ApiErrorCodeExample;
+
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.examples.Example;
 import io.swagger.v3.oas.models.media.Content;
@@ -31,6 +32,7 @@ class ErrorCodeExampleCustomizerTest {
     @DisplayName("어노테이션이 없으면 응답을 추가하지 않는다")
     void preservesUnannotatedOperation() throws Exception {
         final Operation operation = new Operation();
+
         assertThat(customize(operation, new Controller(), "plain")).isSameAs(operation);
         assertThat(operation.getResponses()).isNull();
     }
@@ -39,7 +41,16 @@ class ErrorCodeExampleCustomizerTest {
     @DisplayName("공통 오류의 HTTP 상태별로 예제를 묶고 오류 응답 값을 생성한다")
     void groupsCommonErrors() throws Exception {
         final Operation operation = customize(new Operation(), new Controller(), "common");
-        assertThat(operation.getResponses()).containsOnlyKeys("400", "401", "404", "405", "429", "500", "503");
+
+        assertThat(operation.getResponses()).containsOnlyKeys(
+                "400",
+                "401",
+                "404",
+                "405",
+                "429",
+                "500",
+                "503"
+        );
         for (CommonErrorCode code : CommonErrorCode.values()) {
             final String status = switch (code) {
                 case NOT_FOUND -> "404";
@@ -52,8 +63,10 @@ class ErrorCodeExampleCustomizerTest {
             };
             final Object value = operation.getResponses().get(status).getContent().get("application/json")
                     .getExamples().get(code.name() + "_" + code.getValue()).getValue();
+
             assertThat(value).isInstanceOf(ErrorResponse.class);
-            final var body = (ErrorResponse) value;
+            final var body = (ErrorResponse)value;
+
             assertThat(body.getCode()).isEqualTo(code.getValue());
             assertThat(body.getMessage()).isEqualTo(code.getMessage());
             assertThat(body.getStatus()).isEqualTo(Integer.parseInt(status));
@@ -69,6 +82,7 @@ class ErrorCodeExampleCustomizerTest {
                 .content(new Content().addMediaType("application/json", media));
         final Operation operation = new Operation().responses(new ApiResponses().addApiResponse("400", response));
         customize(operation, new Controller(), "filtered");
+
         assertThat(operation.getResponses().get("400")).isSameAs(response);
         assertThat(response.getDescription()).isEqualTo("existing response");
         assertThat(media.getExamples()).containsOnlyKeys("existing", "INVALID_REQUEST_CM-001");
@@ -77,10 +91,11 @@ class ErrorCodeExampleCustomizerTest {
     @Test
     @DisplayName("기존 응답에 JSON 콘텐츠가 없으면 추가한다")
     void addsMissingContent() throws Exception {
-        for (Content content : new Content[]{null, new Content().addMediaType("text/plain", new MediaType())}) {
+        for (Content content : new Content[] {null, new Content().addMediaType("text/plain", new MediaType())}) {
             final ApiResponse response = new ApiResponse().content(content);
             final Operation operation = new Operation().responses(new ApiResponses().addApiResponse("400", response));
             customize(operation, new Controller(), "domain");
+
             assertThat(response.getContent().get("application/json").getExamples())
                     .containsKey("BAD_TEST-001");
         }
@@ -98,6 +113,7 @@ class ErrorCodeExampleCustomizerTest {
     @DisplayName("include에 같은 이름을 중복해서 적어도 예제는 한 번만 추가한다")
     void acceptsDuplicateIncludes() throws Exception {
         final Operation operation = customize(new Operation(), new Controller(), "duplicated");
+
         assertThat(operation.getResponses()).containsOnlyKeys("409");
         assertThat(operation.getResponses().get("409").getContent().get("application/json").getExamples())
                 .containsOnlyKeys("CONFLICT_TEST-004");
@@ -107,6 +123,7 @@ class ErrorCodeExampleCustomizerTest {
     @DisplayName("여러 enum을 지정하면 include 이름이 그중 하나에만 있어도 허용한다")
     void selectsIncludesAcrossTypes() throws Exception {
         final Operation operation = customize(new Operation(), new Controller(), "multipleTypes");
+
         assertThat(operation.getResponses()).containsOnlyKeys("409", "429");
     }
 
@@ -123,15 +140,35 @@ class ErrorCodeExampleCustomizerTest {
     @Test
     void groupsDomainErrorsByTypeAndHidesInternalCode() throws Exception {
         final Operation operation = customize(new Operation(), new Controller(), "domain");
-        assertThat(operation.getResponses()).containsOnlyKeys("400", "409", "500", "503", "401", "403");
-        final Map<String, DomainError> expected = Map.of("400", DomainError.BAD, "401", DomainError.LOGIN,
-                "403", DomainError.DENIED, "409", DomainError.CONFLICT, "503", DomainError.DOWN);
+
+        assertThat(operation.getResponses()).containsOnlyKeys(
+                "400",
+                "409",
+                "500",
+                "503",
+                "401",
+                "403"
+        );
+        final Map<String, DomainError> expected = Map.of(
+                "400",
+                DomainError.BAD,
+                "401",
+                DomainError.LOGIN,
+                "403",
+                DomainError.DENIED,
+                "409",
+                DomainError.CONFLICT,
+                "503",
+                DomainError.DOWN
+        );
         expected.forEach((status, code) ->
                 assertThat(operation.getResponses().get(status).getContent().get("application/json").getExamples())
                         .containsOnlyKeys(code.name() + "_" + code.getValue()));
         final var internal = operation.getResponses().get("500").getContent().get("application/json").getExamples();
+
         assertThat(internal).containsOnlyKeys("INTERNAL_SERVER_ERROR_CM-003");
-        final var body = (ErrorResponse) internal.get("INTERNAL_SERVER_ERROR_CM-003").getValue();
+        final var body = (ErrorResponse)internal.get("INTERNAL_SERVER_ERROR_CM-003").getValue();
+
         assertThat(body.getCode()).isEqualTo("CM-003");
         assertThat(body.getMessage()).isEqualTo(CommonErrorCode.INTERNAL_SERVER_ERROR.getMessage());
     }
@@ -140,6 +177,7 @@ class ErrorCodeExampleCustomizerTest {
     @Test
     void readsAnnotationsFromDocumentationInterface() throws Exception {
         final Operation operation = customize(new Operation(), new DocumentedController(), "conflict");
+
         assertThat(operation.getResponses()).containsOnlyKeys("409");
     }
 
@@ -148,12 +186,15 @@ class ErrorCodeExampleCustomizerTest {
     void deduplicatesInternalExamplesAndPreservesExistingExample() throws Exception {
         final Operation operation = customize(new Operation(), new Controller(), "multipleInternal");
         final var examples = operation.getResponses().get("500").getContent().get("application/json").getExamples();
+
         assertThat(examples).containsOnlyKeys("INTERNAL_SERVER_ERROR_CM-003");
         final Example existing = examples.get("INTERNAL_SERVER_ERROR_CM-003");
         customize(operation, new Controller(), "multipleInternal");
+
         assertThat(examples).hasSize(1).containsEntry("INTERNAL_SERVER_ERROR_CM-003", existing);
         assertThat(examples.get("INTERNAL_SERVER_ERROR_CM-003")).isSameAs(existing);
-        final var body = (ErrorResponse) existing.getValue();
+        final var body = (ErrorResponse)existing.getValue();
+
         assertThat(body.getCode()).isEqualTo("CM-003");
         assertThat(body.getMessage()).isEqualTo(CommonErrorCode.INTERNAL_SERVER_ERROR.getMessage());
     }

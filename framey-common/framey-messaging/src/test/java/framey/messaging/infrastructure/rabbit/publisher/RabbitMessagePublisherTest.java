@@ -2,6 +2,7 @@ package framey.messaging.infrastructure.rabbit.publisher;
 
 import framey.messaging.application.dto.PublishResult;
 import framey.messaging.infrastructure.rabbit.factory.RabbitEventMessageFactory;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -102,7 +103,8 @@ class RabbitMessagePublisherTest {
     @Test
     @DisplayName("제한 시간 내 Confirm을 받지 못하면 발행에 실패한다")
     void failsWhenConfirmTimesOut() {
-        givenSend(correlation -> { });
+        givenSend(correlation -> {
+        });
 
         final PublishResult result = publish();
 

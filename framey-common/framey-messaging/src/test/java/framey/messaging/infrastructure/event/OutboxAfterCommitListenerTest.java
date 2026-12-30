@@ -1,8 +1,10 @@
 package framey.messaging.infrastructure.event;
 
 import org.junit.jupiter.api.DisplayName;
+
 import framey.messaging.application.event.OutboxRecordedEvent;
 import framey.messaging.application.service.OutboxPublisher;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -90,6 +92,7 @@ class OutboxAfterCommitListenerTest {
         assertThatCode(() -> transaction.executeWithoutResult(status ->
                 events.publishEvent(new OutboxRecordedEvent(1L))))
                 .doesNotThrowAnyException();
+
         assertThat(output.getOut()).contains("스레드풀 포화", "id=1");
         verifyNoInteractions(publisher);
     }
@@ -103,6 +106,7 @@ class OutboxAfterCommitListenerTest {
         assertThatCode(() -> transaction.executeWithoutResult(status ->
                 events.publishEvent(new OutboxRecordedEvent(1L))))
                 .doesNotThrowAnyException();
+
         assertThat(output.getOut()).contains("Outbox 즉시 발행 실패", "id=1", "broker failed");
     }
 

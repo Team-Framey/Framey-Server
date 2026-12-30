@@ -1,6 +1,7 @@
 package framey.messaging.domain.model;
 
 import framey.messaging.domain.constant.OutboxStatus;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -94,6 +95,7 @@ class OutboxEventTest {
         assertThat(event.getStatus()).isEqualTo(OutboxStatus.FAILED);
         assertThat(event.getRetryCount())
                 .isEqualTo(MAX_RETRY_COUNT);
+
         assertThat(event.getClaimToken()).isNull();
         assertThat(event.getPublishedAt()).isNull();
     }

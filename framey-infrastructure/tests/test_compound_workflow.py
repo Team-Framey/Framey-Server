@@ -8,6 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 
+
 @unittest.skipUnless(importlib.util.find_spec('yaml'), 'PyYAML이 설치된 Python이 필요하다')
 class CompoundWorkflowTest(unittest.TestCase):
     def setUp(self):
@@ -53,7 +54,8 @@ esac
 
     def verify(self, closing='42'):
         head = self.git('rev-parse', 'HEAD')
-        result = subprocess.run([sys.executable, '-I', str(ROOT / '.github/scripts/ai/compound/verify-compound.py')], cwd=self.root,
+        result = subprocess.run([sys.executable, '-I', str(ROOT / '.github/scripts/ai/compound/verify-compound.py')],
+                                cwd=self.root,
                                 env=dict(os.environ, GH_TOKEN='fixture', REPO='test/repo', PR_NUMBER='1',
                                          BASE_SHA=self.base, HEAD_SHA=head, GITHUB_OUTPUT=str(self.root / 'output'),
                                          CLOSING_ISSUES=closing, PATH=f'{self.binary}:{os.environ["PATH"]}'),
@@ -66,7 +68,8 @@ esac
         plan.parent.mkdir(parents=True)
         plan.write_text('Plan for current issue\n')
         solution = self.root / 'docs/claude-review-docs/solutions/infrastructure/new.md'
-        solution.write_text(f'---\ntitle: current fix\ncategory: infrastructure\ntags: [ci]\nissue: {issue}\npr: 1\napplied_to: [CLAUDE.md]\n---\nSolution\n')
+        solution.write_text(
+            f'---\ntitle: current fix\ncategory: infrastructure\ntags: [ci]\nissue: {issue}\npr: 1\napplied_to: [CLAUDE.md]\n---\nSolution\n')
         (self.root / 'CLAUDE.md').write_text('existing rules\nnew rule\n')
 
     def test_mixed_move_and_valid_new_evidence_passes(self):
@@ -137,6 +140,7 @@ esac
         output, log = self.verify()
         self.assertNotIn('forged.md', log)
         self.assertIn('result=fail', output)
+
 
 if __name__ == '__main__':
     unittest.main()
