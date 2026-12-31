@@ -21,7 +21,7 @@ spring:
 
   # SQL 출력 및 가독성 설정
   jpa:
-    show-sql: true
+    show-sql: false
     properties:
       hibernate:
         format_sql: true
@@ -37,3 +37,5 @@ framey:
       secret: ${LOCAL_INTERNAL_API_SECRET}
     jwt:
       public-key: ${LOCAL_JWT_PUBLIC_KEY}
+    signing:
+      private-key: ${LOCAL_JWT_PRIVATE_KEY}

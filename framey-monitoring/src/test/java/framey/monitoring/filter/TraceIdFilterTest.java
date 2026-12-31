@@ -1,6 +1,7 @@
 package framey.monitoring.filter;
 
 import jakarta.servlet.FilterChain;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -65,15 +66,19 @@ class TraceIdFilterTest {
     @Test
     @DisplayName("요청이 끝나거나 예외가 나도 MDC의 traceId는 제거된다")
     void clearsMdcAfterRequest() throws Exception {
-        filter.doFilter(new MockHttpServletRequest(), new MockHttpServletResponse(), (req, res) -> { });
+        filter.doFilter(new MockHttpServletRequest(), new MockHttpServletResponse(), (req, res) -> {
+        });
+
         assertThat(MDC.get(TraceIdFilter.TRACE_ID)).isNull();
 
         final FilterChain failing = (req, res) -> {
             throw new IllegalStateException("boom");
         };
+
         assertThatThrownBy(() ->
                 filter.doFilter(new MockHttpServletRequest(), new MockHttpServletResponse(), failing))
                 .isInstanceOf(IllegalStateException.class);
+
         assertThat(MDC.get(TraceIdFilter.TRACE_ID)).isNull();
     }
 

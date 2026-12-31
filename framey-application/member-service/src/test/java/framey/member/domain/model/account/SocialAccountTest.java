@@ -12,7 +12,14 @@ class SocialAccountTest {
     @Test
     @DisplayName("소셜 계정은 입력한 값을 그대로 담는다")
     void createsAccountFromValues() {
-        final SocialAccount account = SocialAccount.of(2L, 1L, SocialProvider.GOOGLE, "google-1", "name", "a@b.com");
+        final SocialAccount account = SocialAccount.of(
+                2L,
+                1L,
+                SocialProvider.GOOGLE,
+                "google-1",
+                "name",
+                "a@b.com"
+        );
 
         assertThat(account.getSocialMemberId()).isEqualTo(2L);
         assertThat(account.getMemberId()).isEqualTo(1L);

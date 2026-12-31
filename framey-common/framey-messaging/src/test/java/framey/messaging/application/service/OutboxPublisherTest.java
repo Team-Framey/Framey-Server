@@ -5,6 +5,7 @@ import framey.messaging.application.port.out.OutboxEventRepository;
 import framey.messaging.application.dto.PublishResult;
 import framey.messaging.domain.constant.OutboxStatus;
 import framey.messaging.domain.model.OutboxEvent;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -47,7 +48,12 @@ class OutboxPublisherTest {
 
     @BeforeEach
     void setUp() {
-        event = OutboxEvent.create(EVENT_ID, ROUTING_KEY, PAYLOAD, Instant.now());
+        event = OutboxEvent.create(
+                EVENT_ID,
+                ROUTING_KEY,
+                PAYLOAD,
+                Instant.now()
+        );
 
         ReflectionTestUtils.setField(event, "id", OUTBOX_ID);
     }
@@ -156,6 +162,7 @@ class OutboxPublisherTest {
         assertThat(event.getRetryCount()).isEqualTo(1);
         assertThat(event.getLastError())
                 .contains("IllegalStateException", "boom");
+
         assertThat(event.getPublishedAt()).isNull();
     }
 
@@ -176,6 +183,7 @@ class OutboxPublisherTest {
         assertThat(event.getStatus()).isEqualTo(OutboxStatus.FAILED);
         assertThat(event.getRetryCount())
                 .isEqualTo(MAX_RETRY_COUNT);
+
         assertThat(event.getLastError()).isEqualTo("broker unavailable");
         assertThat(event.getPublishedAt()).isNull();
     }

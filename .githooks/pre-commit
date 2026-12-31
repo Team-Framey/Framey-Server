@@ -75,6 +75,26 @@ done < "$STAGED_LIST"
 
 echo "스테이징 파일 확인 완료 (${STAGED_COUNT}개)"
 
+COMMENT_WARNINGS="$(
+    git -c core.quotePath=false diff --cached --no-ext-diff --no-color --no-renames -U0 \
+        --diff-filter=AM -- '*.java' \
+        | LC_ALL=C awk '
+            /^\+\+\+ b\// { file = substr($0, 7); sub(/\t$/, "", file); next }
+            /^@@ / { split($3, range, ","); line = substr(range[1], 2) + 0; next }
+            /^\+/ {
+                if ($0 ~ /^\+(.*[ \t;{}])?\/\/.*다\.?[ \t]*$/) {
+                    printf "   %s:%d: %s\n", file, line, substr($0, 2)
+                }
+                line++
+            }
+        '
+)" || abort "주석 문체 확인 실패"
+
+if [[ -n "$COMMENT_WARNINGS" ]]; then
+    echo "🟠 문장형 주석(~한다)이 있습니다. 지우거나 짧은 명사형으로 바꿔 주세요. (커밋은 계속됩니다)" >&2
+    printf '%s\n' "$COMMENT_WARNINGS" >&2
+fi
+
 echo "[2] Checkstyle 전체 검증 여부 확인"
 
 TASKS=()

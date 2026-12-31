@@ -6,7 +6,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.Optional;
 import java.util.UUID;
-
 import jakarta.servlet.Filter;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -23,7 +22,6 @@ import org.springframework.web.context.WebApplicationContext;
 
 import framey.security.application.port.out.session.VisitorSessionValidator;
 import framey.security.domain.model.AuthenticatedVisitor;
-
 
 @SpringBootTest
 @ActiveProfiles("test")

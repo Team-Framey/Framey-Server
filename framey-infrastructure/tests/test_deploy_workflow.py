@@ -8,6 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 
+
 class DeployWorkflowTest(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
@@ -116,15 +117,17 @@ print('{"openapi":"3.1.0","paths":{},"servers":[{"url":"/"}]}')
         return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
 
     def deploy(self, **extra):
-        return subprocess.run(['bash', str(self.root / 'framey-infrastructure/scripts/deployment/deploy-dev.sh'), self.target],
-                              env=dict(os.environ, FRAMEY_ROOT=str(self.root), TMPDIR=str(self.root), INFO=json.dumps(self.info),
-                                       PATH=f'{self.binary}:{os.environ["PATH"]}', DEV_HTTP_USER='tester', DEV_HTTP_PASSWORD='fixture', DEV_AUTH_FILE=str(self.root / 'dev.htpasswd'),
-                                       DEV_DB_URL='test', DEV_DB_USER='test',
-                                       DEV_DB_PASSWORD='secret', DEV_RABBITMQ_HOST='rabbitmq', DEV_RABBITMQ_PORT='5672',
-                                       DEV_RABBITMQ_USER='test', DEV_RABBITMQ_PASSWORD='secret',
-                                       DEV_REDIS_PASSWORD='secret', DEV_INTERNAL_API_SECRET='test-internal',
-                                       DEV_JWT_PUBLIC_KEY='public', DEV_JWT_PRIVATE_KEY='private', AUTO_ROLLBACK='false') | extra,
-                              capture_output=True, text=True)
+        return subprocess.run(
+            ['bash', str(self.root / 'framey-infrastructure/scripts/deployment/deploy-dev.sh'), self.target],
+            env=dict(os.environ, FRAMEY_ROOT=str(self.root), TMPDIR=str(self.root), INFO=json.dumps(self.info),
+                     PATH=f'{self.binary}:{os.environ["PATH"]}', DEV_HTTP_USER='tester', DEV_HTTP_PASSWORD='fixture',
+                     DEV_AUTH_FILE=str(self.root / 'dev.htpasswd'),
+                     DEV_DB_URL='test', DEV_DB_USER='test',
+                     DEV_DB_PASSWORD='secret', DEV_RABBITMQ_HOST='rabbitmq', DEV_RABBITMQ_PORT='5672',
+                     DEV_RABBITMQ_USER='test', DEV_RABBITMQ_PASSWORD='secret',
+                     DEV_REDIS_PASSWORD='secret', DEV_INTERNAL_API_SECRET='test-internal',
+                     DEV_JWT_PUBLIC_KEY='public', DEV_JWT_PRIVATE_KEY='private', AUTO_ROLLBACK='false') | extra,
+            capture_output=True, text=True)
 
     def deploy_over_previous(self, **extra):
         (self.root / '.git/framey-dev-success').write_text(self.target + '\n')
@@ -259,6 +262,7 @@ print('{"openapi":"3.1.0","paths":{},"servers":[{"url":"/"}]}')
         self.assertEqual(0, result.returncode, self.output(result))
         self.assertFalse(marker.exists())
         self.assertIn('전체 배포 필요 상태 확인', result.stdout)
+
 
 if __name__ == '__main__':
     unittest.main()

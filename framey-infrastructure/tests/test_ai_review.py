@@ -10,14 +10,17 @@ ROOT = Path(__file__).resolve().parents[2]
 REVIEW_SCRIPTS = ROOT / '.github/scripts/ai/review'
 WORKFLOWS = ROOT / '.github/workflows'
 
+
 def load(name: str, path: Path):
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
+
 prepare = load('prepare_analysis', REVIEW_SCRIPTS / 'prepare-analysis.py')
 validate = load('validate_issues', REVIEW_SCRIPTS / 'validate-issues.py')
+
 
 class GitFixture(unittest.TestCase):
     def setUp(self):
@@ -43,6 +46,7 @@ class GitFixture(unittest.TestCase):
 
     def run_script(self, script: Path, *args):
         return subprocess.run(['python3', str(script), *args], cwd=self.root, text=True, capture_output=True)
+
 
 class DiffPreparationTest(GitFixture):
     def prepare_diff(self, base, head, **limits):
@@ -99,6 +103,7 @@ class DiffPreparationTest(GitFixture):
         self.assertIn('[TRUNCATED', diff)
         self.assertNotIn('int v499', diff)
 
+
 class DocsOnlyTest(GitFixture):
     def docs_only(self, filenames):
         files = self.root / 'files.json'
@@ -108,7 +113,8 @@ class DocsOnlyTest(GitFixture):
         return result.stdout.strip() == 'true'
 
     def test_documents_and_images_only(self):
-        self.assertTrue(self.docs_only(['docs/guide-docs/a.md', 'README.md', 'docs/img/x.png', '.claude/reports/pr-1.md']))
+        self.assertTrue(
+            self.docs_only(['docs/guide-docs/a.md', 'README.md', 'docs/img/x.png', '.claude/reports/pr-1.md']))
 
     def test_any_code_or_workflow_change_requires_analysis(self):
         self.assertFalse(self.docs_only(['docs/a.md', 'framey-application/member-service/src/main/java/A.java']))
@@ -125,6 +131,7 @@ class DocsOnlyTest(GitFixture):
                    '.claude/commands/pr-verify.md', '.claude/skills/x/SKILL.md']
         for sample in samples:
             self.assertEqual(prepare.matches(sample, prepare.DOC_ONLY_PATTERNS), bool(re.match(regex, sample)), sample)
+
 
 class GuidelinePreparationTest(GitFixture):
     CLAUDE = ('# CLAUDE\n\nintro\n\n## Project Summary\nsummary\n\n## Essential Commands\ncommands\n\n'
@@ -185,6 +192,7 @@ class GuidelinePreparationTest(GitFixture):
         result, _ = self.prepare(['a.java'])
         self.assertNotEqual(0, result.returncode)
 
+
 class IssueEvidenceTest(GitFixture):
     def setUp(self):
         super().setUp()
@@ -197,7 +205,7 @@ class IssueEvidenceTest(GitFixture):
         rejected = self.root / 'rejected.json'
         issues_file.write_text(json.dumps(issues))
         result = self.run_script(REVIEW_SCRIPTS / 'validate-issues.py', '--issues', str(issues_file),
-                                '--ref', self.ref, '--pr', '1', '--rejected', str(rejected))
+                                 '--ref', self.ref, '--pr', '1', '--rejected', str(rejected))
         self.assertEqual(0, result.returncode, result.stderr)
         return json.loads(issues_file.read_text()), json.loads(rejected.read_text())
 
@@ -218,7 +226,8 @@ class IssueEvidenceTest(GitFixture):
         self.assertIn('Missing or invalid file', rejected[0]['reasons'][0])
 
     def test_line_outside_file_is_rejected(self):
-        accepted, rejected = self.check([self.issue(evidence=[{'path': 'svc/Service.java', 'line': 99, 'snippet': 'x'}])])
+        accepted, rejected = self.check(
+            [self.issue(evidence=[{'path': 'svc/Service.java', 'line': 99, 'snippet': 'x'}])])
         self.assertEqual([], accepted)
         self.assertIn('line exceeds file length', rejected[0]['reasons'][0])
 
@@ -253,6 +262,7 @@ class IssueEvidenceTest(GitFixture):
     def test_infra_category_alias_is_unified(self):
         accepted, _ = self.check([self.issue(category='infra')])
         self.assertEqual('infrastructure', accepted[0]['category'])
+
 
 if __name__ == '__main__':
     unittest.main()

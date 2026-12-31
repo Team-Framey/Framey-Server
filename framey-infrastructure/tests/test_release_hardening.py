@@ -11,15 +11,18 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 
+
 def load(name, relative):
     spec = importlib.util.spec_from_file_location(name, ROOT / relative)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
+
 rulesets = load('rulesets', '.github/scripts/repository/verify-rulesets.py')
 notify = load('notify', '.github/scripts/cd/notify-deploy.py')
 sha_images = load('sha_images', 'framey-infrastructure/scripts/maintenance/prune-sha-images.py')
+
 
 class RulesetVerificationTest(unittest.TestCase):
     def test_missing_required_check_fails(self):
@@ -38,10 +41,11 @@ class RulesetVerificationTest(unittest.TestCase):
     def test_paginated_input_and_missing_branch_rules(self):
         script = ROOT / '.github/scripts/repository/verify-rulesets.py'
         for data, expected in [([[]], 1), ([[{'type': 'required_status_checks', 'parameters': {
-                'required_status_checks': [{'context': 'CI Required'}]}}]], 0)]:
+            'required_status_checks': [{'context': 'CI Required'}]}}]], 0)]:
             result = subprocess.run(['python3', str(script), '--branch', 'dev'],
                                     input=json.dumps(data), text=True, capture_output=True)
             self.assertEqual(expected, result.returncode, result.stderr)
+
 
 class BasicAuthTest(unittest.TestCase):
     def test_credentials_are_passed_via_stdin_not_process_arguments(self):
@@ -81,6 +85,7 @@ class BasicAuthTest(unittest.TestCase):
         self.assertEqual(len(unprotected), https.count('auth_basic off;'))
         self.assertRegex(https, r'location \^~ /api/v1/visitor/internal/ \{\s+return 404;\s+\}')
 
+
 class ReleaseConfigurationTest(unittest.TestCase):
     def test_all_base_images_are_digest_pinned(self):
         dockerfiles = list((ROOT / 'framey-application').glob('*/Dockerfile'))
@@ -88,6 +93,7 @@ class ReleaseConfigurationTest(unittest.TestCase):
         for path in dockerfiles:
             for image in re.findall(r'^FROM (\S+)', path.read_text(), re.M):
                 self.assertRegex(image, r'@sha256:[0-9a-f]{64}$', str(path))
+
 
 class ShaImageRetentionTest(unittest.TestCase):
     def test_manual_cleanup_acquires_repository_lock_file(self):
@@ -112,6 +118,7 @@ class ShaImageRetentionTest(unittest.TestCase):
         self.assertEqual([f'framey-archive:{old}'],
                          sha_images.candidates(images, {'sha256:' + '2' * 64}, current))
 
+
 class DeploymentNotificationTest(unittest.TestCase):
     def environment(self, ci='success', deploy='success'):
         return dict(CI_RESULT=ci, DEPLOY_RESULT=deploy, GITHUB_REPOSITORY='test/repo',
@@ -134,6 +141,7 @@ class DeploymentNotificationTest(unittest.TestCase):
         with patch.dict(os.environ, env, clear=True), patch.object(notify.urllib.request, 'urlopen') as request:
             self.assertEqual(1, notify.main())
             request.assert_not_called()
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -54,3 +54,5 @@ framey:
       secret: ${DEV_INTERNAL_API_SECRET}
     jwt:
       public-key: ${DEV_JWT_PUBLIC_KEY}
+    signing:
+      private-key: ${DEV_JWT_PRIVATE_KEY}

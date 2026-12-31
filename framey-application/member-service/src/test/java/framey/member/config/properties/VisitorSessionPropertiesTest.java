@@ -63,7 +63,7 @@ class VisitorSessionPropertiesTest {
     void rejectsMissingValues(final String missing, final String reason) {
         ApplicationContextRunner runner = new ApplicationContextRunner()
                 .withUserConfiguration(TestConfiguration.class);
-        for (String property : new String[]{"idle-timeout=30m", "issue-limit=20", "issue-window=10m"}) {
+        for (String property : new String[] {"idle-timeout=30m", "issue-limit=20", "issue-window=10m"}) {
             if (!property.startsWith(missing)) {
                 runner = runner.withPropertyValues(PREFIX + property);
             }

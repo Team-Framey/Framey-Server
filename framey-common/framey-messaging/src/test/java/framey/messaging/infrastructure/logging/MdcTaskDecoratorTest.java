@@ -24,17 +24,28 @@ class MdcTaskDecoratorTest {
     @DisplayName("호출 시점의 MDC를 다른 스레드로 전파하고 작업 후 정리한다")
     @Test
     void capturesCallerContextAndClearsReusedWorkerAfterTask() throws Exception {
-        MDC.setContextMap(Map.of("traceId", "caller", "tenant", "one"));
+        MDC.setContextMap(Map.of(
+                "traceId",
+                "caller",
+                "tenant",
+                "one"
+        ));
         final Thread caller = Thread.currentThread();
         final Runnable task = decorator.decorate(() -> {
             assertThat(Thread.currentThread()).isNotSameAs(caller);
             assertThat(MDC.getCopyOfContextMap()).containsExactlyInAnyOrderEntriesOf(
-                    Map.of("traceId", "caller", "tenant", "one"));
+                    Map.of(
+                            "traceId",
+                            "caller",
+                            "tenant",
+                            "one"
+                    ));
             MDC.put("task-only", "value");
         });
         MDC.put("traceId", "changed-after-decoration");
         try (var worker = Executors.newSingleThreadExecutor()) {
             worker.submit(task).get(5, TimeUnit.SECONDS);
+
             assertThat(worker.submit(MDC::getCopyOfContextMap).get(5, TimeUnit.SECONDS)).isNullOrEmpty();
         }
         assertThat(MDC.get("traceId")).isEqualTo("changed-after-decoration");
@@ -53,11 +64,21 @@ class MdcTaskDecoratorTest {
         });
         try (var worker = Executors.newSingleThreadExecutor()) {
             worker.submit(() -> {
-                MDC.setContextMap(Map.of("traceId", "worker", "worker-only", "value"));
+                MDC.setContextMap(Map.of(
+                        "traceId",
+                        "worker",
+                        "worker-only",
+                        "value"
+                ));
                 try {
                     assertThatThrownBy(task::run).isSameAs(failure);
                     assertThat(MDC.getCopyOfContextMap()).containsExactlyInAnyOrderEntriesOf(
-                            Map.of("traceId", "worker", "worker-only", "value"));
+                            Map.of(
+                                    "traceId",
+                                    "worker",
+                                    "worker-only",
+                                    "value"
+                            ));
                 } finally {
                     MDC.clear();
                 }
@@ -74,6 +95,7 @@ class MdcTaskDecoratorTest {
                 MDC.put("traceId", "worker");
                 try {
                     task.run();
+
                     assertThat(MDC.get("traceId")).isEqualTo("worker");
                 } finally {
                     MDC.clear();

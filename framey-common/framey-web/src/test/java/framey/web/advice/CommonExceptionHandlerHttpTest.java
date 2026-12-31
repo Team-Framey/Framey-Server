@@ -3,11 +3,13 @@ package framey.web.advice;
 import framey.web.exception.BusinessException;
 import framey.web.exception.CommonErrorCode;
 import framey.web.exception.TooManyRequestsException;
+
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
 import jakarta.validation.Validation;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -55,7 +57,7 @@ class CommonExceptionHandlerHttpTest {
     @DisplayName("잘못되거나 누락된 JSON 본문은 400과 CM-005로 응답한다")
     @Test
     void malformedAndMissingJsonReturn400() throws Exception {
-        for (String body : new String[]{"{", ""}) {
+        for (String body : new String[] {"{", ""}) {
             mvc.perform(post("/body").contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("CM-005"));
@@ -65,7 +67,7 @@ class CommonExceptionHandlerHttpTest {
     @DisplayName("누락되거나 잘못된 요청 파라미터는 400과 CM-005로 응답한다")
     @Test
     void missingAndInvalidParametersReturn400() throws Exception {
-        for (String value : new String[]{"", "not-a-number", "0"}) {
+        for (String value : new String[] {"", "not-a-number", "0"}) {
             mvc.perform(get("/parameter").param("id", value))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("CM-005"));
@@ -78,7 +80,7 @@ class CommonExceptionHandlerHttpTest {
     @DisplayName("본문 검증 실패는 필드별 사유를 함께 응답한다")
     @Test
     void invalidBodyReturnsFieldErrors() throws Exception {
-        for (String path : new String[]{"/valid-body", "/valid-body-and-parameter?id=1", "/service-input"}) {
+        for (String path : new String[] {"/valid-body", "/valid-body-and-parameter?id=1", "/service-input"}) {
             mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"\"}"))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("CM-005"))
@@ -178,7 +180,7 @@ class CommonExceptionHandlerHttpTest {
 
         @PostMapping("/valid-body-and-parameter")
         public void validBodyAndParameter(@Valid @RequestBody final Named body,
-                                          @RequestParam("id") @Min(1) final long id) {
+                @RequestParam("id") @Min(1) final long id) {
         }
 
         @PostMapping("/service-input")

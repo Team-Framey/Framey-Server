@@ -8,6 +8,7 @@ import framey.messaging.domain.model.OutboxEvent;
 import framey.messaging.infrastructure.persistence.OutboxEventJpaRepository;
 import framey.messaging.infrastructure.scheduler.OutboxCleanupScheduler;
 import framey.messaging.infrastructure.scheduler.OutboxRelayScheduler;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

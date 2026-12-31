@@ -40,10 +40,12 @@ class ArchiveCapacityIntegrationTest {
         try (var executor = Executors.newFixedThreadPool(2)) {
             final var first = executor.submit(() -> claimLastSlot(memberId, start));
             final var second = executor.submit(() -> claimLastSlot(memberId, start));
+
             assertThat(first.get(10, TimeUnit.SECONDS) + second.get(10, TimeUnit.SECONDS)).isEqualTo(1);
             assertThatThrownBy(() -> insert(memberId, 101)).isInstanceOf(DataIntegrityViolationException.class);
             assertThat(jdbc.update("UPDATE collage_archive SET saved_at = now() WHERE member_id = ? AND slot_no = 1",
                     memberId)).isOne();
+
             assertThat(jdbc.queryForObject("SELECT count(*) FROM collage_archive WHERE member_id = ?",
                     Integer.class, memberId)).isEqualTo(100);
         } finally {
@@ -61,7 +63,11 @@ class ArchiveCapacityIntegrationTest {
     }
 
     private int insert(final long memberId, final int slot) {
-        return jdbc.update(INSERT + "VALUES (?, ?, ?, 1, 'Simple', 'image', 'thumb', now(), now())",
-                memberId, UUID.randomUUID(), slot);
+        return jdbc.update(
+                INSERT + "VALUES (?, ?, ?, 1, 'Simple', 'image', 'thumb', now(), now())",
+                memberId,
+                UUID.randomUUID(),
+                slot
+        );
     }
 }

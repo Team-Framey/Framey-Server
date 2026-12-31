@@ -28,7 +28,13 @@ class MemberCreatedPayloadTest {
     @Test
     @DisplayName("식별자가 없는 회원은 서버 결함으로 거부한다")
     void rejectsUnsavedMember() {
-        final Member unsaved = Member.create(null, null, null, false, null);
+        final Member unsaved = Member.create(
+                null,
+                null,
+                null,
+                false,
+                null
+        );
 
         assertThatThrownBy(() -> MemberCreatedPayload.from(unsaved, OCCURRED_AT))
                 .isInstanceOf(IllegalStateException.class)
@@ -40,6 +46,7 @@ class MemberCreatedPayloadTest {
     void rejectsNulls() {
         assertThatThrownBy(() -> MemberCreatedPayload.from(null, OCCURRED_AT))
                 .isInstanceOf(NullPointerException.class);
+
         assertThatThrownBy(() -> MemberCreatedPayload.from(savedMember(10L), null))
                 .isInstanceOf(NullPointerException.class);
     }
@@ -53,6 +60,12 @@ class MemberCreatedPayloadTest {
     }
 
     private Member savedMember(final Long memberId) {
-        return Member.create(memberId, null, null, false, null);
+        return Member.create(
+                memberId,
+                null,
+                null,
+                false,
+                null
+        );
     }
 }

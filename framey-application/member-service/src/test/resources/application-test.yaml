@@ -20,7 +20,7 @@ spring:
       password: ${TEST_REDIS_PASSWORD}
 
   jpa:
-    show-sql: true
+    show-sql: false
     properties:
       hibernate:
         format_sql: true
@@ -32,6 +32,8 @@ framey:
       secret: ${TEST_INTERNAL_API_SECRET}
     jwt:
       public-key: ${TEST_JWT_PUBLIC_KEY}
+    signing:
+      private-key: ${TEST_JWT_PRIVATE_KEY}
   messaging:
     outbox:
       scheduling:

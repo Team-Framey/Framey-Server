@@ -1,11 +1,14 @@
 package framey.messaging.infrastructure.scheduler;
 
 import org.junit.jupiter.api.DisplayName;
+
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+
 import framey.messaging.application.service.OutboxCleaner;
 import framey.messaging.application.service.OutboxRelay;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
@@ -46,11 +49,16 @@ class OutboxSchedulerLoggingTest {
             throw new IllegalStateException("boom");
         });
         assertFailureLog(OutboxCleanupScheduler.class, "outbox-cleanup", () ->
-                new OutboxCleanupScheduler(cleaner, retention, 100, 10).cleanUp());
+                new OutboxCleanupScheduler(
+                        cleaner,
+                        retention,
+                        100,
+                        10
+                ).cleanUp());
     }
 
     private void assertFailureLog(final Class<?> type, final String prefix, final Runnable task) {
-        final Logger logger = (Logger) LoggerFactory.getLogger(type);
+        final Logger logger = (Logger)LoggerFactory.getLogger(type);
         final ListAppender<ILoggingEvent> appender = new ListAppender<>() {
             @Override
             protected void append(final ILoggingEvent event) {
@@ -67,6 +75,7 @@ class OutboxSchedulerLoggingTest {
                 assertThat(event.getMDCPropertyMap().get("traceId")).matches(prefix + "-[0-9a-f]{8}");
                 assertThat(event.getThrowableProxy().getMessage()).isEqualTo("boom");
             });
+
             assertThat(MDC.get("traceId")).isEqualTo("previous");
         } finally {
             logger.detachAppender(appender);

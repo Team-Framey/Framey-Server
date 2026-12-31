@@ -268,6 +268,40 @@
                              LAMBDA"/>
 		</module>
 
+		<!-- Comment -->
+
+		<module name="IllegalToken">
+			<property name="tokens" value="BLOCK_COMMENT_BEGIN"/>
+			<message key="illegal.token"
+					 value="[no-block-comment] 블록 주석(/* */, /** */) 대신 짧은 // 주석을 사용하세요."/>
+		</module>
+
+		<!-- Logging -->
+
+		<module name="RegexpSinglelineJava">
+			<property name="format"
+					  value="\bSystem\.(out|err|getLogger)\b|\bjava\.lang\.System\.\*|\.printStackTrace\s*\(\s*\)"/>
+			<property name="ignoreComments" value="true"/>
+			<property name="message"
+					  value="[framey-logging] 콘솔 출력 대신 @Slf4j의 log를 사용하세요. 민감 정보 마스킹과 traceId가 적용되지 않습니다."/>
+		</module>
+
+		<module name="RegexpSinglelineJava">
+			<property name="format"
+					  value="\bjava\.util\.logging\b|\borg\.apache\.(commons\.logging|logging|log4j)\b|\borg\.jboss\.logging\b|@(Log|CommonsLog|Log4j2?|JBossLog|Flogger|XSlf4j|CustomLog)\b"/>
+			<property name="ignoreComments" value="true"/>
+			<property name="message"
+					  value="[framey-logging] 다른 로깅 라이브러리 대신 @Slf4j의 log를 사용하세요."/>
+		</module>
+
+		<module name="RegexpSinglelineJava">
+			<property name="id" value="LoggerFactoryUsage"/>
+			<property name="format" value="\bLoggerFactory\b"/>
+			<property name="ignoreComments" value="true"/>
+			<property name="message"
+					  value="[framey-logging] LoggerFactory로 직접 만들지 말고 @Slf4j의 log를 사용하세요."/>
+		</module>
+
 		<!-- Suppression -->
 
 		<module name="SuppressionCommentFilter">

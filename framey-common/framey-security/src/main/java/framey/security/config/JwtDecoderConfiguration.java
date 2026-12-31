@@ -1,5 +1,6 @@
 package framey.security.config;
 
+import framey.security.domain.constant.JwtClaimNames;
 import framey.security.domain.exception.AuthErrorCode;
 import framey.security.infrastructure.key.RsaKeys;
 
@@ -42,7 +43,7 @@ class JwtDecoderConfiguration {
                 JwtDecoderConfiguration::validateNotExpired,
                 new JwtClaimValidator<@Nullable Object>("exp", Objects::nonNull),
                 new JwtClaimValidator<>("sub", JwtDecoderConfiguration::hasText),
-                new JwtClaimValidator<>("sid", JwtDecoderConfiguration::hasText)
+                new JwtClaimValidator<>(JwtClaimNames.SESSION_ID, JwtDecoderConfiguration::hasText)
         );
     }
 

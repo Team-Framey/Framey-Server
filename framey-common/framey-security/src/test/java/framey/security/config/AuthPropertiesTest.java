@@ -24,6 +24,7 @@ class AuthPropertiesTest {
         assertThatThrownBy(() -> new AuthProperties.Jwt(null, value, "framey-api"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("issuer");
+
         assertThatThrownBy(() -> new AuthProperties.Jwt(null, "framey-member", value))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("audience");
@@ -32,7 +33,11 @@ class AuthPropertiesTest {
     @Test
     void allowsMissingBaseUrlAndMinimumTimeout() {
         assertThatCode(() -> new AuthProperties.SessionCheck(
-                null, MIN_TIMEOUT, MIN_TIMEOUT, false, List.of()
+                null,
+                MIN_TIMEOUT,
+                MIN_TIMEOUT,
+                false,
+                List.of()
         ))
                 .doesNotThrowAnyException();
     }
@@ -41,7 +46,11 @@ class AuthPropertiesTest {
     @ValueSource(strings = {"", " ", "\t"})
     void rejectsConfiguredBlankBaseUrl(final String baseUrl) {
         assertThatThrownBy(() -> new AuthProperties.SessionCheck(
-                baseUrl, MIN_TIMEOUT, MIN_TIMEOUT, false, List.of()
+                baseUrl,
+                MIN_TIMEOUT,
+                MIN_TIMEOUT,
+                false,
+                List.of()
         ))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("base-url");
@@ -51,18 +60,32 @@ class AuthPropertiesTest {
     @MethodSource("invalidTimeouts")
     void rejectsInvalidTimeouts(final Duration timeout) {
         assertThatThrownBy(() -> new AuthProperties.SessionCheck(
-                null, timeout, MIN_TIMEOUT, false, List.of()
+                null,
+                timeout,
+                MIN_TIMEOUT,
+                false,
+                List.of()
         ))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("connect-timeout");
+
         assertThatThrownBy(() -> new AuthProperties.SessionCheck(
-                null, MIN_TIMEOUT, timeout, false, List.of()
+                null,
+                MIN_TIMEOUT,
+                timeout,
+                false,
+                List.of()
         ))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("read-timeout");
     }
 
     private static Stream<Duration> invalidTimeouts() {
-        return Stream.of(null, Duration.ZERO, Duration.ofMillis(-1), Duration.ofNanos(999_999));
+        return Stream.of(
+                null,
+                Duration.ZERO,
+                Duration.ofMillis(-1),
+                Duration.ofNanos(999_999)
+        );
     }
 }

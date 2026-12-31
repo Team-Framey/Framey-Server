@@ -1,6 +1,7 @@
 package framey.member.infrastructure.monitoring;
 
 import framey.messaging.config.properties.MessagingProperties;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.actuate.info.Info;
@@ -18,8 +19,11 @@ class MessagingInfoContributorTest {
     @DisplayName("바인딩된 메시징 설정과 스케줄러 상태만 운영 정보에 노출한다")
     void contributesBoundSettingsWithoutSecrets() {
         var source = new MapConfigurationPropertySource(Map.of(
-                "framey.messaging.rabbit.confirm-timeout", "7s",
-                "framey.messaging.outbox.publish-lease", "40s"));
+                "framey.messaging.rabbit.confirm-timeout",
+                "7s",
+                "framey.messaging.outbox.publish-lease",
+                "40s"
+        ));
         var properties = new Binder(source).bindOrCreate(
                 "framey.messaging", Bindable.of(MessagingProperties.class));
         var environment = new MockEnvironment()

@@ -46,6 +46,11 @@ framey:
   auth:
     public-paths:
       - /api/v1/visitor/auth
+      - /api/v1/members/auth/reissue
+    member:
+      access-token-ttl: 30m
+      reissue-retry-window: 10s
+      cleanup-delay: 1m
     visitor:
       # 마지막 인증 성공 시점 기준 세션 유효 시간
       idle-timeout: 30m

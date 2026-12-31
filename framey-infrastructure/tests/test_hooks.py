@@ -6,6 +6,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 
+
 class HooksTest(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
@@ -159,6 +160,34 @@ include ':framey-application:collage-service'
                 self.assertEqual('checkstyleMain checkstyleTest', self.gradle_calls().strip())
                 subprocess.run(['git', '-C', str(self.root), 'reset', '-q'], check=True)
 
+    def test_precommit_warns_about_sentence_comments_without_blocking(self):
+        self.write_settings()
+        self.stage('framey-monitoring/src/main/java/토큰.java',
+                   'class Fixture {\n'
+                   '    // 토큰 재발급\n'
+                   '    // 토큰을 재발급한다.\n'
+                   '    int count; // 횟수를 저장합니다\n'
+                   '    String url = "https://framey.kr/있다";\n'
+                   '}\n')
+        result = self.hook('pre-commit')
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn('토큰.java:3:', result.stderr)
+        self.assertIn('토큰.java:4:', result.stderr)
+        self.assertNotIn('토큰.java:2:', result.stderr)
+        self.assertNotIn('토큰.java:5:', result.stderr)
+        self.assertIn(':framey-monitoring:checkstyleMain', self.gradle_calls())
+
+    def test_precommit_ignores_existing_sentence_comments(self):
+        self.write_settings()
+        path = 'framey-monitoring/src/main/java/Only.java'
+        self.stage(path, '// 기존 설명이다.\nclass Only {}\n')
+        subprocess.run(['git', '-C', str(self.root), '-c', 'user.name=t', '-c', 'user.email=t@t',
+                        'commit', '-q', '-m', 'existing'], check=True)
+        self.stage(path, '// 기존 설명이다.\nclass Only { int a; }\n')
+        result = self.hook('pre-commit')
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertNotIn('문장형 주석', result.stderr)
+
     def test_precommit_non_java_change_skips_gradle(self):
         self.write_settings()
         self.stage('README.md', '# readme')
@@ -173,6 +202,7 @@ include ':framey-application:collage-service'
         result = self.hook('pre-commit')
         self.assertNotEqual(0, result.returncode)
         self.assertIn('Checkstyle 검증 실패', result.stderr)
+
 
 if __name__ == '__main__':
     unittest.main()

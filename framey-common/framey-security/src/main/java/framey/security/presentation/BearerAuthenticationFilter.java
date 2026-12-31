@@ -1,28 +1,10 @@
 package framey.security.presentation;
 
-import java.io.IOException;
-import java.util.Collections;
-import java.util.List;
-
-import org.springframework.dao.DataAccessException;
-import org.springframework.http.HttpHeaders;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.jwt.JwtException;
-import org.springframework.security.oauth2.jwt.JwtValidationException;
-import org.springframework.security.web.util.matcher.RequestMatcher;
-import org.springframework.transaction.TransactionException;
-import org.springframework.web.filter.OncePerRequestFilter;
-
 import framey.security.application.port.out.session.MemberSessionValidator;
 import framey.security.application.port.out.session.VisitorSessionValidator;
+import framey.security.domain.constant.JwtClaimNames;
 import framey.security.domain.exception.AuthErrorCode;
-import framey.security.domain.model.VisitorTokenFormat;
-import framey.security.domain.model.AuthPrincipal;
-import framey.security.domain.model.AuthenticatedMember;
+import framey.security.domain.model.*;
 import framey.web.exception.BusinessException;
 import framey.web.exception.CommonErrorCode;
 import jakarta.servlet.FilterChain;
@@ -30,7 +12,22 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.NullMarked;
+import org.springframework.dao.DataAccessException;
+import org.springframework.http.HttpHeaders;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.*;
+import org.springframework.security.web.util.matcher.RequestMatcher;
+import org.springframework.transaction.TransactionException;
+import org.springframework.web.filter.OncePerRequestFilter;
 
+import java.io.IOException;
+import java.util.Collections;
+import java.util.List;
+
+@NullMarked
 @RequiredArgsConstructor
 public class BearerAuthenticationFilter extends OncePerRequestFilter {
 
@@ -54,18 +51,25 @@ public class BearerAuthenticationFilter extends OncePerRequestFilter {
     ) throws ServletException, IOException {
         try {
             final var headers = Collections.list(request.getHeaders(HttpHeaders.AUTHORIZATION));
+
             final String token = BearerTokenResolver.resolve(headers)
                     .orElseThrow(() -> new BusinessException(CommonErrorCode.AUTHENTICATION_REQUIRED));
+
             final AuthPrincipal principal = VisitorTokenFormat.matches(token)
                     ? authenticateVisitor(request, token)
                     : authenticateMember(token);
+
             setAuthentication(principal);
         } catch (BusinessException e) {
             failureHandler.reject(request, response, e);
             return;
         } catch (DataAccessException | TransactionException e) {
-            failureHandler.reject(request, response,
-                    new BusinessException(CommonErrorCode.SERVICE_UNAVAILABLE));
+            // 세션 저장소 장애와 인증 실패의 구분
+            failureHandler.reject(
+                    request,
+                    response,
+                    new BusinessException(CommonErrorCode.SERVICE_UNAVAILABLE)
+            );
             return;
         }
 
@@ -74,19 +78,23 @@ public class BearerAuthenticationFilter extends OncePerRequestFilter {
 
     private AuthPrincipal authenticateMember(final String token) {
         final AuthenticatedMember member = decode(token);
+
         if (!memberSessionValidator.isActive(member)) {
             throw new BusinessException(AuthErrorCode.SESSION_INACTIVE);
         }
+
         return member;
     }
 
     private AuthPrincipal authenticateVisitor(final HttpServletRequest request, final String token) {
+        // 회원 전용 경로의 비회원 접근 차단
         if (!visitorPaths.matches(request)) {
             if (visitorSessionValidator.isActive(token)) {
                 throw new BusinessException(AuthErrorCode.MEMBER_REQUIRED);
             }
             throw new BusinessException(AuthErrorCode.VISITOR_SESSION_INVALID);
         }
+
         return visitorSessionValidator.authenticate(token)
                 .orElseThrow(() -> new BusinessException(AuthErrorCode.VISITOR_SESSION_INVALID));
     }
@@ -94,10 +102,12 @@ public class BearerAuthenticationFilter extends OncePerRequestFilter {
     private AuthenticatedMember decode(final String token) {
         try {
             final Jwt jwt = jwtDecoder.decode(token);
-            return AuthenticatedMember.of(jwt.getSubject(), jwt.getClaimAsString("sid"));
+
+            return AuthenticatedMember.of(jwt.getSubject(), jwt.getClaimAsString(JwtClaimNames.SESSION_ID));
         } catch (JwtValidationException e) {
             final boolean expired = e.getErrors().stream()
                     .anyMatch(error -> AuthErrorCode.ACCESS_TOKEN_EXPIRED.getValue().equals(error.getErrorCode()));
+
             if (expired) {
                 throw new BusinessException(AuthErrorCode.ACCESS_TOKEN_EXPIRED);
             }
@@ -109,6 +119,7 @@ public class BearerAuthenticationFilter extends OncePerRequestFilter {
 
     private void setAuthentication(final AuthPrincipal principal) {
         final SecurityContext context = SecurityContextHolder.createEmptyContext();
+
         context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(principal, null, List.of()));
         SecurityContextHolder.setContext(context);
     }

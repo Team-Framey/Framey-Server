@@ -23,7 +23,7 @@ class HttpMemberSessionValidatorTest {
     private static final AuthenticatedMember MEMBER =
             new AuthenticatedMember(7L, UUID.fromString("550e8400-e29b-41d4-a716-446655440000"));
     private static final String URL =
-            "http://member/internal/v1/sessions/550e8400-e29b-41d4-a716-446655440000?memberId=7";
+            "http://member/api/v1/member/internal/550e8400-e29b-41d4-a716-446655440000?memberId=7";
 
     private final RestClient.Builder builder = RestClient.builder().baseUrl("http://member");
     private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
@@ -52,6 +52,7 @@ class HttpMemberSessionValidatorTest {
     @Test
     void incompleteResponseDoesNotLogOutMember() {
         server.expect(requestTo(URL)).andRespond(withSuccess("{\"data\":{}}", MediaType.APPLICATION_JSON));
+
         assertThatThrownBy(() -> validator.isActive(MEMBER))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", CommonErrorCode.SERVICE_UNAVAILABLE);
@@ -62,6 +63,7 @@ class HttpMemberSessionValidatorTest {
     void rejectsErrorBody() {
         final String response = "{\"status\":503,\"code\":\"CM-007\",\"message\":\"unavailable\"}";
         server.expect(requestTo(URL)).andRespond(withSuccess(response, MediaType.APPLICATION_JSON));
+
         assertThatThrownBy(() -> validator.isActive(MEMBER))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", CommonErrorCode.SERVICE_UNAVAILABLE);

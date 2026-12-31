@@ -1,10 +1,13 @@
 package framey.monitoring.aspect;
 
 import org.junit.jupiter.api.DisplayName;
+
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+
 import framey.monitoring.annotation.LogActivity;
+
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,7 +21,7 @@ import static org.mockito.Mockito.*;
 
 class LogActivityAspectTest {
 
-    private final Logger logger = (Logger) LoggerFactory.getLogger(LogActivityAspect.class);
+    private final Logger logger = (Logger)LoggerFactory.getLogger(LogActivityAspect.class);
     private final ListAppender<ILoggingEvent> appender = new ListAppender<>() {
         @Override
         protected void append(final ILoggingEvent event) {
@@ -53,10 +56,12 @@ class LogActivityAspectTest {
 
         assertThat(aspect.logActivity(joinPoint, activity)).isSameAs(result);
         verify(joinPoint).proceed();
+
         assertThat(appender.list).extracting(ILoggingEvent::getFormattedMessage)
                 .anyMatch(message -> message.startsWith("[START]"))
                 .anyMatch(message -> message.startsWith("[SUCCESS]"))
                 .noneMatch(message -> message.startsWith("[FAIL]"));
+
         assertThat(appender.list).allSatisfy(event ->
                 assertThat(event.getMDCPropertyMap()).containsEntry("traceId", "request-test"));
     }
@@ -69,11 +74,13 @@ class LogActivityAspectTest {
 
         assertThatThrownBy(() -> aspect.logActivity(joinPoint, activity)).isSameAs(failure);
         verify(joinPoint).proceed();
+
         assertThat(appender.list).filteredOn(event -> event.getFormattedMessage().startsWith("[FAIL]"))
                 .singleElement().satisfies(event -> {
                     assertThat(event.getMDCPropertyMap()).containsEntry("traceId", "request-test");
                     assertThat(event.getThrowableProxy().getMessage()).isEqualTo("boom");
                 });
+
         assertThat(appender.list).noneMatch(event -> event.getFormattedMessage().startsWith("[SUCCESS]"));
     }
 }

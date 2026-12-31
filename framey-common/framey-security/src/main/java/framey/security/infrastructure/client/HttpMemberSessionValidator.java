@@ -1,18 +1,16 @@
 package framey.security.infrastructure.client;
 
-import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.web.client.RestClient;
-
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-
 import framey.security.application.port.out.session.MemberSessionValidator;
 import framey.security.domain.model.AuthenticatedMember;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.web.client.RestClient;
 
 @RequiredArgsConstructor
 public class HttpMemberSessionValidator implements MemberSessionValidator {
 
-    private static final String PATH = "/internal/v1/sessions/{sessionId}?memberId={memberId}";
+    private static final String PATH = "/api/v1/member/internal/{sessionId}?memberId={memberId}";
 
     private final RestClient restClient;
 

@@ -27,13 +27,15 @@ SCANNED = ['CLAUDE.md', 'COMPOUND_ENGINEERING.md', '.dockerignore',
            '.claude/commands', '.claude/skills', 'docs/guide-docs', '.github/workflows',
            'framey-infrastructure/scripts', 'framey-infrastructure/docker']
 
+
 def scanned_files():
     for name in SCANNED:
         path = ROOT / name
         for item in ([path] if path.is_file() else sorted(path.rglob('*'))):
             if item.is_file() and item.suffix in {'', '.md', '.yaml', '.yml', '.sh', '.py'} \
-                    and '__pycache__' not in item.parts:
+                and '__pycache__' not in item.parts:
                 yield item
+
 
 class RepositoryLayoutTest(unittest.TestCase):
     def test_script_directories_match_the_agreed_layout(self):
@@ -78,11 +80,37 @@ class RepositoryLayoutTest(unittest.TestCase):
                 reference = match.group(0)
                 following = file.read_text(errors='ignore')[match.end():match.end() + 2]
                 if '*' in reference or following == '.{' or reference in GENERATED_AT_RUNTIME \
-                        or reference in LEGACY_REFERENCES:
+                    or reference in LEGACY_REFERENCES:
                     continue
                 if not (ROOT / reference).exists():
                     missing.add(f'{file.relative_to(ROOT)}: {reference}')
         self.assertEqual(set(), missing)
+
+    def test_services_use_the_shared_logging_configuration(self):
+        sources = [path for path in ROOT.glob('framey-*/**/src/**/*')
+                   if path.is_file() and 'build' not in path.relative_to(ROOT).parts]
+        configs = [path.relative_to(ROOT).as_posix() for path in sources
+                   if re.match(r'(logback|log4j2?|logging)\b.*\.(xml|groovy|properties|ya?ml|json)$', path.name)]
+        self.assertEqual(['framey-monitoring/src/main/resources/logback-spring.xml'], configs)
+        overrides = [path.relative_to(ROOT).as_posix() for path in sources
+                     if path.name.startswith('application') and path.suffix in {'.yaml', '.yml', '.properties'}
+                     and re.search(r'^logging\.config\b|^logging:[ \t]*\n(?:[ \t]+.*\n|[ \t]*\n)*?[ \t]+config:',
+                                   path.read_text(), re.MULTILINE)]
+        self.assertEqual([], overrides)
+        for build in sorted((ROOT / 'framey-application').glob('*/build.gradle')):
+            self.assertRegex(build.read_text(), r"""implementation project\(['"]:framey-monitoring['"]\)""", str(build))
+
+    def test_hibernate_sql_does_not_bypass_shared_logging(self):
+        for config in sorted((ROOT / 'framey-application').glob('*/src/*/resources/application*.yaml')):
+            self.assertNotRegex(config.read_text(), r'show[-_]sql:\s*true', str(config))
+        text = (ROOT / 'framey-monitoring/src/main/resources/logback-spring.xml').read_text()
+        self.assertIn('<logger name="org.hibernate.SQL" level="DEBUG"/>', text)
+
+    def test_log_appenders_mask_sensitive_data(self):
+        text = (ROOT / 'framey-monitoring/src/main/resources/logback-spring.xml').read_text()
+        self.assertEqual(text.count('<encoder'),
+                         text.count('<layout class="framey.monitoring.logging.MaskingPatternLayout">'))
+
 
 if __name__ == '__main__':
     unittest.main()

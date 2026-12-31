@@ -27,6 +27,7 @@ import framey.member.application.port.out.event.MemberEventPublisher;
 import framey.messaging.domain.constant.OutboxStatus;
 import framey.messaging.domain.model.OutboxEvent;
 import framey.messaging.infrastructure.persistence.OutboxEventJpaRepository;
+
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -163,6 +164,12 @@ class MemberCreatedOutboxIntegrationTest {
     }
 
     private Member createMember(final Long memberId) {
-        return Member.create(memberId, null, null, false, null);
+        return Member.create(
+                memberId,
+                null,
+                null,
+                false,
+                null
+        );
     }
 }

@@ -3,6 +3,7 @@ package framey.member.infrastructure.event.publisher;
 import framey.messaging.config.properties.MessagingProperties;
 import framey.messaging.infrastructure.scheduler.OutboxCleanupScheduler;
 import framey.messaging.infrastructure.scheduler.OutboxRelayScheduler;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

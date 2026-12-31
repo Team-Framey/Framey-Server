@@ -2,6 +2,7 @@ package framey.member.infrastructure.event.publisher;
 
 import org.junit.jupiter.api.DisplayName;
 import com.zaxxer.hikari.HikariDataSource;
+
 import framey.messaging.application.port.out.OutboxEventRepository;
 import framey.messaging.application.service.OutboxPublisher;
 import framey.messaging.application.service.OutboxRecorder;
@@ -10,6 +11,7 @@ import framey.messaging.domain.model.OutboxEvent;
 import framey.messaging.infrastructure.persistence.OutboxEventJpaRepository;
 import framey.messaging.infrastructure.rabbit.factory.RabbitEventMessageFactory;
 import framey.messaging.infrastructure.rabbit.publisher.RabbitMessagePublisher;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -102,6 +104,7 @@ class OutboxTransactionIntegrationTest {
                 assertThat(locked.await(5, TimeUnit.SECONDS)).isTrue();
                 transaction.executeWithoutResult(status -> {
                     jdbc.execute("SET LOCAL statement_timeout = '2s'");
+
                     assertThat(repository.findDueByIdForUpdate(id, Instant.now())).isEmpty();
                 });
             } finally {
@@ -164,11 +167,20 @@ class OutboxTransactionIntegrationTest {
             correlation.set(invocation.getArgument(3));
             confirming.countDown();
             return null;
-        }).when(rabbit).send(anyString(), anyString(), any(Message.class), any(CorrelationData.class));
+        }).when(rabbit).send(
+                anyString(),
+                anyString(),
+                any(Message.class),
+                any(CorrelationData.class)
+        );
         final RabbitMessagePublisher messagePublisher = new RabbitMessagePublisher(
                 rabbit, new RabbitEventMessageFactory(), Duration.ofSeconds(15));
         final OutboxPublisher publisher = new OutboxPublisher(
-                repository, messagePublisher, outboxTransaction, Duration.ofSeconds(30));
+                repository,
+                messagePublisher,
+                outboxTransaction,
+                Duration.ofSeconds(30)
+        );
 
         try (final var worker = Executors.newSingleThreadExecutor()) {
             final var publishing = worker.submit(() -> publisher.publish(id));
@@ -180,6 +192,7 @@ class OutboxTransactionIntegrationTest {
                         .isZero();
                 transaction.executeWithoutResult(status -> {
                     jdbc.queryForObject("SELECT id FROM outbox_event WHERE id = ? FOR UPDATE NOWAIT", Long.class, id);
+
                     assertThat(jpaRepository.findById(id)).hasValueSatisfying(event -> {
                         assertThat(event.getStatus()).isEqualTo(OutboxStatus.PENDING);
                         assertThat(event.getClaimToken()).isNotNull();
@@ -203,7 +216,12 @@ class OutboxTransactionIntegrationTest {
 
     private Long savePending() {
         final OutboxEvent saved = transaction.execute(status -> repository.save(OutboxEvent.create(
-                UUID.randomUUID(), "transaction.test", "{}", Instant.now().minusSeconds(1))));
+                UUID.randomUUID(),
+                "transaction.test",
+                "{}",
+                Instant.now().minusSeconds(1)
+        )));
+
         assertThat(saved).isNotNull();
         createdIds.add(saved.getId());
         return saved.getId();

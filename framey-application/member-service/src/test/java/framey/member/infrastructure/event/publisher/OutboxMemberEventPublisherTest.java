@@ -19,6 +19,7 @@ import framey.member.domain.model.account.Member;
 import framey.member.domain.exception.MemberErrorCode;
 import framey.member.infrastructure.event.dto.MemberCreatedPayload;
 import framey.messaging.application.service.OutboxRecorder;
+
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -86,6 +87,12 @@ class OutboxMemberEventPublisherTest {
     }
 
     private Member createMember(final Long memberId) {
-        return Member.create(memberId, null, null, false, null);
+        return Member.create(
+                memberId,
+                null,
+                null,
+                false,
+                null
+        );
     }
 }

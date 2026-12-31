@@ -36,7 +36,6 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.WebApplicationContext;
-
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
@@ -48,6 +47,7 @@ import framey.security.domain.model.AuthenticatedVisitor;
 import framey.security.presentation.AuthUser;
 import framey.web.exception.BusinessException;
 import framey.web.exception.CommonErrorCode;
+
 import jakarta.servlet.Filter;
 
 @SpringBootTest(
@@ -126,9 +126,24 @@ class AuthSecurityTest {
     void invalidTokensAreRejected() throws Exception {
         final Instant now = Instant.now();
         final List<String> tokens = List.of(
-                token(KEYS, "framey-api", now.minusSeconds(3600), now.minusSeconds(1800)),
-                token(KEYS, "other-api", now, now.plusSeconds(900)),
-                token(keyPair(), "framey-api", now, now.plusSeconds(900))
+                token(
+                        KEYS,
+                        "framey-api",
+                        now.minusSeconds(3600),
+                        now.minusSeconds(1800)
+                ),
+                token(
+                        KEYS,
+                        "other-api",
+                        now,
+                        now.plusSeconds(900)
+                ),
+                token(
+                        keyPair(),
+                        "framey-api",
+                        now,
+                        now.plusSeconds(900)
+                )
         );
 
         for (final String token : tokens) {
@@ -173,7 +188,12 @@ class AuthSecurityTest {
     @Test
     void expiredAccessTokenHasDistinctCode() throws Exception {
         final Instant now = Instant.now();
-        final String expired = token(KEYS, "framey-api", now.minusSeconds(901), now.minusSeconds(1));
+        final String expired = token(
+                KEYS,
+                "framey-api",
+                now.minusSeconds(901),
+                now.minusSeconds(1)
+        );
         mockMvc.perform(get("/private/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + expired))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTH-007"));
@@ -223,7 +243,13 @@ class AuthSecurityTest {
 
     private static String bearer(final long memberId) {
         final Instant now = Instant.now();
-        return "Bearer " + token(KEYS, "framey-api", memberId, now, now.plusSeconds(900));
+        return "Bearer " + token(
+                KEYS,
+                "framey-api",
+                memberId,
+                now,
+                now.plusSeconds(900)
+        );
     }
 
     private static String token(
@@ -232,7 +258,13 @@ class AuthSecurityTest {
             final Instant issuedAt,
             final Instant expiresAt
     ) {
-        return token(keys, audience, ACTIVE, issuedAt, expiresAt);
+        return token(
+                keys,
+                audience,
+                ACTIVE,
+                issuedAt,
+                expiresAt
+        );
     }
 
     private static String token(

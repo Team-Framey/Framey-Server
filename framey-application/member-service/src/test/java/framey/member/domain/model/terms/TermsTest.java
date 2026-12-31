@@ -18,7 +18,17 @@ class TermsTest {
     @DisplayName("약관 종료 시각을 정해도 시작 시각은 유지한다")
     void endsTermsVersion() {
         final TermsVersion version = TermsVersion.of(
-                3L, "SERVICE", "1", "title", TermsActionType.AGREE, true, "ref", NOW, null, 1);
+                3L,
+                "SERVICE",
+                "1",
+                "title",
+                TermsActionType.AGREE,
+                true,
+                "ref",
+                NOW,
+                null,
+                1
+        );
 
         version.endAt(NOW.plusSeconds(1));
 
@@ -31,7 +41,12 @@ class TermsTest {
     @Test
     @DisplayName("약관 응답은 전달한 ID와 회원, 약관 버전, 응답 값을 담는다")
     void createsAgreement() {
-        final MemberAgreement agreement = MemberAgreement.of(4L, 1L, 2L, AgreementDecision.AGREED);
+        final MemberAgreement agreement = MemberAgreement.of(
+                4L,
+                1L,
+                2L,
+                AgreementDecision.AGREED
+        );
 
         assertThat(agreement.getAgreementId()).isEqualTo(4L);
         assertThat(agreement.getMemberId()).isEqualTo(1L);

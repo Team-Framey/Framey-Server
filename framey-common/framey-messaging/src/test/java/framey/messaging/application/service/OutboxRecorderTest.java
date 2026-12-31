@@ -1,10 +1,12 @@
 package framey.messaging.application.service;
 
 import org.junit.jupiter.api.DisplayName;
+
 import framey.messaging.application.event.OutboxRecordedEvent;
 import framey.messaging.application.port.out.JsonPayloadSerializer;
 import framey.messaging.application.port.out.OutboxEventRepository;
 import framey.messaging.domain.model.OutboxEvent;
+
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -44,6 +46,7 @@ class OutboxRecorderTest {
         order.verify(serializer).serialize(payload);
         order.verify(repository).save(captured.capture());
         order.verify(events).publishEvent(new OutboxRecordedEvent(42L));
+
         assertThat(captured.getValue().getEventId()).isEqualTo(eventId);
         assertThat(captured.getValue().getRoutingKey()).isEqualTo("test.created");
         assertThat(captured.getValue().getPayload()).isEqualTo("{\"value\":1}");
