@@ -19,12 +19,12 @@ public final class SensitiveDataMasker {
             "(?<![\\w-])(?=[\\w-]++\\.[\\w-]++\\.)([\\w-]*?)\\beyJ[\\w-]++\\.[\\w-]++\\.[\\w-]*+";
     private static final String AUTHORIZATION = "(?i)\\b(Bearer|Basic)\\s++[\\w.~+/=-]++";
     private static final String COOKIE_HEADER = "(?i)(\\b(?:set-cookie|cookie)[ \\t]*:[ \\t]*)[^\\r\\n]*+";
-    private static final String VISITOR_TOKEN = "(?<![\\w-])visitor_[A-Za-z0-9_-]{43}(?![\\w-])";
-    private static final String REFRESH_TOKEN =
+    private static final String VISITOR_SESSION = "(?<![\\w-])visitor_[A-Za-z0-9_-]{43}(?![\\w-])";
+    private static final String MEMBER_SESSION =
             "(?i)(?<![\\w-])[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\\.[A-Za-z0-9_-]{43}(?![\\w-])";
-    private static final String OPAQUE_TOKEN =
+    private static final String RANDOM_VALUE =
             "(?<![\\w-])(?=[\\w-]*[a-z])(?=[\\w-]*[A-Z])(?=[\\w-]*\\d)[\\w-]{43}(?![\\w-])";
-    private static final String URI_PASSWORD = "(://[^\\s/:@]{0,100}:)[^\\s/@]++@";
+    private static final String URI_USER_INFO = "(://[^\\s/:@]*+:)[^\\s/@]++@";
     private static final String EMAIL = "(?<![\\w.%+-])[\\w.%+-]++@(?:[A-Za-z0-9-]++\\.)++[A-Za-z]{2,}+";
 
     private static final List<Rule> RULES = List.of(
@@ -34,11 +34,11 @@ public final class SensitiveDataMasker {
             new Rule(AUTHORIZATION, "$1 " + MASK),
             new Rule(COOKIE_HEADER, MASK_WITH_PREFIX),
             new Rule(cookieField(), MASK_WITH_PREFIX),
-            new Rule(VISITOR_TOKEN, MASK),
-            new Rule(REFRESH_TOKEN, MASK),
+            new Rule(VISITOR_SESSION, MASK),
+            new Rule(MEMBER_SESSION, MASK),
             new Rule(sensitiveField(), MASK_WITH_PREFIX),
-            new Rule(OPAQUE_TOKEN, MASK),
-            new Rule(URI_PASSWORD, MASK_WITH_PREFIX + "@"),
+            new Rule(RANDOM_VALUE, MASK),
+            new Rule(URI_USER_INFO, MASK_WITH_PREFIX + "@"),
             new Rule(EMAIL, MASK)
     );
 
@@ -57,8 +57,9 @@ public final class SensitiveDataMasker {
         final String nextField = "[,\\s][ \\t]{0,4}[\"']?[\\w.-]++[\"']?[=:]";
         final String anyValue = "(?:(?!" + nextField + ")[^;\\r\\n])*+;[ \\t]*+";
         final String lastValue = "[^;,\\s\\])}]*+";
+        final String notNullOrQuoted = "(?!null\\b|[ \\t\\r\\n]*+\\\\?[\"'])";
 
-        return "(?i)(cookie(?:\\\\?\")?[ \\t]*[=:][ \\t]*)(?!null\\b|[\"'])(?:" + anyValue + ")*+" + lastValue;
+        return "(?i)(cookie(?:\\\\?\")?[ \\t]*+[=:][ \\t]*+)" + notNullOrQuoted + "(?:" + anyValue + ")*+" + lastValue;
     }
 
     private static String sensitiveField() {
@@ -67,12 +68,14 @@ public final class SensitiveDataMasker {
         final String separator = "(?:\\\\?[\"'])?[ \\t]*+[=:](?:[ \\t\\r\\n]*+(?=\\\\?[\"'])|[ \\t]*+)";
         final String notNull = "(?!null(?:[,\\])}\\s]|\\z))";
         final String doubleQuotedValue = "\"[^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+\"";
+        final String escapedQuotedValue = "\\\\\"[^\"\\\\]*+"
+                + "(?:\\\\(?:[^\"\\\\]|\\\\(?:\\\\.|[^\"\\\\]))[^\"\\\\]*+)*+\\\\\"";
         final String singleQuotedValue = "'[^'\\\\]*+(?:\\\\.[^'\\\\]*+)*+'";
         final String plainValue = "\\S(?:[^\\r\\n\\])},& \\t]|[ \\t]++(?![\\w.-]+=)|,(?![ \\t]++[\\w.-]+=)"
                 + "|&(?![\\w.-]+=)|[\\])}]++(?![,\\s.]|\\z))*+";
 
         return "(?i)((?:" + name + ")" + separator + ")" + notNull + "(?:" + doubleQuotedValue + "|"
-                + singleQuotedValue + "|" + plainValue + ")";
+                + escapedQuotedValue + "|" + singleQuotedValue + "|" + plainValue + ")";
     }
 
     private record Rule(Pattern pattern, String replacement) {

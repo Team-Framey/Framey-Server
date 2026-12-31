@@ -133,6 +133,38 @@ class SensitiveDataMaskerTest {
                 .isEqualTo("{\"password\":\n ***}");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {" ", "\n ", "\r\n\t"})
+    @DisplayName("쿠키 필드와 따옴표 값 사이에 공백이나 줄바꿈이 있어도 값을 가린다")
+    void masksQuotedCookieAfterWhitespace(final String whitespace) {
+        assertThat(SensitiveDataMasker.mask("{\"cookie\":" + whitespace + "\"a=one; b=two\",\"memberId\":1}"))
+                .isEqualTo("{\"cookie\":" + whitespace + "***,\"memberId\":1}");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "abc def=ghi",
+            "a=one; b=two three",
+            "abc\\\\\\\" def=ghi",
+            "abc def=ghi\\\\\\\\"
+    })
+    @DisplayName("이스케이프된 따옴표로 감싼 값도 전체를 가리고 다음 필드는 유지한다")
+    void masksEscapedQuotedValue(final String value) {
+        assertThat(SensitiveDataMasker.mask("{\\\"password\\\":\\\"" + value + "\\\",\\\"memberId\\\":1}"))
+                .isEqualTo("{\\\"password\\\":***,\\\"memberId\\\":1}");
+        assertThat(SensitiveDataMasker.mask("{\\\"cookie\\\":\\\"" + value + "\\\",\\\"memberId\\\":1}"))
+                .isEqualTo("{\\\"cookie\\\":***,\\\"memberId\\\":1}");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {100, 101, 1_000})
+    @DisplayName("사용자명 길이와 관계없이 접속 주소의 비밀번호를 가린다")
+    void masksUriPasswordRegardlessOfUsernameLength(final int length) {
+        final String prefix = "amqp://" + "u".repeat(length) + ":";
+
+        assertThat(SensitiveDataMasker.mask(prefix + "pw@rabbitmq:5672")).isEqualTo(prefix + "***@rabbitmq:5672");
+    }
+
     @Test
     @DisplayName("token: 뒤 줄바꿈 다음의 스택 트레이스 줄은 값으로 가리지 않는다")
     void keepsStackTraceAfterSensitiveFieldName() {
@@ -151,7 +183,7 @@ class SensitiveDataMaskerTest {
     @ParameterizedTest
     @ValueSource(strings = {
             "a", "a-", "token=", "cookie=", "cookie= ", "cookie=a;", "a@", "token=a ", "eyJ", "eyJ-",
-            "://a:", "\\\"", "])}"
+            "://a:", "://", "\\\"", "\\", "token=\\\"", "cookie= \"", "])}"
     })
     @DisplayName("아주 긴 로그도 짧은 시간 안에 처리한다")
     void handlesLongText(final String fragment) {
