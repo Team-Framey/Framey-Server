@@ -126,9 +126,32 @@ class SensitiveDataMaskerTest {
         assertThat(SensitiveDataMasker.mask(text)).isEqualTo(text);
     }
 
+    @Test
+    @DisplayName("여러 줄 JSON에서도 따옴표로 시작하는 민감 값을 가린다")
+    void masksMultilineJsonValue() {
+        assertThat(SensitiveDataMasker.mask("{\"password\":\n \"secret-value\"}"))
+                .isEqualTo("{\"password\":\n ***}");
+    }
+
+    @Test
+    @DisplayName("token: 뒤 줄바꿈 다음의 스택 트레이스 줄은 값으로 가리지 않는다")
+    void keepsStackTraceAfterSensitiveFieldName() {
+        final String text = "invalid token:\n  at com.example.Foo.bar(Foo.java:1)";
+
+        assertThat(SensitiveDataMasker.mask(text)).isEqualTo(text);
+    }
+
+    @Test
+    @DisplayName("다른 글자와 하이픈으로 이어진 JWT도 앞 글자만 남기고 가린다")
+    void masksJwtAfterHyphenatedPrefix() {
+        assertThat(SensitiveDataMasker.mask("cache-eyJhbGci.eyJzdWIi.c2ln hit"))
+                .isEqualTo("cache-*** hit");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {
-            "a", "a-", "token=", "cookie=", "cookie= ", "cookie=a;", "a@", "token=a ", "eyJ", "://a:", "\\\"", "])}"
+            "a", "a-", "token=", "cookie=", "cookie= ", "cookie=a;", "a@", "token=a ", "eyJ", "eyJ-",
+            "://a:", "\\\"", "])}"
     })
     @DisplayName("아주 긴 로그도 짧은 시간 안에 처리한다")
     void handlesLongText(final String fragment) {
@@ -136,5 +159,13 @@ class SensitiveDataMaskerTest {
 
         assertTimeoutPreemptively(Duration.ofSeconds(3), () -> SensitiveDataMasker.mask(text));
         assertTimeoutPreemptively(Duration.ofSeconds(3), () -> SensitiveDataMasker.mask(fragment.repeat(20_000)));
+    }
+
+    @Test
+    @DisplayName("긴 괄호 구간 뒤에 구분자가 아닌 문자가 와도 짧은 시간 안에 처리한다")
+    void handlesLongBracketRunFollowedByOtherCharacter() {
+        final String text = "token=x" + "]".repeat(20_000) + "z";
+
+        assertTimeoutPreemptively(Duration.ofSeconds(3), () -> SensitiveDataMasker.mask(text));
     }
 }
